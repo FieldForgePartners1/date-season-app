@@ -917,3 +917,17 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .input-check .tick { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #1F8A4C; color: #fff; font-size: .85rem; font-weight: 800; pointer-events: none; animation: tick-in .25s var(--ease); }
 @keyframes tick-in { from { transform: translateY(-50%) scale(.4); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .input-check .tick { animation: none; } }
+/* Planner: approve from wherever you are on the page */
+.approve-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--card) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -20px color-mix(in srgb, var(--ink) 60%, transparent); }
+.approve-bar > span { margin-right: auto; line-height: 1.25; }
+@media (min-width: 720px) { .approve-bar { justify-content: center; } .approve-bar > span { margin-right: 12px; } }
+body:has(.approve-bar) .ask-fab { bottom: calc(84px + env(safe-area-inset-bottom)); }
+body:has(.approve-bar) .wrap { padding-bottom: 180px; }
+.settings-card > summary { cursor: pointer; list-style: none; }
+.settings-card > summary::-webkit-details-marker { display: none; }
+.settings-card > summary::after { content: '›'; font-size: 1.5rem; transform: rotate(90deg); transition: transform .2s var(--ease); color: var(--muted); }
+.settings-card[open] > summary::after { transform: rotate(-90deg); }
+/* Calendar arrows sit on the month-title row, not over the instructions */
+.cal-head { position: relative; top: auto; right: auto; justify-content: flex-end; margin-bottom: -44px; z-index: 1; pointer-events: none; }
+.cal-head .cal-nav { pointer-events: auto; }
+.approve-bar .btn { white-space: nowrap; }

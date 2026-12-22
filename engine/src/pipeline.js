@@ -18,6 +18,8 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // Check and normalise what the buyer typed. Throws a list of plain-English problems.
+export const AGE_RANGES = ['18–24', '25–34', '35–44', '45–54', '55–64', '65+'];
+
 export function profileFromSignup(input, place) {
   const p = [];
   const dates = (input.dates ?? []).filter((d) => d?.date);
@@ -58,6 +60,11 @@ export function profileFromSignup(input, place) {
     theme: THEMES[input.theme] ? input.theme : 'valentines',
     vibe: ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
     buyer: ['me-for-partner', 'together', 'friends', 'gift'].includes(input.buyer) ? input.buyer : null,
+    ages: (() => {
+      const ok = (v) => (AGE_RANGES.includes(v) ? v : null);
+      const a = { planner: ok(input.ages?.planner), partner: ok(input.ages?.partner) };
+      return a.planner || a.partner ? a : null;
+    })(),
     spice: input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
     dates: dates.map((d) => ({ date: d.date, start: d.start, end: d.end, ...(d.farOk ? { farOk: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date)),
   };

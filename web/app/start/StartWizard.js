@@ -1,4 +1,5 @@
 'use client';
+const AGE_RANGES = ['18–24', '25–34', '35–44', '45–54', '55–64', '65+'];
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Brand from '../../components/Brand';
@@ -203,6 +204,16 @@ export default function StartWizard({ themes }) {
             <div className="chips" role="radiogroup" aria-labelledby="who-l">
               {BUYERS.map(([k, l]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.buyer === k} aria-pressed={f.buyer === k} onClick={() => set('buyer', f.buyer === k ? '' : k)}>{l}</button>)}
             </div></div>
+          {!f.group && <div className="field"><span className="lbl">Ages <span className="muted">(optional, helps pick places that fit)</span></span>
+            {[['planner', f.plannerName || 'You'], ['partner', f.partnerName || 'Them']].map(([k, name]) => (
+              <div key={k} className="agerow">
+                <span className="small">{name}</span>
+                <div className="chips" role="group" aria-label={`${name}: age range`}>
+                  {AGE_RANGES.map((a) => <button key={a} type="button" className="chip" aria-pressed={f.ages?.[k] === a} onClick={() => set('ages', { ...f.ages, [k]: f.ages?.[k] === a ? null : a })}>{a}</button>)}
+                </div>
+              </div>
+            ))}
+          </div>}
           <p className="muted small" style={{ margin: 0 }}>Names never go to the AI.</p>
         </>}
 

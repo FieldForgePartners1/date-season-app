@@ -176,7 +176,6 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               <div className="row">
                 <a className="btn ghost small" href={`/p/${token}/preview`}>Preview their view</a>
                 <button className="btn ghost small" onClick={regenerate}>Start over</button>
-                <button className="btn" onClick={approve} disabled={!passed.length}>Approve and share</button>
               </div>
             </div>
           )}
@@ -206,14 +205,14 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           )}
           <div style={{ marginTop: 24 }} />
+          {v.opener && <div className="card" style={{ margin: '0 0 16px' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {v.toast && <section className="card stack" style={{ marginBottom: 16 }}>
             <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
           {['ready', 'live'].includes(v.status) && !v.group && <GiftCard v={v} token={token} onView={setV} />}
-          {['ready', 'live'].includes(v.status) && <PlanCard v={v} token={token} onView={setV} n={n} />}
           {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
-          {v.opener && <div className="card" style={{ margin: '16px 0' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
+          {['ready', 'live'].includes(v.status) && <PlanCard v={v} token={token} onView={setV} n={n} />}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <details className="danger small" style={{ marginTop: 24 }}>
             <summary>Delete these {n.many}</summary>
@@ -225,6 +224,13 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             }}>Delete for good</button>
           </details>
           {toast && <div className="toast" role="status">{toast}</div>}
+          {v.status === 'ready' && (
+            <div className="approve-bar" role="region" aria-label="Approve your plan">
+              <span className="small"><strong>{passed.length} of {v.dates.length}</strong> ready</span>
+              <a className="btn ghost small" href={`/p/${token}/preview`}>Preview</a>
+              <button className="btn" onClick={approve} disabled={!passed.length}>Approve and share</button>
+            </div>
+          )}
           {['ready', 'live'].includes(v.status) && <AskMallow dates={v.dates} token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}
         </>
       )}

@@ -24,24 +24,13 @@ export default function AboutUs({ v, token, onView }) {
   const who = [['planner', v.names.planner || 'You'], ['partner', v.names.partner || 'Your partner']];
 
   return (
-    <section className="card stack" style={{ marginBottom: 16 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h2 style={{ margin: 0 }}>About {v.group ? 'the group' : 'you two'}</h2>
+    <details className="card settings-card" style={{ marginBottom: 16 }}>
+      <summary className="row" style={{ justifyContent: 'space-between' }}>
+        <span><strong>Settings for new clues</strong><br /><span className="small muted">Vibe, how clues arrive, puzzles{v.group ? '' : ', ages'}</span></span>
         <span className="small muted" role="status">{msg}</span>
-      </div>
-      <div>
-        <p className="small" style={{ margin: '0 0 8px' }}><strong>Ages</strong> <span className="muted">(optional)</span></p>
-        <div className="stack" style={{ gap: 10 }}>
-          {who.map(([k, name]) => (
-            <div key={k} className="agerow">
-              <span className="small">{name}</span>
-              <div className="chips" role="group" aria-label={`${name}'s age range`}>
-                {AGES.map((a) => <button key={a} type="button" className="chip" aria-pressed={ages[k] === a} onClick={() => setAge(k, a)}>{a}</button>)}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      </summary>
+      <div className="stack" style={{ marginTop: 14 }}>
+      <p className="small muted" style={{ margin: 0 }}>Changes apply to clues written from now on and to any {v.group ? 'adventure' : 'date'} you re-plan.</p>
       {!v.group && <>
       <div>
         <p className="small" style={{ margin: '0 0 8px' }}><strong>What kind of plans</strong></p>
@@ -72,6 +61,20 @@ export default function AboutUs({ v, token, onView }) {
           ))}
         </div>
       </div>
-    </section>
+      {!v.group && <div>
+        <p className="small" style={{ margin: '0 0 8px' }}><strong>Ages</strong> <span className="muted">(optional, helps pick places that fit)</span></p>
+        <div className="stack" style={{ gap: 10 }}>
+          {who.map(([k, name]) => (
+            <div key={k} className="agerow">
+              <span className="small">{name}</span>
+              <div className="chips" role="group" aria-label={`${name}'s age range`}>
+                {AGES.map((a) => <button key={a} type="button" className="chip" aria-pressed={ages[k] === a} onClick={() => setAge(k, a)}>{a}</button>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>}
+      </div>
+    </details>
   );
 }

@@ -12,7 +12,7 @@ export default function Privacy() {
       <p className="muted">Mallow is a small private pilot. This page says what we collect, what it’s for, and who else touches it. Last updated December 2026.</p>
 
       <h2>Your location</h2>
-      <p>You type a town or city. We look it up with Open-Meteo’s geocoder to get its rough center, time zone and weather. We never ask for your device’s GPS location and never track where you go. Places and events are found near that town center.</p>
+      <p>You type a town, city or ZIP code. We look it up with Open-Meteo’s geocoder to get its rough center, time zone and weather. If Open-Meteo doesn’t answer, we ask Firecrawl’s copy of the same service instead, which means the town you typed is sent to Firecrawl. We never ask for your device’s GPS location and never track where you go. Places and events are found near that town center.</p>
 
       <h2>What you write</h2>
       <p>Your answers in the sign-up (interests, things to avoid, inside jokes, anything in the free-text boxes) and what you type to Ask Mallow are sent to an AI model (Anthropic’s Claude, through Vercel’s AI Gateway) to write your plan and clues. <strong>Your names are never sent to the AI.</strong> Please don’t put anything in a free-text box you wouldn’t want stored with your plan.</p>
@@ -22,6 +22,13 @@ export default function Privacy() {
 
       <h2>Your email</h2>
       <p>If you save your plan or sign in, we keep your email to send sign-in links, reminders and the plan itself. Email is sent through Twilio SendGrid. We don’t send marketing and we don’t sell or share your email.</p>
+
+      <h2>Pick a spot for us</h2>
+      <p>On a “Pick a spot for us” link, each person types a town or ZIP code, how far they’ll travel, what they’re comfortable spending, what they’re in the mood for, and, if they like, a first name. We look the town or ZIP up to its rough center, the same way as above, and never ask for a street address. The other person sees your first name and the place Mallow picked. They never see your town, travel limit or budget.</p>
+      <p>To find places, we send DataForSEO the point halfway between your two towns and a search distance. It sends back public Google Maps listings. Nothing else about either of you is sent.</p>
+      <p><strong>The follow-up email.</strong> If you ask for a nudge after you meet, we keep your email address only to send one email, through Twilio SendGrid, asking how it went. We delete the address once that email is sent, once you answer “Did you meet?” yourself, or if it couldn’t go out within three days of your meet. You can remove it sooner on your page. The other person never sees it, and we never use it for anything else.</p>
+      <p><strong>The survey.</strong> Your “How’s Mallow?” rating and comment are saved with the link. Comments, and ratings of 3 or lower, are also emailed to our team inbox.</p>
+      <p><strong>Deleting.</strong> A link and what each person entered stay until you ask us to delete them. Email <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a> with your link.</p>
 
       <h2>Photos and feedback</h2>
       <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
