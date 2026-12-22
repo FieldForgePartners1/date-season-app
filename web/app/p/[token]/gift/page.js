@@ -29,7 +29,7 @@ export default async function GiftPrint({ params }) {
         <h1 style={{ margin: '4px 0 0' }}>{to ? `For ${to}` : 'For you'}</h1>
         {from && <p style={{ margin: 0 }}>from {from}</p>}
         {g.message && <blockquote className="gift-msg">{g.message}</blockquote>}
-        <p style={{ margin: 0 }}>A month of dates, planned and hidden behind clues. {opens ? <>It opens on <b>{opens}</b>.</> : 'It’s ready now.'}</p>
+        <p style={{ margin: 0 }}>{(s.draft?.dates ?? []).filter((d) => !(s.removed ?? []).includes(d.date)).length === 1 ? 'A date, planned and hidden behind a clue.' : 'A month of dates, planned and hidden behind clues.'} {opens ? <>It opens on <b>{opens}</b>.</> : 'It’s ready now.'}</p>
         <div className="gift-qr" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="small muted" style={{ margin: 0, wordBreak: 'break-all' }}>Scan, or go to {url}</p>
       </article>

@@ -103,6 +103,8 @@ export default function StartWizard({ themes }) {
       // /start?dates=1 comes from "Plan one date"; /start?dates=month from "Plan a month".
       const want = new URLSearchParams(window.location.search).get('dates');
       if (want === '1' || want === 'month') setF((x) => ({ ...x, planCount: want === '1' ? 1 : PLAN_DATES }));
+      // /start?gift=1: a present. The planner page opens the gift card (note, opening day, printable card).
+      if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', buyer: 'gift' }));
     } catch { /* nothing saved */ }
     loaded.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

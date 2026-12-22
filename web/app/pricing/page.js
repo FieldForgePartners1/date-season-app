@@ -23,7 +23,7 @@ export default function Pricing() {
           <section key={p.id} className="card price-card stack" data-best={p.best ? '' : undefined} aria-labelledby={`plan-${p.id}`}>
             {p.best && <span className="pill price-flag">Most flexible</span>}
             {p.single && <span className="pill price-flag">Try it once</span>}
-            {p.oneTime && <span className="pill price-flag gift">🎁 Giftable</span>}
+            {p.giftable && <span className="pill price-flag gift">🎁 Giftable</span>}
             <h2 id={`plan-${p.id}`} style={{ margin: 0 }}>{p.name}</h2>
             <p className="price-amt"><b>${p.price}</b> <span className="muted">{p.per}</span></p>
             {!p.single && <p className="small muted" style={{ margin: 0 }}>
@@ -47,7 +47,7 @@ export default function Pricing() {
         <h3>Can we move, skip or pause?</h3>
         <p>Yes. Move a date to another day, or drop one, from your planner page. You can do both today in the pilot. On a paid plan you’ll also be able to pause for a month or cancel in two taps. No calls, no forms.</p>
         <h3>How does the gift work?</h3>
-        <p>One month is a single payment that never renews. You write a personal note and pick the day it opens. Send the link whenever you like: it stays wrapped until then. There’s a printable gift card with a QR code too. It costs more per date than Monthly because it’s made to give.</p>
+        <p>Give one date for $29 or a month of two for $69. Either is a single payment that never renews. You write a personal note and pick the day it opens. Send the link whenever you like: it stays wrapped until then. There’s a printable gift card with a QR code too. The month costs more per date than Monthly because it’s made to give.</p>
         <h3>Does the price include the dates themselves?</h3>
         <p>No. You pay the places directly: coffee, tickets, dinner. You set the budget and Mallow plans inside it.</p>
       </section>

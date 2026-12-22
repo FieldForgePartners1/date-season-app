@@ -74,6 +74,7 @@ export default async function Home({ searchParams }) {
               <Link className="btn" href="/start?dates=1">Plan one date <span className="arrow" aria-hidden="true">→</span></Link>
               <Link className="btn ghost" href="/start">Plan a month</Link>
             </div>
+            <Link className="small gift-link" href="/start?dates=1&gift=1">🎁 Giving it as a present? Plan a gift date</Link>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
           <Link className="hero-meet" href="/meet">

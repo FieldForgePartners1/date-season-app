@@ -4,6 +4,7 @@
 import { useState } from 'react';
 
 export default function GiftCard({ v, token, onView }) {
+  const one = (v.dates?.length ?? 0) === 1;
   const g = v.gift ?? {};
   const [f, setF] = useState({ to: g.to ?? v.names?.partner ?? '', from: g.from ?? v.names?.planner ?? '', message: g.message ?? '', opensOn: g.opensOn ?? '' });
   const [msg, setMsg] = useState('');
@@ -32,17 +33,17 @@ export default function GiftCard({ v, token, onView }) {
         <div><label htmlFor="g-from">From</label><input id="g-from" maxLength={40} value={f.from} onChange={set('from')} placeholder="Your name" /></div>
       </div>
       <div><label htmlFor="g-msg">Your note <span className="muted">({600 - f.message.length} left)</span></label>
-        <textarea id="g-msg" rows={4} maxLength={600} value={f.message} onChange={set('message')} placeholder="Happy anniversary. Two dates, zero planning. You just have to show up." /></div>
+        <textarea id="g-msg" rows={4} maxLength={600} value={f.message} onChange={set('message')} placeholder={one ? "Happy anniversary. One date, zero planning. You just have to show up." : "Happy anniversary. Two dates, zero planning. You just have to show up."} /></div>
       {late ? <p className="small muted" style={{ margin: 0 }}>They’ve already started, so this one is open now. Your note still shows above their dates.</p>
         : <div><label htmlFor="g-day">Opens on</label>
         <input id="g-day" type="date" min={today} value={f.opensOn} onChange={(e) => { setShift(null); set('opensOn')(e); }} style={{ maxWidth: 200 }} />
-        <p className="small muted" style={{ margin: '4px 0 0' }}>{v.giftLatest ? `The first clue arrives ${fmt(v.giftLatest)}. Pick a later day and the whole month moves later to match. ` : ''}Leave it empty to open straight away.</p></div>}
+        <p className="small muted" style={{ margin: '4px 0 0' }}>{v.giftLatest ? `The first clue arrives ${fmt(v.giftLatest)}. ${one ? 'Pick a later day and the date moves later to match.' : 'Pick a later day and the whole month moves later to match.'} ` : ''}Leave it empty to open straight away.</p></div>}
       {shift && (
         <div className="gift-shift stack" role="alertdialog" aria-label="Move the dates?" style={{ gap: 8 }}>
-          <p style={{ margin: 0 }}><strong>To open on {fmt(f.opensOn)}, all {shift.dates} dates move {shift.weeks} week{shift.weeks > 1 ? 's' : ''} later.</strong> They keep their weekdays and times, so the opening hours we checked still apply. The first one becomes {fmt(shift.first)}. Every stop is checked again before anything changes.</p>
+          <p style={{ margin: 0 }}><strong>To open on {fmt(f.opensOn)}, {shift.dates === 1 ? 'the date moves' : `all ${shift.dates} dates move`} {shift.weeks} week{shift.weeks > 1 ? 's' : ''} later.</strong> They keep their weekdays and times, so the opening hours we checked still apply. The first one becomes {fmt(shift.first)}. Every stop is checked again before anything changes.</p>
           <p className="small muted" style={{ margin: 0 }}>If a clue mentions the season or a holiday, it may read a little off on the new days.</p>
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn small" onClick={() => send({ ...f, shift: true }, `Done. The dates moved ${shift.weeks} week${shift.weeks > 1 ? 's' : ''} later and it opens ${fmt(f.opensOn)}.`)}>Move the dates</button>
+            <button type="button" className="btn small" onClick={() => send({ ...f, shift: true }, `Done. ${shift.dates === 1 ? 'The date' : 'The dates'} moved ${shift.weeks} week${shift.weeks > 1 ? 's' : ''} later and it opens ${fmt(f.opensOn)}.`)}>Move the dates</button>
             <button type="button" className="btn small ghost" onClick={() => setShift(null)}>Pick another day</button>
           </div>
         </div>

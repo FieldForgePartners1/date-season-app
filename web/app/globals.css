@@ -942,3 +942,4 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .checks .confirm-list .check { align-items: flex-start; gap: 10px; }
 .checks .confirm-list .check input { margin-top: 3px; flex: none; }
 .checks .confirm-list .check[data-done] > span { text-decoration: line-through; opacity: .6; }
+.gift-link { display: inline-block; margin: 10px 0 4px; font-weight: 600; }
