@@ -55,7 +55,7 @@ export default async function Home({ searchParams }) {
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <Link className="btn small top-cta" href="/start">Plan my month</Link>
+          <Link className="btn small top-cta" href="/start">Plan a date</Link>
           <span className="pill pilot-pill">Private pilot</span>
         </div>
       </header>
@@ -67,10 +67,13 @@ export default async function Home({ searchParams }) {
             <Mascot interactive theme="valentines" />
             <ChatSpeech lines={SAYS} />
           </div>
-          <h1>A month of dates, <em>planned for you.</em></h1>
-          <p className="lede">Pick your free days. Mallow plans each date from real places near you, hidden behind a clue.</p>
+          <h1>Dates, <em>planned for you.</em></h1>
+          <p className="lede">One night or a whole month. Mallow plans it from real places near you, and hides where you’re going behind a clue.</p>
           <div className="hero-cta">
-            <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
+            <div className="row" style={{ gap: 10 }}>
+              <Link className="btn" href="/start?dates=1">Plan one date <span className="arrow" aria-hidden="true">→</span></Link>
+              <Link className="btn ghost" href="/start">Plan a month</Link>
+            </div>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
           <Link className="hero-meet" href="/meet">
@@ -146,9 +149,9 @@ export default async function Home({ searchParams }) {
       <section className="closer">
         <div>
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
-          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, from $39 a month: <Link href="/pricing">see pricing</Link>.</p>
+          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, $29 for one date or $39 a month for two: <Link href="/pricing">see pricing</Link>.</p>
         </div>
-        <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
+        <Link className="btn" href="/start">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
 
       <SiteFooter />

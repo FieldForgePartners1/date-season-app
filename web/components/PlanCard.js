@@ -3,7 +3,7 @@
 // controls to move or drop a date, and a one-tap "which plan would you pick?" that tests the prices.
 import { useState } from 'react';
 import Link from 'next/link';
-import { PLANS, DATES_PER_MONTH, EXTRA_DATE } from '../lib/plans';
+import { PLANS, DATES_PER_MONTH, EXTRA_DATE, SINGLE_DATE } from '../lib/plans';
 
 const PICKS = [...PLANS.map((p) => [p.id, `${p.name} · $${p.price}`]), ['none', 'Probably none']];
 
@@ -31,6 +31,7 @@ export default function PlanCard({ v, token, onView, n }) {
       </p>
       {v.group
         ? <p className="small muted" style={{ margin: 0 }}>Group pricing comes after the pilot. For now it’s free.</p>
+        : u.dates === 1 ? <p className="small muted" style={{ margin: 0 }}>After the pilot, one date is ${SINGLE_DATE}. Monthly is $39 for {DATES_PER_MONTH}, so a second costs $10. <Link href="/pricing">All prices</Link></p>
         : <p className="small muted" style={{ margin: 0 }}>
             After the pilot, Mallow Monthly is $39 for {DATES_PER_MONTH} {n.many}
             {u.extra > 0 ? <>, plus ${EXTRA_DATE} for each extra. This month would be <b>${u.monthly}</b> ({u.extra} extra).</> : '. This month fits inside it.'}

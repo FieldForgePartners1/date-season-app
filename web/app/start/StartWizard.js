@@ -79,7 +79,7 @@ export default function StartWizard({ themes }) {
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
     mode: 'A', plannerName: '', partnerName: '', buyer: '', group: false, guests: [],
-    area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
+    area: '', travelMinutes: 25, travelMode: 'car', dayTrip: false, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
     interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', puzzleStyle: 'riddle', vibe: 'romantic', spice: 'flirty',
@@ -100,6 +100,9 @@ export default function StartWizard({ themes }) {
         setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
         setResumed(true);
       }
+      // /start?dates=1 comes from "Plan one date"; /start?dates=month from "Plan a month".
+      const want = new URLSearchParams(window.location.search).get('dates');
+      if (want === '1' || want === 'month') setF((x) => ({ ...x, planCount: want === '1' ? 1 : PLAN_DATES }));
     } catch { /* nothing saved */ }
     loaded.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

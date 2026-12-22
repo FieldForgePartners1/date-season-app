@@ -620,7 +620,7 @@ test('plans: usage prices the pilot month without charging, extras at $10', asyn
   const s = { draft: { dates: [{ date: 'a' }, { date: 'b' }, { date: 'c' }, { date: 'd' }] }, removed: ['d'], progress: { unlocked: { a: 'x' } } };
   assert.deepEqual(usageFor(s), { dates: 3, opened: 1, extra: 1, monthly: 49, oneMonthFits: false });
   assert.equal(usageFor({ draft: { dates: [{ date: 'a' }] }, progress: {} }).monthly, 39);
-  assert.deepEqual(PLANS.map((p) => p.price), [39, 390, 69]);
+  assert.deepEqual(PLANS.map((p) => p.price), [29, 39, 390, 69]);
 });
 
 test('gifts: wrapped until midnight on the day, in the season time zone', async () => {

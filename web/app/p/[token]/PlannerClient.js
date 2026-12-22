@@ -213,7 +213,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           {['ready', 'live'].includes(v.status) && !v.group && <GiftCard v={v} token={token} onView={setV} />}
           {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
           {['ready', 'live'].includes(v.status) && <PlanCard v={v} token={token} onView={setV} n={n} />}
-          {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
+          {v.status === 'live' && v.usage?.opened > 0 && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <details className="danger small" style={{ marginTop: 24 }}>
             <summary>Delete these {n.many}</summary>
             <p className="muted" style={{ margin: '8px 0' }}>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}. It can’t be undone.</p>

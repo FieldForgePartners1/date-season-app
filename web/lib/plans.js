@@ -3,7 +3,12 @@
 export const DATES_PER_MONTH = 2;
 export const EXTRA_DATE = 10;
 
+export const SINGLE_DATE = 29;
+
 export const PLANS = [
+  { id: 'single', name: 'One date', price: SINGLE_DATE, per: 'once', perOuting: SINGLE_DATE, single: true,
+    blurb: 'One date, planned and checked. Try Mallow without a subscription.',
+    includes: ['1 date on the day you pick, planned from real places near you', 'Clues, puzzles and challenges', 'Never renews or charges again'] },
   { id: 'monthly', name: 'Mallow Monthly', price: 39, per: 'a month', perOuting: 19.5, best: true,
     blurb: 'Two planned dates every month. Add a third any month for $10.',
     includes: ['2 dates a month, planned from real places near you', 'Clues, puzzles and challenges for each', 'Add a date any month for $10', 'Move, skip or pause from your planner page'] },
