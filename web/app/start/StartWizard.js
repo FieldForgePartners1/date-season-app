@@ -319,14 +319,13 @@ export default function StartWizard({ themes }) {
           ))}</div>
         </>}
 
-      </div>
-
-      <p className="small" style={{ color: '#A3221A', marginTop: 12, minHeight: '1.5em' }} role="status">{tried && step < STEPS.length - 1 && !canNext ? blockers[0] : ''}</p>
-      <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
+      <p className="small wizard-msg" role="status">{tried && step < STEPS.length - 1 && !canNext ? blockers[0] : ''}</p>
+      <div className="row wizard-nav">
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</button>
         {step < STEPS.length - 1
           ? <button type="button" className="btn" onClick={() => { if (!canNext) { setTried(true); return; } setTried(false); setStep(step + 1); }} aria-disabled={!canNext}>Next</button>
           : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : 'Plan our dates'}</button>}
+      </div>
       </div>
     </main>
   );
