@@ -1,3 +1,4 @@
+import LegendVideo from '../components/LegendVideo';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import Brand from '../components/Brand';
@@ -115,6 +116,20 @@ export default async function Home({ searchParams }) {
         </div>
       </section>
 
+
+      <section className="legend" aria-labelledby="lg-h">
+        <div>
+          <p className="eyebrow" style={{ margin: 0 }}>Where Mallow comes from</p>
+          <h2 id="lg-h">The legend of <em>Mallow.</em></h2>
+          <p className="muted" style={{ margin: 0 }}>Twenty seconds, sound optional.</p>
+        </div>
+        <LegendVideo />
+        <details className="small legend-words">
+          <summary>Read it instead</summary>
+          <p>One Christmas Eve, the last marshmallow grew two small feet. Mallow drew his first map. It was terrible. But he remembered their favorite café. Two coffees. One slice of cake. Just like their first date.</p>
+        </details>
+        <Link className="legend-cta" href="/meet">Let Mallow pick a spot for us <span className="arrow" aria-hidden="true">→</span></Link>
+      </section>
 
       <section className="dates-like" aria-labelledby="dl-h">
         <p className="eyebrow" style={{ margin: 0 }}>A month of this</p>
