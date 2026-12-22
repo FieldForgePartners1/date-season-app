@@ -3,7 +3,7 @@
 export const RANKS = [
   { at: 0, name: 'Fresh out the bag', emoji: '🤍', line: 'Every legend starts somewhere.' },
   { at: 0.15, name: 'Lightly toasted', emoji: '🔥', line: 'Warming up nicely.' },
-  { at: 0.35, name: 'Golden brown', emoji: '🟡', line: 'The perfect colour.' },
+  { at: 0.35, name: 'Golden brown', emoji: '🟡', line: 'The perfect color.' },
   { at: 0.6, name: 'Perfectly gooey', emoji: '🍫', line: 'Now we’re talking s’mores.' },
   { at: 0.85, name: 'Campfire legends', emoji: '🏕️', line: 'Mallow has never been prouder.' },
 ];

@@ -1,4 +1,4 @@
-// The favour shop: personal marshmallows (🍡), won in Guess-offs, spent on IOUs the other person honours.
+// The favor shop: personal marshmallows (🍡), won in Guess-offs, spent on IOUs the other person honors.
 // Separate from the shared points (which only ever go up and set your rank).
 import { randomUUID } from 'node:crypto';
 
@@ -17,35 +17,35 @@ const FRIENDS = [
 
 export function catalogue(season) {
   const base = (season.profile?.vibe === 'friends' ? FRIENDS : COUPLE).map(([text, price], i) => ({ id: `d${i}`, text, price }));
-  return [...base, ...(season.progress.favours?.custom ?? [])];
+  return [...base, ...(season.progress.favors?.custom ?? [])];
 }
 
 export function balances(season, tally) {
   const spent = { planner: 0, partner: 0 };
-  for (const t of season.progress.favours?.tickets ?? []) spent[t.by] += t.price;
+  for (const t of season.progress.favors?.tickets ?? []) spent[t.by] += t.price;
   return {
     planner: START + tally.planner * PER_WIN - spent.planner,
     partner: START + tally.partner * PER_WIN - spent.partner,
   };
 }
 
-export function favourView(season, tally) {
+export function favorView(season, tally) {
   return {
     balance: balances(season, tally), perWin: PER_WIN,
     items: catalogue(season),
-    tickets: [...(season.progress.favours?.tickets ?? [])].reverse(),
+    tickets: [...(season.progress.favors?.tickets ?? [])].reverse(),
   };
 }
 
 // action: buy {who, item} | done {ticket} | add {text, price} | remove {item}
-export function favourAction(season, tally, input = {}) {
-  const f = (season.progress.favours ??= { custom: [], tickets: [] });
+export function favorAction(season, tally, input = {}) {
+  const f = (season.progress.favors ??= { custom: [], tickets: [] });
   if (input.action === 'buy') {
     if (!['planner', 'partner'].includes(input.who)) return { ok: false, error: 'Who is buying?' };
     const item = catalogue(season).find((x) => x.id === input.item);
-    if (!item) return { ok: false, error: 'That favour is gone.' };
+    if (!item) return { ok: false, error: 'That favor is gone.' };
     if (balances(season, tally)[input.who] < item.price) return { ok: false, error: 'Not enough marshmallows yet. Win a Guess-off!' };
-    if (f.tickets.length >= 200) return { ok: false, error: 'That’s a lot of favours!' };
+    if (f.tickets.length >= 200) return { ok: false, error: 'That’s a lot of favors!' };
     f.tickets.push({ id: randomUUID().slice(0, 8), by: input.who, text: item.text, price: item.price, at: new Date().toISOString(), done: false });
     return { ok: true };
   }
@@ -57,9 +57,9 @@ export function favourAction(season, tally, input = {}) {
   }
   if (input.action === 'add') {
     const text = clip(input.text, 60), price = Math.round(Number(input.price));
-    if (text.length < 3) return { ok: false, error: 'Say what the favour is.' };
+    if (text.length < 3) return { ok: false, error: 'Say what the favor is.' };
     if (!(price >= 1 && price <= 30)) return { ok: false, error: 'Price it between 1 and 30.' };
-    if (f.custom.length >= 12) return { ok: false, error: 'Twelve custom favours is the max.' };
+    if (f.custom.length >= 12) return { ok: false, error: 'Twelve custom favors is the max.' };
     f.custom.push({ id: `c${randomUUID().slice(0, 6)}`, text, price, custom: true });
     return { ok: true };
   }

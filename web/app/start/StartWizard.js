@@ -140,7 +140,7 @@ export default function StartWizard({ themes }) {
   }
 
   const lines = [
-    f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favourite kind.',
+    f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favorite kind.',
     placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
     'Give me up to 6 days. I pick the best 4.',
     f.budget === 'free' ? 'Free dates are my speciality.' : 'Only things you said yes to. Promise.',

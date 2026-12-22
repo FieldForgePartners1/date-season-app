@@ -17,7 +17,7 @@ body {
   font-family: var(--sans); color: var(--ink);
   min-height: 100dvh; line-height: 1.55; -webkit-font-smoothing: antialiased; font-size: 1.0625rem;
   transition: background-color .6s ease, color .6s ease;
-  /* Clean, light base (the theme colour, mostly white) with one soft glow of the theme behind the top of the page. */
+  /* Clean, light base (the theme color, mostly white) with one soft glow of the theme behind the top of the page. */
   background-color: color-mix(in srgb, var(--bg) 45%, #fff);
 }
 body::before {
@@ -391,7 +391,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .welcome-back li .muted { grid-column: 1; }
 .welcome-back li button { grid-column: 2; grid-row: 1 / span 2; }
 
-/* Time-of-day colours: the same in every theme, so morning always looks like morning. */
+/* Time-of-day colors: the same in every theme, so morning always looks like morning. */
 :root { --slot-morning: #F2B33D; --slot-afternoon: #EE7B4F; --slot-evening: #4A4FB0; --slot-day: #1F9A8A; }
 [data-slot="morning"] { --slot: var(--slot-morning); --slot-ink: #3d2800; }
 [data-slot="afternoon"] { --slot: var(--slot-afternoon); --slot-ink: #fff; }
@@ -585,7 +585,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .future { margin-top: 72px; }
 .future + .stamped { margin-top: 14px; }
 .stamped::after { content: 'Illustrations'; display: block; margin-top: 8px; font-size: .7rem; color: var(--muted); text-align: right; }
-/* Favour shop */
+/* Favor shop */
 .shop .wallet b { margin-left: 6px; }
 .shop-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .shop-items li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 5%, transparent); }

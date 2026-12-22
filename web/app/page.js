@@ -132,7 +132,7 @@ export default async function Home({ searchParams }) {
           <h2 id="pts-h">Earn points. <em>Toast Mallow.</em></h2>
           <ul className="earn">{EARN.map(([n, t, d]) => <li key={t}><b>{n}</b><span><strong>{t}</strong><span className="muted small">{d}</span></span></li>)}</ul>
           <div className="shop-teaser">
-            <p style={{ margin: 0 }}><strong>🍡 The favour shop</strong> <span className="muted small">Win Guess-offs, earn marshmallows, cash them in. Your partner has to honour it.</span></p>
+            <p style={{ margin: 0 }}><strong>🍡 The favor shop</strong> <span className="muted small">Win Guess-offs, earn marshmallows, cash them in. Your partner has to honor it.</span></p>
             <div className="row" style={{ gap: 6 }}>{['Breakfast in bed', 'Skip one chore', 'I pick dinner', 'You plan the next date'].map((x) => <span key={x} className="pill">{x}</span>)}</div>
           </div>
         </div>

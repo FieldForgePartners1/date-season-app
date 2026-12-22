@@ -11,7 +11,7 @@ import ClueTweak from './ClueTweak';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import GuessOff from './GuessOff';
-import FavourShop from './FavourShop';
+import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -119,8 +119,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             {preview && plannerToken && <ClueTweak plannerToken={plannerToken} date={d.date} onView={setV} />}
             </div>
           ))}
-          {v.opened && v.favours && <FavourShop f={v.favours} names={v.names} act={async (payload, cheer) => {
-            const j = await call('favour', payload); if (!j) return false;
+          {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
+            const j = await call('favor', payload); if (!j) return false;
             if (!j.ok) { react('oops', j.error ?? 'Hmm, try again.'); return false; }
             if (cheer) { react(payload.action === 'buy' ? 'giggle' : 'cheer', cheer, 2600); if (payload.action === 'buy') setBurst((b) => b + 1); }
             return true; }} />}

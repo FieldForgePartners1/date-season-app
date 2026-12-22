@@ -15,7 +15,7 @@ import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, GUESS_POINTS } from './guessoff.js';
-import { favourView, favourAction } from './favours.js';
+import { favorView, favorAction } from './favors.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -170,7 +170,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     points: points(season),
     maxPoints: maxPoints(season),
     guessTally: guessScore(season).tally,
-    favours: favourView(season, guessScore(season).tally),
+    favors: favorView(season, guessScore(season).tally),
   };
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d) => {
@@ -346,8 +346,8 @@ export async function guessOff(season, date, id, input = {}) {
   return { ok: true };
 }
 
-export async function favour(season, input) {
-  const r = favourAction(season, guessScore(season).tally, input);
+export async function favor(season, input) {
+  const r = favorAction(season, guessScore(season).tally, input);
   if (r.ok) await store.put(season);
   return r;
 }
