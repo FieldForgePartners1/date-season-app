@@ -58,7 +58,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
 
   const [asking, setAsking] = useState(false);
   const hold = useHold(() => !preview && token && setAsking(true));
-  const mem = useMemories(token, !preview && !!token && v.opened);
+  const mem = useMemories(token, !preview && !!token && v.opened, { theme: v.themeId, palette });
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
     <main className="wrap">
@@ -78,6 +78,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', margin: '12px 0 24px' }}>
         <button type="button" {...hold} onClick={() => { const [m, l] = POKES[Math.floor(Math.random() * POKES.length)]; react(m, l, 1400); }} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five Mallow">
           <Mascot theme={v.themeId} palette={palette} mood={mood} />
+          {mem && <span className="stamp-mascot" aria-hidden="true"><Mascot theme={v.themeId} palette={palette} mood="cheer" /></span>}
         </button>
         <div className="speech" key={say} role="status">{say}</div>
       </div>

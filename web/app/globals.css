@@ -424,3 +424,4 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .email-row .code { text-align: center; letter-spacing: .2em; }
 .found-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .found-links a { font-weight: 600; }
+.stamp-mascot { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }

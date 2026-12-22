@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-export function useMemories(token, enabled) {
+// brand = { theme, palette }: photos and videos get the Mallow + site badge before upload.
+export function useMemories(token, enabled, brand = null) {
   const [state, setState] = useState({ memories: [], canUpload: false, prefix: '', direct: false, loaded: false });
   const [busy, setBusy] = useState(null); // { name, pct }
   const [error, setError] = useState('');
@@ -18,6 +19,17 @@ export function useMemories(token, enabled) {
     setError('');
     if (!/^(image|video)\//.test(file.type)) { setError('Photos and videos only.'); return null; }
     setBusy({ name: file.name, pct: 0 });
+    if (brand) {
+      try {
+        const { stampImage, stampVideo } = await import('./stamp');
+        if (/^image\//.test(file.type) && !/gif|svg/.test(file.type)) { setBusy({ name: 'Adding Mallow…', pct: 0 }); file = await stampImage(file, brand); }
+        else if (/^video\//.test(file.type)) {
+          setBusy({ name: 'Adding Mallow to your video…', pct: 0 });
+          file = (await stampVideo(file, brand, (pct) => setBusy({ name: 'Adding Mallow to your video…', pct }))) ?? file;
+        }
+      } catch { /* upload the original rather than lose the moment */ }
+      setBusy({ name: file.name, pct: 0 });
+    }
     try {
       let res;
       if (state.direct) {
