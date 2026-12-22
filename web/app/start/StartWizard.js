@@ -77,7 +77,7 @@ export default function StartWizard({ themes }) {
   const [place, setPlace] = useState(null);
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
-    mode: 'A', plannerName: '', partnerName: '', buyer: '',
+    mode: 'A', plannerName: '', partnerName: '', buyer: '', group: false, guests: [],
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
@@ -125,6 +125,7 @@ export default function StartWizard({ themes }) {
   const farDates = f.dates.filter((d) => d.farOk).length;
   const blockers = [
     !f.mode && 'Pick who plans.',
+    f.group && f.guests.length < 3 && 'Add at least 3 names: a group is 4 to 6 people, you included.',
     placeState !== 'found' && 'Find your town first.',
     step >= 1 && f.dates.length < f.planCount && (f.planCount === 1 ? 'Pick a day.' : `Pick at least ${f.planCount} days: your plan has ${f.planCount} dates.`),
     step >= 1 && f.dates.some((d) => !d.date || d.end <= d.start) && 'Each date needs an end time after its start.',
@@ -177,11 +178,12 @@ export default function StartWizard({ themes }) {
         {S === 'Review' && <>
           <h2>Ready?</h2>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {f.group && <li>A group adventure for {f.guests.length + 1}: you, {f.guests.join(', ')}. Everyone gets their own link.</li>}
             <li>{MODE[f.mode]}{f.mode === 'B' ? ' (free, no bookings)' : ''}.</li>
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
-            <li>Budget: {budgetLabel(f.budget)} for two, per date{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
-            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. Theme: {theme.name}.</li>
+            <li>Budget: {budgetLabel(f.budget)} {f.group ? 'per person' : 'for two'}, per {f.group ? 'adventure' : 'date'}{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
+            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. {f.group ? '' : <>Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. </>} Theme: {theme.name}.</li>
           </ul>
           <p className="muted small">Takes about 2 minutes.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
@@ -205,7 +207,17 @@ export default function StartWizard({ themes }) {
         </>}
 
         {S === 'Where' && <>
-          <h2>Where are you?</h2>
+          <h2>Who’s coming?</h2>
+          <div className="grid2">
+            <Choice on={!f.group} onClick={() => setF((x) => ({ ...x, group: false, vibe: x.vibe === 'friends' && x.group ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
+            <Choice on={f.group} onClick={() => setF((x) => ({ ...x, group: true, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>
+          </div>
+          {f.group && <div className="field">
+            <label>Who else is coming? <span className="muted">(3 to 5 names; each gets their own link)</span></label>
+            <TagInput value={f.guests} onChange={(v) => set('guests', v)} placeholder="Add a name" max={5} maxLen={40} />
+            <p className="small muted" style={{ margin: '6px 0 0' }}>Bigger groups are coming later.</p>
+          </div>}
+          <h2 style={{ marginTop: 8 }}>Where are you?</h2>
           <div className="field">
             <label htmlFor="area">Town or city</label>
             <input id="area" value={f.area} placeholder="e.g. The Woodlands, TX" onChange={(e) => set('area', e.target.value)} autoComplete="address-level2" />
@@ -271,9 +283,9 @@ export default function StartWizard({ themes }) {
             <div className="chips" role="radiogroup" aria-labelledby="pz-l">
               {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} aria-pressed={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
             </div></div>
-          <div className="field"><label>Vibe</label><div className="grid3">
+          {!f.group && <div className="field"><label>Vibe</label><div className="grid3">
             {[['romantic', 'Romantic', 'Cozy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
-          </div></div>
+          </div></div>}
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 

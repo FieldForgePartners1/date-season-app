@@ -94,6 +94,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       <header>
         <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name}</p>
         <h1 style={{ marginTop: 8 }}>{v.title}</h1>
+        {v.group && <p className="small group-line" style={{ margin: '6px 0 0' }}>{v.viewer ? <><strong>Hi {v.viewer}!</strong> </> : null}A group adventure for {v.group.size}{v.group.names.length ? `: ${v.group.names.join(', ')}` : ''}. Whoever cracks a clue first opens it for everyone.</p>}
         {v.opened && <div className="tally" aria-live="polite">
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>
           <span><b>{v.points}</b>points</span>
@@ -234,7 +235,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onStuc
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)}</p>
-        {d.unlocked ? <span className="pill ok">Opened</span> : d.solved ? <span className="pill ok">Solved</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
+        {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
       {d.weather && (d.weather.text || d.weather.range) && !d.over && (

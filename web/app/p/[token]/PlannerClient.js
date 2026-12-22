@@ -22,6 +22,18 @@ const STATUS = {
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
+// One guest's personal link, with its own Copy button.
+function GuestLink({ name, url }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="row guest-link" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
+      <strong style={{ minWidth: 84 }}>{name}</strong>
+      <input readOnly value={url} aria-label={`Link for ${name}`} onFocus={(e) => e.target.select()} />
+      <button className="btn small" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch {} }}>{copied ? 'Copied' : 'Copy'}</button>
+    </div>
+  );
+}
+
 export default function PlannerClient({ token, initial, theme, devDraft, pushKey, mailOn }) {
   const [v, setV] = useState(initial);
   const [err, setErr] = useState('');
@@ -133,11 +145,18 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         <>
           {v.status === 'live' ? (
             <div className="card stack" style={{ marginBottom: 20 }}>
+              {v.guestLinks?.length ? <>
+                <h2>Send each person their own link</h2>
+                <p className="small muted" style={{ margin: 0 }}>Everyone sees the same clues. Whoever cracks one first opens it for the whole group, and gets the credit.</p>
+                <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} />)}</div>
+                <p className="small muted" style={{ margin: 0 }}>Your own puzzle link: <a href={coupleUrl}>open it</a> (it doesn’t show answers).</p>
+              </> : <>
               <h2>Send this to {v.names.partner || (v.surprised ? 'both of you' : 'your partner')}</h2>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => { navigator.clipboard.writeText(coupleUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
+              </>}
               <p className="small muted" style={{ margin: 0 }}>Add to calendars. Theirs just says “somewhere secret”.</p>
               <div className="row">
                 <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : 'Their calendar'}</a>

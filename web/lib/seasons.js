@@ -24,10 +24,18 @@ const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
 export const UNLOCK_POINTS = 10;
 export const HINT_COST = 2;
 const MAX_GUESSES_PER_HOUR = 30;
+// Groups are 4 to 6 people, the planner included. Bigger groups are future work.
+export const MIN_GUESTS = 3, MAX_GUESTS = 5;
+const isGroup = (season) => season.profile?.party?.kind === 'group';
 
 export async function createSeason(input) {
   const place = input.area ? await geocode(input.area) : null;
   const profile = profileFromSignup(input, place);
+  // A group: everyone but the planner gets their own link (the group link plus a personal key).
+  const guests = input.group ? [...new Set((Array.isArray(input.guests) ? input.guests : []).map(clip).filter(Boolean))].slice(0, MAX_GUESTS)
+    .map((name) => ({ key: randomBytes(5).toString('base64url').replace(/[-_]/g, 'x'), name })) : [];
+  if (input.group && guests.length < MIN_GUESTS) throw Object.assign(new Error('group'), { problems: [`A group is 4 to 6 people: add ${MIN_GUESTS} to ${MAX_GUESTS} names besides yours.`] });
+  if (guests.length) profile.vibe = 'friends'; // groups are platonic adventures
   const season = {
     id: profile.id,
     plannerToken: token(),
@@ -35,7 +43,8 @@ export async function createSeason(input) {
     createdAt: new Date().toISOString(),
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
-    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
+    ...(guests.length ? { guests } : {}),
+    profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
@@ -195,6 +204,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
       autoAt: autoAt.toISOString(), canGiveUp: !preview && !solved && !auto && dayOpen && canGiveUpAt(seq, stage),
       solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
+      solvedBy: solved ? p.solvedBy?.[d.date] ?? null : null,
       ...(wear ? { weather: wear } : {}),
     };
     if (seq) {
@@ -235,6 +245,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const allDone = dates.length > 0 && dates.every((d) => d.unlocked);
   base.sequence = isSequence(season);
   base.timezone = season.profile.timezone ?? null;
+  if (isGroup(season)) { base.group = { size: season.profile.party.size, names: [season.names?.planner, ...(season.guests ?? []).map((g) => g.name)].filter(Boolean) }; base.viewer = season.viewer ?? null; }
   return { ...base, dates, finale: allDone ? season.draft.finale : null };
 }
 
@@ -259,6 +270,8 @@ export function plannerView(season) {
     profile: season.profile,
     names: season.names,
     coupleToken: season.status === 'live' ? season.coupleToken : null,
+    guestLinks: season.status === 'live' ? guestLinks(season) : [],
+    group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,
     surprised,
@@ -302,7 +315,7 @@ export function plannerView(season) {
 // Guesses are rate-limited per season so the keyword can't be brute-forced.
 function allowGuess(season, now = Date.now()) {
   season.progress.guesses = season.progress.guesses.filter((t) => now - t < 36e5);
-  if (season.progress.guesses.length >= MAX_GUESSES_PER_HOUR) return false;
+  if (season.progress.guesses.length >= MAX_GUESSES_PER_HOUR * (isGroup(season) ? Math.ceil(season.profile.party.size / 2) : 1)) return false;
   season.progress.guesses.push(now);
   return true;
 }
@@ -339,6 +352,7 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
     right = norm(guess) === norm(d.keyword);
     if (right) {
       season.progress.unlocked[d.date] = now.toISOString();
+      if (season.viewer) (season.progress.solvedBy ??= {})[d.date] = season.viewer;
       (season.progress.stage ??= {})[d.date] = stage;
     }
     if (right && isSequence(season)) {
@@ -487,5 +501,16 @@ export async function deleteSeason(season) {
 }
 
 export const byPlannerToken = (t) => store.byToken('plannerToken', t);
-export const byCoupleToken = (t) => store.byToken('coupleToken', t);
+// Guest links are "<group token>~<personal key>". The key says who is looking; it is kept off the saved
+// season (non-enumerable), so a save never writes it back.
+export async function byCoupleToken(t) {
+  const [base, key] = String(t ?? '').split('~');
+  const s = await store.byToken('coupleToken', base);
+  if (!s || key === undefined) return s;
+  const guest = (s.guests ?? []).find((g) => g.key === key);
+  if (!guest) return null;
+  Object.defineProperty(s, 'viewer', { value: guest.name, enumerable: false, configurable: true });
+  return s;
+}
+export const guestLinks = (season) => (season.guests ?? []).map((g) => ({ name: g.name, path: `/s/${season.coupleToken}~${g.key}` }));
 export const newId = () => randomUUID();
