@@ -288,3 +288,20 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .stars button.on { color: var(--accent, #c2185b); }
 .check.capture { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .verdict { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+/* ---------- Ask Mallow ---------- */
+.ask-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50; min-height: 48px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); font: 600 1rem/1 var(--sans); box-shadow: 0 10px 30px -10px #0008; cursor: pointer; }
+.sheet-back { position: fixed; inset: 0; z-index: 70; background: #0006; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: sheet-up .22s ease-out; }
+@media (min-width: 640px) { .sheet-back { align-items: center; } .sheet { border-radius: 18px; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+.plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.plan li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.plan li.ok { border-color: color-mix(in srgb, #1b7a3d 40%, var(--line)); }
+.plan li.bad { border-color: color-mix(in srgb, #A3221A 40%, var(--line)); }
+.mic { display: inline-flex; align-items: center; gap: 8px; }
+.mic-dot { width: 10px; height: 10px; border-radius: 50%; background: #A3221A; opacity: .5; }
+.mic.on .mic-dot { opacity: 1; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.5); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .mic.on .mic-dot { animation: none; } }

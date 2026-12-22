@@ -4,6 +4,7 @@ import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
 import PlannerDate from '../../../components/PlannerDate';
 import AboutUs from '../../../components/AboutUs';
+import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
@@ -45,6 +46,9 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
   const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); } };
   const submitDraft = async () => { const j = await post('draft', draft); if (j) setV(j); };
   const [toast, setToast] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [askMood, setAskMood] = useState(null);
+  const hold = useHold(() => ['ready', 'live'].includes(v.status) && setAsking(true));
   const toastTimer = useRef();
   const edit = async (change) => {
     try {
@@ -72,11 +76,11 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
       </div>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', marginBottom: 20 }}>
-        <Mascot theme={theme.id} palette={theme.palette} interactive mood={busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle'} />
+        <div {...hold} title="Hold me to ask for a change" style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}><Mascot theme={theme.id} palette={theme.palette} interactive mood={askMood ?? (busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle')} /></div>
         <div className="speech">
           {busy && 'Scouting. Checking opening hours, reviews and drive times…'}
           {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} date${passed.length === 1 ? '' : 's'}. Have a look before I share.`)}
-          {v.status === 'live' && 'Shared! Now act natural.'}
+          {v.status === 'live' && 'Shared! Now act natural. Hold me if you want something changed.'}
           {v.status === 'failed' && 'That did not work. Let me try again.'}
           {v.status === 'awaiting-draft' && 'I found the places. The clue writer is not connected on this server yet.'}
         </div>
@@ -164,6 +168,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
           )}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           {toast && <div className="toast" role="status">{toast}</div>}
+          {['ready', 'live'].includes(v.status) && <AskMallow token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}
         </>
       )}
     </main>

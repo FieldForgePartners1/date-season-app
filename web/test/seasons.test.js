@@ -317,3 +317,27 @@ test('vibe: a friends season rejects romantic language; settings switch the vibe
   assert.equal((await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'A kiss under the lights' })).ok, true);
   assert.equal((await updateSettings(s, { vibe: 'lovers' })).ok, false);
 });
+
+// ---------- Ask Mallow ----------
+const { askMallow, applyActions } = await import('../lib/ask.js');
+
+test('Ask Mallow proposes, filters unsafe actions, and applies through the checks', async () => {
+  const s = editable();
+  const fake = async () => JSON.stringify({ reply: 'Sure! Earlier start and a cosier spot.', actions: [
+    { kind: 'time', date: '2027-01-02', start: '17:30' },
+    { kind: 'swap', date: '2027-01-02', stop: 0, venueId: 'v2' },
+    { kind: 'deleteEverything' },
+    { kind: 'remove', date: '1999-01-01' },
+  ] });
+  const r = await askMallow(plannerView(s), 'start earlier and somewhere cosier', fake);
+  assert.equal(r.ok, true);
+  assert.equal(r.actions.length, 2);
+  assert.match(r.actions[0].label, /5:30pm/);
+  assert.match(r.actions[1].label, /Other Place/);
+  const before = s.shortlist.dates[0].start;
+  const res = await applyActions(s, [...r.actions, { kind: 'time', date: '2027-01-02', start: '23:00', label: 'too late' }], null);
+  assert.deepEqual(res.map((x) => x.ok), [true, true, false]);
+  assert.notEqual(s.shortlist.dates[0].start, before);
+  assert.equal(s.results[0].stops[0].name, 'Other Place');
+  assert.equal((await askMallow(plannerView(s), 'hi', async () => 'not json')).ok, false);
+});
