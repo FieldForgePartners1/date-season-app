@@ -55,7 +55,8 @@ export default async function Home({ searchParams }) {
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <span className="pill">Private pilot</span>
+          <Link className="btn small top-cta" href="/start">Plan my month</Link>
+          <span className="pill pilot-pill">Private pilot</span>
         </div>
       </header>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
@@ -99,6 +100,10 @@ export default async function Home({ searchParams }) {
         <ol className="steps big">
           {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
         </ol>
+        <div className="how-cta">
+          <Link className="btn" href="/start">Start planning <span className="arrow" aria-hidden="true">→</span></Link>
+          <span className="small muted">Free during the pilot · No card required</span>
+        </div>
       </section>
 
 

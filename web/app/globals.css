@@ -808,3 +808,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .pstop-top .pstop-map { grid-column: 3; grid-row: 1; margin: 0; }
 .pstop-top .pstop-name { grid-column: 2; grid-row: 1; }
 @media (max-width: 520px) { .pstop-top .pstop-name { grid-column: 1 / -1; grid-row: 2; } .pstop-top .pstop-map { justify-self: end; } }
+
+.top-cta { white-space: nowrap; }
+.how-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
+@media (max-width: 560px) { .pilot-pill { display: none; } .topbar-right { gap: 10px; } .top-cta { padding-inline: 14px; } }
