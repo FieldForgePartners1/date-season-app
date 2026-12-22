@@ -75,7 +75,7 @@ export default function Nudges({ token, pushKey, onChange }) {
         <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
           <li>Tap the Share button in Safari.</li>
           <li>Choose <strong>Add to Home Screen</strong>.</li>
-          <li>Open EverDate from your Home Screen and turn nudges on there.</li>
+          <li>Open Mallow from your Home Screen and turn nudges on there.</li>
         </ol>
       ) : state === 'blocked' ? (
         <p className="small" style={{ margin: 0 }}>Notifications are blocked for this site. Allow them in your browser or phone settings, then reload.</p>

@@ -9,7 +9,7 @@ export async function generateMetadata({ params }) {
   return {
     title: 'A season of secrets', robots: { index: false },
     manifest: `/s/${token}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: 'EverDate', statusBarStyle: 'default' },
+    appleWebApp: { capable: true, title: 'Mallow', statusBarStyle: 'default' },
     icons: { apple: '/apple-touch-icon.png' },
   };
 }

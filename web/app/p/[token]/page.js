@@ -6,7 +6,7 @@ import ThemeVars from '../../../components/ThemeVars';
 import { aiConfigured } from '../../../lib/ai.js';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Your season · EverDate', robots: { index: false } };
+export const metadata = { title: 'Your season · Mallow', robots: { index: false } };
 
 export default async function PlannerPage({ params }) {
   const { token } = await params;

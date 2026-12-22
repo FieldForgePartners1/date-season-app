@@ -1,7 +1,7 @@
 export default function manifest() {
   return {
-    name: 'EverDate',
-    short_name: 'EverDate',
+    name: 'Mallow',
+    short_name: 'Mallow',
     start_url: '/',
     display: 'standalone',
     background_color: '#FFF8F3',

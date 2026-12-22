@@ -101,7 +101,7 @@ export default function Memories({ mem, dates }) {
             <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
               <label className="check small" style={{ margin: 0 }}>
                 <input type="checkbox" checked={shown.shareWithTeam} onChange={(e) => mem.share(shown.id, e.target.checked)} />
-                <span>OK to share with the EverDate team</span>
+                <span>OK to share with the Mallow team</span>
               </label>
               <span className="row" style={{ gap: 8 }}>
                 <button type="button" className="btn ghost small danger" onClick={async () => { if (confirm('Delete this for good?')) { await mem.remove(shown.id); setOpen(null); } }}>Delete</button>
@@ -123,7 +123,7 @@ export function Feedback({ url, who = 'you' }) {
   if (state === 'sent') return <section className="card"><p style={{ margin: 0 }}><strong>Thank you.</strong> Every note gets read, and it shapes what we build next.</p></section>;
   return (
     <section className="card stack" aria-labelledby="fb-h">
-      <h2 id="fb-h" style={{ margin: 0 }}>How’s EverDate for {who}?</h2>
+      <h2 id="fb-h" style={{ margin: 0 }}>How’s Mallow for {who}?</h2>
       <div className="stars" role="radiogroup" aria-label="Rating">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} of 5`} className={n <= rating ? 'on' : ''} onClick={() => setRating(n)}>♥</button>

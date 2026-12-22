@@ -1,10 +1,10 @@
-// Feedback inbox for the EverDate team: /team?key=TEAM_KEY. Shows feedback and only the memories couples chose to share.
+// Feedback inbox for the Mallow team: /team?key=TEAM_KEY. Shows feedback and only the memories couples chose to share.
 import { notFound } from 'next/navigation';
 import { teamInbox } from '../../lib/memories.js';
 import { teamOk } from '../../lib/team.js';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Team inbox · EverDate', robots: { index: false } };
+export const metadata = { title: 'Team inbox · Mallow', robots: { index: false } };
 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;

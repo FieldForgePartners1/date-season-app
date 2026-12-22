@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <main className="wrap wide">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 40 }}>
-        <strong className="serif" style={{ fontSize: '1.25rem' }}>EverDate</strong>
+        <strong className="serif" style={{ fontSize: '1.25rem' }}>Mallow</strong>
         <span className="pill">Private pilot</span>
       </div>
 

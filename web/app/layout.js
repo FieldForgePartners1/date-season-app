@@ -2,7 +2,7 @@ import '@fontsource-variable/fraunces/full.css';
 import './globals.css';
 
 export const metadata = {
-  title: 'EverDate',
+  title: 'Mallow',
   description: 'A month of surprise dates, planned from real places near you and hidden behind clues.',
   manifest: '/manifest.webmanifest',
   robots: { index: false }, // private pilot
