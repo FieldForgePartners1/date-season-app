@@ -98,7 +98,7 @@ export async function approve(season) {
 }
 
 // Dates the couple will see: validated ones only, in order.
-const liveDates = (season) => {
+export const liveDates = (season) => {
   const ok = new Set((season.results ?? []).filter((r) => r.ok).map((r) => r.date));
   return (season.draft?.dates ?? []).filter((d) => ok.has(d.date)).sort((a, b) => a.date.localeCompare(b.date));
 };

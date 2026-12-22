@@ -7,6 +7,7 @@ import CoupleAsk from './CoupleAsk';
 import { useHold } from './AskMallow';
 import Nudges from './Nudges';
 import { RememberMe } from './Remember';
+import ClueTweak from './ClueTweak';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -21,7 +22,7 @@ function countdown(iso, now) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function SeasonClient({ token, initial, preview = false, backHref, pushKey }) {
+export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken }) {
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
   const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
@@ -89,8 +90,10 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       ) : (
         <div className="stack">
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
+          {preview && plannerToken && v.dates.length > 1 && <ClueTweak plannerToken={plannerToken} all onView={setV} />}
           {v.dates.map((d) => (
-            <DateCard key={d.date} d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
+            <div key={d.date} className="stack" style={{ gap: 8 }}>
+            <DateCard d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onHint={async () => { const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
@@ -98,6 +101,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
               onProof={async (i, file) => { react('think', 'Ooh, let me see...', 4000); const m = await mem.add(file, { date: d.date, challenge: i }); if (m) { react('wow', 'Proof accepted! Points!', 2200); setBurst((b) => b + 1); const r = await fetch(`/api/s/${token}`); if (r.ok) setV(await r.json()); } else react('oops', 'That upload didn’t go through.'); }}
               proofBusy={!!mem.busy} canProof={!preview && !!token}
               onVerdict={async (verdict) => { const j = await call('verdict', { date: d.date, verdict }); if (j?.ok) react(verdict === 'more' ? 'love' : 'think', verdict === 'more' ? 'Noted! More of that coming up.' : 'Got it. I’ll steer away from that.', 2400); }} />
+            {preview && plannerToken && <ClueTweak plannerToken={plannerToken} date={d.date} onView={setV} />}
+            </div>
           ))}
           {v.finale && <section className="card reveal" style={{ textAlign: 'center' }}>
             <p className="eyebrow">The last letter</p>

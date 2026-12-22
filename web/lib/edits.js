@@ -84,7 +84,7 @@ async function askJson(complete, season, win, d, instruction) {
 }
 
 export async function editSeason(season, edit, { complete = null, now = new Date() } = {}) {
-  if (!['ready', 'live'].includes(season.status)) return fail('This season cannot be edited right now.');
+  if (!['ready', 'live'].includes(season.status)) return fail('These dates cannot be edited right now.');
   const date = String(edit?.date ?? '');
   const lock = lockedReason(season, date, now);
   if (lock) return fail(lock);
@@ -93,7 +93,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
   next.removed ??= [];
   const d = next.draft.dates.find((x) => x.date === date);
   const win = next.shortlist.dates.find((x) => x.date === date);
-  if (!d || !win) return fail('That date is not in this season.');
+  if (!d || !win) return fail('That date is not in this plan.');
   const wasOk = next.results.find((r) => r.date === date)?.ok;
   let target = date; let message = '';
 
@@ -141,11 +141,18 @@ export async function editSeason(season, edit, { complete = null, now = new Date
     case 'rewrite': {
       if (!complete) return fail('The clue writer is not connected on this server.');
       let j;
+      // Optional direction from the planner ("easier", "mention our dog Max"). It steers tone and content
+      // but never overrides the rules (no place names in clues, vibe, spoilers).
+      const guidance = String(edit.guidance ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 240);
+      const keep = !!edit.keepAnswer && !!d.keyword;
+      const steer = guidance ? ` The planner asked for this change: "${guidance}". Follow it as far as the rules allow; the rules win if they conflict.` : '';
       try {
-        j = await askJson(complete, next, win, d, 'Write a fresh puzzle for this one date: a new teaser, clue, hint and one-word keyword answer, different from the current ones and from answersUsedOnOtherDates. Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": string}.');
+        j = await askJson(complete, next, win, d, keep
+          ? `Rewrite the teaser, clue and hint for this one date. Keep the same keyword answer "${d.keyword}". Make them clearly different from the current ones.${steer} Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": "${d.keyword}"}.`
+          : `Write a fresh puzzle for this one date: a new teaser, clue, hint and one-word keyword answer, different from the current ones and from answersUsedOnOtherDates.${steer} Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": string}.`);
       } catch { return fail('The clue writer did not answer. Try again in a moment.'); }
       if (!j?.clue || !j?.keyword) return fail('The clue writer sent something unusable. Try again.');
-      Object.assign(d, { teaser: clipText(j.teaser) || d.teaser, clue: clipText(j.clue), hint: clipText(j.hint), clueAnswer: clipText(j.clueAnswer, 80), keyword: String(j.keyword).toUpperCase().replace(/[^A-Z]/g, '') });
+      Object.assign(d, { teaser: clipText(j.teaser) || d.teaser, clue: clipText(j.clue), hint: clipText(j.hint), clueAnswer: clipText(j.clueAnswer, 80), keyword: keep ? d.keyword : String(j.keyword).toUpperCase().replace(/[^A-Z]/g, '') });
       delete d.teaserMayBeStale;
       message = 'New clue written.';
       break;

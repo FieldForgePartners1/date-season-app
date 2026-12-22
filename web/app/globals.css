@@ -413,3 +413,5 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .chip-hint { font-size: .75rem; font-weight: 400; opacity: .7; }
 .followups { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--soft) 30%, #fff); }
 .followups label { display: grid; gap: 4px; font-weight: 500; margin: 0; }
+.tweak-closed { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tweak { border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: none; }
