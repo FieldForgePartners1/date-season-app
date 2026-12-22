@@ -2,7 +2,7 @@
 export default function Brand() {
   return (
     <a href="/" className="brand" aria-label="Mallow Dates home">
-      <img src="/logo.webp" alt="Mallow Dates" width="438" height="240" className="brand-logo" />
+      <img src="/logo.webp?v=2" alt="Mallow Dates" width="438" height="240" className="brand-logo" />
     </a>
   );
 }

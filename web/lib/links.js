@@ -26,7 +26,7 @@ function render(origin, items) {
   const text = `Here ${items.length === 1 ? 'is your Mallow link' : 'are your Mallow links'}. Anyone with a link can open it, so keep ${items.length === 1 ? 'it' : 'them'} to yourself.\n\n${lines.join('\n\n')}\n\nDidn't ask for this? You can ignore it.`;
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#2B1A22">
-<img src="https://mallowdates.com/logo-email.png" alt="Mallow Dates" width="180" style="display:block;margin:0 0 8px">
+<img src="https://mallowdates.com/logo-email.png?v=2" alt="Mallow Dates" width="180" style="display:block;margin:0 0 8px">
 <p>Here ${items.length === 1 ? 'is your link' : 'are your links'}. Anyone with a link can open it, so keep ${items.length === 1 ? 'it' : 'them'} to yourself.</p>
 ${items.map((x) => `<p style="margin:20px 0"><strong>${esc(x.title)}</strong><br><a href="${esc(origin + x.path)}" style="display:inline-block;margin-top:8px;background:#D9466F;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none">Open ${esc(LABEL[x.kind].toLowerCase())}</a></p>`).join('')}
 <p style="color:#7a6a70;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`;
