@@ -167,7 +167,50 @@ function PickStep({ v, act, busy }) {
   );
 }
 
-function Done({ v, act, busy, token }) {
+function Remind({ v, act, busy }) {
+  const [email, setEmail] = useState('');
+  if (v.remind) {
+    return v.remind.sent ? null : (
+      <p className="small" style={{ margin: 0 }}>We’ll email <strong>{v.remind.to}</strong> once, after you meet. <button type="button" className="linkish" onClick={() => act({ action: 'remind', email: null })}>Don’t</button></p>
+    );
+  }
+  return (
+    <form className="meet-remind stack" onSubmit={(e) => { e.preventDefault(); act({ action: 'remind', email }); }}>
+      <label htmlFor="m-email" style={{ margin: 0 }}>Want a nudge after?</label>
+      <div className="row" style={{ flexWrap: 'nowrap', gap: 8 }}>
+        <input id="m-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+        <button className="btn small" disabled={busy}>Remind me</button>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>One email after you meet, asking how it went. Then we delete your address. They never see it.</p>
+    </form>
+  );
+}
+
+const FACES = [[1, '😞', 'Not good'], [2, '🙁', 'Meh'], [3, '😐', 'Okay'], [4, '🙂', 'Good'], [5, '😍', 'Loved it']];
+
+function Survey({ act, busy }) {
+  const [rating, setRating] = useState(0);
+  const [text, setText] = useState('');
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); act({ action: 'survey', rating, text }); }}>
+      <strong id="sv-h">How’s Mallow?</strong>
+      <div className="faces" role="radiogroup" aria-labelledby="sv-h">
+        {FACES.map(([n, f, l]) => (
+          <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} of 5: ${l}`} className="face" onClick={() => setRating(n)}>
+            <span aria-hidden="true">{f}</span><span className="small">{l}</span>
+          </button>
+        ))}
+      </div>
+      <div>
+        <label htmlFor="sv-t" className="small">What would make it better? <span className="muted">(optional)</span></label>
+        <textarea id="sv-t" rows={3} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="The spot, the questions, anything" />
+      </div>
+      <button className="btn" disabled={busy || !rating}>Send</button>
+    </form>
+  );
+}
+
+function Done({ v, act, busy, token, mailOn }) {
   const p = v.pick;
   const after = v.stage === 'after';
   return (
@@ -178,6 +221,7 @@ function Done({ v, act, busy, token }) {
         <a className="btn ghost" href={p.directions} target="_blank" rel="noopener">Get directions</a>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Meeting someone new? Tell a friend where you’ll be.</p>
+      {!after && mailOn && <Remind v={v} act={act} busy={busy} />}
       {after && (
         <div className="stack" style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>
           {v.met.me == null ? (
@@ -188,13 +232,18 @@ function Done({ v, act, busy, token }) {
                 <button className="btn small ghost" disabled={busy} onClick={() => act({ action: 'met', yes: false })}>Not this time</button>
               </div>
             </>
+          ) : !v.survey ? (
+            <>
+              <p style={{ margin: 0 }}>{v.met.me ? 'Glad it happened.' : 'Thanks for telling us.'} One more?</p>
+              <Survey act={act} busy={busy} />
+            </>
           ) : v.met.me ? (
             <>
-              <strong>Glad it happened.</strong>
+              <strong>Thank you. That helps a lot.</strong>
               <p className="small muted" style={{ margin: 0 }}>Want the next one planned too? Mallow can plan a whole month of dates from real places near you.</p>
               <button className="btn" disabled={busy} onClick={async () => { const j = await act({ action: 'next' }); if (j.go) location.href = j.go; }}>Plan our next date <span className="arrow" aria-hidden="true">→</span></button>
             </>
-          ) : <p className="small muted" style={{ margin: 0 }}>Thanks for telling us. You can always start a new link from the home page.</p>}
+          ) : <p className="small muted" style={{ margin: 0 }}>Thank you. That helps a lot. You can start a new link any time from the home page.</p>}
         </div>
       )}
     </Card>
@@ -235,7 +284,7 @@ function EditMine({ v, act, busy, open }) {
   );
 }
 
-export default function MeetClient({ token, initial, origin, fresh }) {
+export default function MeetClient({ token, initial, origin, fresh, mailOn }) {
   const { v, err, busy, act } = useMeet(token, initial);
   const s = v.stage;
   return (
@@ -254,7 +303,7 @@ export default function MeetClient({ token, initial, origin, fresh }) {
       {v.role === 'b' && s === 'invite' && <Invited v={v} act={act} busy={busy} />}
       {s === 'time' && <TimeStep v={v} act={act} busy={busy} />}
       {s === 'pick' && <PickStep v={v} act={act} busy={busy} />}
-      {(s === 'confirmed' || s === 'after') && <Done v={v} act={act} busy={busy} token={token} />}
+      {(s === 'confirmed' || s === 'after') && <Done v={v} act={act} busy={busy} token={token} mailOn={mailOn} />}
       {s === 'none' && <NoneStep v={v} act={act} busy={busy} />}
       {v.me && ['pick', 'none'].includes(s) && <EditMine key={JSON.stringify(v.me)} v={v} act={act} busy={busy} open={s === 'none'} />}
     </div>

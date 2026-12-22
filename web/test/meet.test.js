@@ -100,3 +100,42 @@ test('too far apart: say so, and let either side change their own preferences', 
   assert.equal(stage(m), 'none');
   assert.equal(meetView(m, 'b').none, 'apart');
 });
+
+test('reminder: one email at a polite hour, then the address is gone; survey after', async () => {
+  const { deliverMeetReminders, remindAt } = await import('../lib/meet.js');
+  const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '18:00' }, deps);
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 25, timeOk: true }, deps);
+  assert.match((await meetAction(m, 'a', { action: 'remind', email: 'w@example.com' }, deps)).error, /both set/);
+  await meetAction(m, 'a', { action: 'yes', round: m.pick.round }, deps);
+  await meetAction(m, 'b', { action: 'yes', round: m.pick.round }, deps);
+  assert.match((await meetAction(m, 'a', { action: 'remind', email: 'nope' }, deps)).error, /doesn’t look right/);
+  await meetAction(m, 'a', { action: 'remind', email: 'Wes@Example.com' }, deps);
+  assert.equal(meetView(m, 'a').remind.to, 'w•••@example.com');
+  assert.equal(meetView(m, 'b').remind, null);
+  assert.doesNotMatch(JSON.stringify(meetView(m, 'b')), /example\.com/);
+  // 6 PM + 90 min + 3 h = 10:30 PM, too late: it waits for 10 AM the next morning.
+  const due = remindAt(m);
+  assert.equal(due.toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: m.tz }), '10');
+  const sent = [];
+  const send = async (x) => sent.push(x);
+  let r = await deliverMeetReminders({ send, origin: 'https://mallowdates.com', now: new Date(due.getTime() - 6e4) });
+  assert.equal(sent.length, 0);
+  r = await deliverMeetReminders({ send, origin: 'https://mallowdates.com', now: due });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'wes@example.com');
+  assert.match(sent[0].subject, /How did it go at/);
+  assert.match(sent[0].text, new RegExp(`/m/${m.tokens.a}`));
+  const { meetStore } = await import('../lib/meetStore.js');
+  const saved = await meetStore.get(m.id);
+  assert.equal(saved.remind.a.email, null, 'address deleted once sent');
+  await deliverMeetReminders({ send, origin: 'x', now: new Date(due.getTime() + 36e5) });
+  assert.equal(sent.length, 1, 'never twice');
+  // After the meet: did you meet, then how's Mallow.
+  const later = saved; later.time = { ...later.time, date: '2020-01-03' };
+  assert.equal(stage(later), 'after');
+  await meetAction(later, 'b', { action: 'met', yes: true }, deps);
+  assert.match((await meetAction(later, 'b', { action: 'survey', rating: 9 }, deps)).error, /face/);
+  await meetAction(later, 'b', { action: 'survey', rating: 4, text: 'Great spot, a bit far' }, deps);
+  assert.equal(meetView(later, 'b').survey.rating, 4);
+  assert.equal(meetView(later, 'a').survey, null);
+});

@@ -7,6 +7,8 @@ import { reminderDates } from '../../../../lib/seasons.js';
 import { deliver, deliverTo, plannerReminders } from '../../../../lib/reminders.js';
 import { refreshWeather, weatherNotes } from '../../../../lib/weather.js';
 import { json } from '../../../../lib/http.js';
+import { deliverMeetReminders } from '../../../../lib/meet.js';
+import { sendMail, mailConfigured } from '../../../../lib/mail.js';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -14,8 +16,11 @@ export const maxDuration = 60;
 export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return json({ error: 'Unauthorized' }, 401);
+  // "Pick a spot for us": the one how-did-it-go email, for people who asked for it.
+  const site = process.env.SITE_URL || new URL(req.url).origin;
+  const meets = mailConfigured() ? await deliverMeetReminders({ send: sendMail, origin: site.replace(/\/$/, '') }).catch((e) => ({ error: e.message })) : { off: true };
   const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT: subject = 'mailto:reminders@example.invalid' } = process.env;
-  if (!pub || !priv) return json({ error: 'Push keys are not set.' }, 503);
+  if (!pub || !priv) return json({ error: 'Push keys are not set.', meets }, 503);
   webpush.setVapidDetails(subject, pub, priv);
   const send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 6 * 3600, urgency: 'normal' });
 
@@ -34,5 +39,5 @@ export async function GET(req) {
       report.sent += r.sent + pr.sent; report.dropped += r.dropped + pr.dropped;
     } catch (e) { report.errors++; console.error('reminders', id, e?.message); }
   }
-  return json(report);
+  return json({ ...report, meets });
 }

@@ -1,7 +1,7 @@
 'use client';
 // The few preferences each person shares for "Pick a spot for us". Same fields for both people;
 // what one person enters is never shown to the other.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export const LIKES = [['coffee', 'Coffee or tea'], ['sweet', 'Something sweet'], ['food', 'Casual food'], ['drinks', 'Drinks']];
 export const TRAVEL = [10, 15, 20, 30, 45];
@@ -30,7 +30,24 @@ export function Chips({ label, options, value, onChange, fmt = (x) => x }) {
   );
 }
 
+// Look the town or ZIP up as they type, and show a check inside the box once it's found.
+function useLookup(q) {
+  const [state, setState] = useState(null);
+  useEffect(() => {
+    const t = (q ?? '').trim();
+    if (t.length < 3) { setState(null); return; }
+    setState('looking');
+    const id = setTimeout(async () => {
+      const r = await fetch(`/api/geocode?q=${encodeURIComponent(t)}`).then((x) => x.json()).catch(() => ({}));
+      setState(r.place ? { label: r.place.label } : 'missing');
+    }, 500);
+    return () => clearTimeout(id);
+  }, [q]);
+  return state;
+}
+
 export function PrefsFields({ v, set, askName = true }) {
+  const found = useLookup(v.area);
   const toggle = (k) => set({ likes: v.likes.includes(k) ? v.likes.filter((x) => x !== k) : [...v.likes, k] });
   return (
     <>
@@ -42,8 +59,14 @@ export function PrefsFields({ v, set, askName = true }) {
       )}
       <div className="field">
         <label htmlFor="m-area">Where you’ll be coming from</label>
-        <input id="m-area" value={v.area} maxLength={60} required autoComplete="address-level2" onChange={(e) => set({ area: e.target.value })} placeholder="Town or ZIP, like The Woodlands, TX" />
-        <p className="small muted" style={{ margin: '4px 0 0' }}>Just a town or ZIP. They never see it.</p>
+        <div className="input-check" data-ok={found?.label ? '' : undefined}>
+          <input id="m-area" value={v.area} maxLength={60} required autoComplete="address-level2" onChange={(e) => set({ area: e.target.value })} placeholder="Town or ZIP, like The Woodlands, TX" />
+          {found?.label && <span className="tick" aria-hidden="true" title={found.label}>✓</span>}
+        </div>
+        <p className="small muted" style={{ margin: '4px 0 0' }} aria-live="polite">
+          {found === 'looking' ? 'Looking…' : found === 'missing' ? <span className="pill bad">Not found. Try “Town, ST” or a ZIP.</span> : 'Just a town or ZIP. They never see it.'}
+          {found?.label && <span className="sr-only"> Found {found.label}</span>}
+        </p>
       </div>
       <Chips label="Most I’ll travel" options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
       <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={(n) => `$${n}${n === 100 ? '+' : ''}`} />

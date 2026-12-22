@@ -906,3 +906,14 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .hero-meet:hover { border-color: var(--accent); }
 .hero-meet strong { display: block; }
 .hero-meet .arrow { margin-left: auto; font-size: 1.2rem; color: var(--accent); }
+.meet-remind { border-top: 1px dashed var(--line); padding-top: 12px; }
+.faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.face { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; font: inherit; color: var(--ink); }
+.face > span:first-child { font-size: 1.7rem; line-height: 1.1; }
+.face[aria-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--soft) 40%, var(--card)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+/* A check inside a text box once the place is found */
+.input-check { position: relative; }
+.input-check[data-ok] input { padding-right: 44px; }
+.input-check .tick { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #1F8A4C; color: #fff; font-size: .85rem; font-weight: 800; pointer-events: none; animation: tick-in .25s var(--ease); }
+@keyframes tick-in { from { transform: translateY(-50%) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .input-check .tick { animation: none; } }

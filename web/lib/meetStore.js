@@ -12,6 +12,9 @@ const fileStore = {
     await writeFile(path.join(DIR, `${m.id}.json`), JSON.stringify(m));
     return m;
   },
+  async get(id) {
+    try { return JSON.parse(await readFile(path.join(DIR, `${id}.json`), 'utf8')); } catch { return null; }
+  },
   async byToken(token) {
     if (!TOKEN.test(token)) return null;
     for (const f of await readdir(DIR).catch(() => [])) {
@@ -45,6 +48,7 @@ function blobStore() {
       for (const t of [m.tokens.a, m.tokens.b]) if (!(await read(`meet-tokens/${t}.json`))) await write(`meet-tokens/${t}.json`, { id: m.id });
       return m;
     },
+    get: (id) => read(`meets/${id}.json`),
     async byToken(token) {
       if (!TOKEN.test(token)) return null;
       const ref = await read(`meet-tokens/${token}.json`);

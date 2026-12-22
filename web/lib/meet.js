@@ -8,7 +8,8 @@ import { searchListings } from '@date-season/engine/dfs';
 import { travelMinutes, radiusKm, haversineKm } from '@date-season/engine/geo';
 import { openOverlap, hoursSummary, fmt as fmtMin, parseHHMM } from '@date-season/engine/hours';
 import { forbiddenReason, MIN_RATING } from '@date-season/engine/rules';
-import { localAt } from './schedule.js';
+import { localAt, shiftDays } from './schedule.js';
+import { notifyDeveloper } from './mail.js';
 import { meetStore } from './meetStore.js';
 import { store } from './store.js';
 
@@ -183,7 +184,7 @@ const ready = (m) => m.people.b && m.time.agreed;
 
 // ---------- tracking ----------
 // Each funnel step is a flag per link, so the team page can count links that reached it.
-export const STEPS = ['created', 'prefs', 'shown', 'replaced', 'both', 'met', 'next'];
+export const STEPS = ['created', 'prefs', 'shown', 'replaced', 'both', 'remind', 'reminded', 'met', 'survey', 'next'];
 async function track(m, step) {
   m.events[step] ??= new Date().toISOString();
   await store.flag(`meet-${step}`, m.id).catch(() => {});
@@ -191,6 +192,18 @@ async function track(m, step) {
 export async function funnel() {
   const out = {};
   for (const s of STEPS) out[s] = (await store.flagged(`meet-${s}`).catch(() => [])).length;
+  // Survey answers: read only the links that have one.
+  out.ratings = []; out.comments = [];
+  for (const id of await store.flagged('meet-survey').catch(() => [])) {
+    const m = await meetStore.get(id).catch(() => null);
+    for (const r of ['a', 'b']) {
+      const sv = m?.survey?.[r];
+      if (!sv) continue;
+      out.ratings.push(sv.rating);
+      if (sv.text) out.comments.push({ rating: sv.rating, text: sv.text, met: m.met?.[r], at: sv.at });
+    }
+  }
+  out.comments.sort((x, y) => y.at.localeCompare(x.at));
   return out;
 }
 
@@ -207,7 +220,7 @@ export async function createMeet(input, deps = {}) {
     people: { a: got.prefs, b: null },
     time: { ...t, by: 'a', agreed: false },
     round: 0, seen: [], pick: null, none: null, accept: { a: false, b: false },
-    met: { a: null, b: null }, events: {}, log: [],
+    met: { a: null, b: null }, remind: { a: null, b: null }, survey: { a: null, b: null }, events: {}, log: [],
   };
   await track(m, 'created');
   await meetStore.put(m);
@@ -243,6 +256,8 @@ export function meetView(m, role, now = new Date()) {
     accept: { me: m.accept[role], them: m.accept[them] },
     none: m.none, picksLeft: MAX_PICKS - m.round,
     met: { me: m.met[role], them: m.met[them] },
+    remind: m.remind?.[role] ? { to: mask(m.remind[role].email), sent: !!m.remind[role].sentAt } : null,
+    survey: m.survey?.[role] ? { rating: m.survey[role].rating } : null,
     invite: role === 'a' ? m.tokens.b : undefined,
   };
 }
@@ -307,10 +322,34 @@ export async function meetAction(m, role, input, deps = {}) {
     await runPick(m, deps);
     return save();
   }
+  if (act === 'remind') {
+    if (!['confirmed', 'after'].includes(stage(m))) return { error: 'Once you’re both set, Mallow can remind you.' };
+    m.remind ??= { a: null, b: null };
+    if (!input.email) { m.remind[me] = null; return save(); }
+    const email = clip(input.email, 120).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'That email doesn’t look right.' };
+    m.remind[me] = { email, at: new Date().toISOString(), sentAt: null };
+    await store.flag('meet-remind-due', m.id);
+    await track(m, 'remind');
+    return save();
+  }
   if (act === 'met') {
     if (stage(m) !== 'after') return { error: 'Ask me after you’ve met.' };
     m.met[me] = !!input.yes;
+    if (m.remind?.[me]?.email) m.remind[me] = { ...m.remind[me], email: null, sentAt: m.remind[me].sentAt ?? 'answered' }; // no need to email them now
     if (input.yes) await track(m, 'met');
+    return save();
+  }
+  if (act === 'survey') {
+    if (stage(m) !== 'after') return { error: 'Ask me after you’ve met.' };
+    const rating = Number(input.rating);
+    if (!(rating >= 1 && rating <= 5 && Number.isInteger(rating))) return { error: 'Tap a face first.' };
+    const text = clip(input.text, 500) || null;
+    m.survey ??= { a: null, b: null };
+    m.survey[me] = { rating, text, at: new Date().toISOString() };
+    await track(m, 'survey');
+    // The note to the team never holds up the person's tap for more than 2.5 seconds.
+    if (text || rating <= 3) await Promise.race([new Promise((r) => setTimeout(r, 2500)), notifyDeveloper(`Pick a spot: ${rating}/5`, `${text ?? '(no comment)'}\nMet: ${m.met[me] == null ? 'didn’t say' : m.met[me] ? 'yes' : 'no'}\nVenue: ${m.pick?.venue.name ?? '-'}`)]);
     return save();
   }
   if (act === 'next') {
@@ -321,6 +360,59 @@ export async function meetAction(m, role, input, deps = {}) {
 }
 
 export const meetByToken = (t) => meetStore.byToken(t);
+
+const mask = (e) => (e ? e.replace(/^(.)[^@]*(@.*)$/, '$1•••$2') : null);
+
+// ---------- the reminder email ----------
+// One email per person who asked, three hours after the meet ends. If that lands outside 9 AM–8 PM
+// where they are, it waits for 10 AM. The address is deleted once it's sent (or no longer needed).
+export const REMIND_AFTER_H = 3;
+export function remindAt(m) {
+  const due = new Date(localAt(m.time.date, m.time.time, m.tz).getTime() + MEET_MINUTES * 6e4 + REMIND_AFTER_H * 36e5);
+  const hour = Number(due.toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: m.tz }));
+  const day = due.toLocaleDateString('en-CA', { timeZone: m.tz });
+  if (hour < 9) return localAt(day, '10:00', m.tz);
+  if (hour >= 20) return localAt(shiftDays(day, 1), '10:00', m.tz);
+  return due;
+}
+
+export function reminderEmail(m, role, origin) {
+  const name = m.people[role]?.name;
+  const them = m.people[other(role)]?.name;
+  const venue = m.pick.venue.name;
+  const url = `${origin}/m/${m.tokens[role]}`;
+  const subject = `How did it go at ${venue}?`;
+  const text = `${name ? `Hi ${name},` : 'Hi,'}\n\nYou were meeting ${them ?? 'up'} at ${venue}. Did it happen? Two taps tell Mallow, and you can say how Mallow did:\n\n${url}\n\nThis is the only email about it. We've now deleted your address.\n\nMallow`;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;color:#2B1A22;line-height:1.5"><p>${esc(name ? `Hi ${name},` : 'Hi,')}</p><p>You were meeting ${esc(them ?? 'up')} at <strong>${esc(venue)}</strong>. Did it happen? Two taps tell Mallow, and you can say how Mallow did.</p><p><a href="${esc(url)}" style="display:inline-block;background:#D9466F;color:#fff;padding:11px 18px;border-radius:999px;text-decoration:none">Tell Mallow how it went</a></p><p style="font-size:13px;color:#6b5a62">This is the only email about it. We've now deleted your address.</p></div>`;
+  return { subject, text, html };
+}
+
+export async function deliverMeetReminders({ send, origin, now = new Date() }) {
+  const report = { links: 0, sent: 0, skipped: 0, errors: 0 };
+  for (const id of await store.flagged('meet-remind-due')) {
+    const m = await meetStore.get(id);
+    if (!m) { await store.unflag('meet-remind-due', id); continue; }
+    report.links++;
+    let changed = false;
+    for (const role of ['a', 'b']) {
+      const r = m.remind?.[role];
+      if (!r?.email || r.sentAt) continue;
+      const due = remindAt(m);
+      if (now < due) continue;
+      if (now - due > 3 * 864e5 || m.met?.[role] != null || !m.pick) { m.remind[role] = { ...r, email: null, sentAt: 'skipped' }; report.skipped++; changed = true; continue; }
+      try {
+        await send({ to: r.email, ...reminderEmail(m, role, origin) });
+        m.remind[role] = { ...r, email: null, sentAt: now.toISOString() };
+        report.sent++; changed = true;
+        await track(m, 'reminded');
+      } catch (e) { report.errors++; console.error('meet reminder', id, e?.message); }
+    }
+    if (changed) await meetStore.put(m);
+    if (!['a', 'b'].some((r) => m.remind?.[r]?.email)) await store.unflag('meet-remind-due', id);
+  }
+  return report;
+}
 
 // One calendar event for the confirmed spot. The link in it goes back to the reader's own page.
 export function meetIcs(m, role, origin) {

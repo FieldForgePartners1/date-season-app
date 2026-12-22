@@ -220,10 +220,13 @@ export default function StartWizard({ themes }) {
           <h2 style={{ marginTop: 8 }}>Where are you?</h2>
           <div className="field">
             <label htmlFor="area">Town or city</label>
-            <input id="area" value={f.area} placeholder="e.g. The Woodlands, TX" onChange={(e) => set('area', e.target.value)} autoComplete="address-level2" />
+            <div className="input-check" data-ok={placeState === 'found' ? '' : undefined}>
+              <input id="area" value={f.area} placeholder="e.g. The Woodlands, TX" onChange={(e) => set('area', e.target.value)} autoComplete="address-level2" />
+              {placeState === 'found' && <span className="tick" aria-hidden="true" title={place.label}>✓</span>}
+            </div>
             <p className="small" style={{ margin: '6px 0 0' }} aria-live="polite">
               {placeState === 'looking' && <span className="muted">Looking…</span>}
-              {placeState === 'found' && <span className="pill ok">Found {place.label}</span>}
+              {placeState === 'found' && <span className="sr-only">Found {place.label}</span>}
               {placeState === 'missing' && <span className="pill bad">Not found. Try "Town, ST".</span>}
             </p>
           </div>
