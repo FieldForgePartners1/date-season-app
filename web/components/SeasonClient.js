@@ -9,6 +9,7 @@ import Nudges from './Nudges';
 import { RememberMe } from './Remember';
 import ClueTweak from './ClueTweak';
 import EmailLink from './EmailLink';
+import { rankFor, RANKS } from '../lib/ranks';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -73,6 +74,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>
           <span><b>{v.points}</b>points</span>
         </div>}
+        {v.opened && <Rank points={v.points} max={v.maxPoints} />}
       </header>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', margin: '12px 0 24px' }}>
@@ -111,7 +113,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="eyebrow">The last letter</p>
             <p className="serif rich" style={{ fontSize: '1.2rem' }}>{v.finale.text}</p>
             <p className="muted">{v.finale.nextSeasonTeaser}</p>
-            <p className="score">{v.points} points</p>
+            <p className="score">{v.points} points · {rankFor(v.points, v.maxPoints).emoji} {rankFor(v.points, v.maxPoints).name}</p>
           </section>}
           {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} />}
           {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who="you two" />}
@@ -238,5 +240,17 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onT
         )}
       </>}
     </section>
+  );
+}
+
+// How toasted Mallow is: the couple's rank this month and how far to the next one.
+function Rank({ points, max }) {
+  const r = rankFor(points, max);
+  return (
+    <div className="rank" aria-label={`Rank: ${r.name}`}>
+      <div className="rank-row"><span className="rank-name">{r.emoji} {r.name}</span>
+        <span className="small muted">{r.next ? `${r.toNext} pts to ${r.next.name}` : r.line}</span></div>
+      <div className="rank-track" aria-hidden="true">{RANKS.map((x, i) => <i key={x.name} data-on={i <= r.index || undefined} style={i === r.index + 1 ? { '--fill': `${r.pct}%` } : undefined} />)}</div>
+    </div>
   );
 }

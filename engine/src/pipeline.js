@@ -72,7 +72,7 @@ export function shortlistVersion(sl) {
 // approval, has a real show, isn't rained out, and the four are spread across different weeks.
 export const KEEP_DATES = 4;
 export const MAX_OFFERED = 6;
-const weekOf = (iso) => Math.floor(Date.parse(`${iso}T12:00:00Z`) / (7 * 864e5));
+const weekOf = (iso) => Math.floor((Date.parse(`${iso}T12:00:00Z`) / 864e5 + 3) / 7); // Monday-start weeks
 export function dateScore(d) {
   if (!d.template) return -1;
   let s = 100;

@@ -113,6 +113,11 @@ export function stageOf(season, d, now = new Date()) {
   return stageNow(stageTimes(d.date, w.start, season.profile.timezone), now, !!season.progress.hints[d.date]);
 }
 
+// Most points this month could earn: the best clue stage plus every challenge.
+export function maxPoints(season) {
+  return liveDates(season).reduce((n, d) => n + (isSequence(season) ? STAGE_POINTS.cipher : UNLOCK_POINTS) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0), 0);
+}
+
 export function points(season) {
   const p = season.progress;
   let total = 0;
@@ -142,6 +147,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     opened: p.opened || preview,
     opener: { teaser: season.draft?.opener?.teaser ?? '' },
     points: points(season),
+    maxPoints: maxPoints(season),
   };
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d) => {

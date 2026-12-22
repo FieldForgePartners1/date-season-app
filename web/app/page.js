@@ -2,6 +2,7 @@ import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import WelcomeBack from '../components/Remember';
 import EmailLink from '../components/EmailLink';
+import { RANKS } from '../lib/ranks';
 
 const STEPS = [
   ['Pick your free days', 'Up to 6. Mornings, evenings or all day.'],
@@ -16,6 +17,13 @@ const MONTH = [
   ['Sat', '17', 'Trail walk and a bakery stop', 'Outdoors'],
   ['Thu', '22', 'Comedy club, tacos after', 'Playful'],
   ['Sat', '31', 'Day trip, surprise ending', 'Day trip'],
+];
+
+const EARN = [
+  ['+20', 'Crack the code early', 'Two days before the date'],
+  ['+10', 'Solve the riddle', '7am on the day'],
+  ['+2–10', 'Photo & video challenges', 'During the date'],
+  ['+5–10', 'Bonus spots', 'Murals, famous benches, hidden views'],
 ];
 
 const USUAL = ['The same three restaurants', 'An evening lost to reviews', 'Showing up to find it closed', '“What do you want to do?”'];
@@ -35,11 +43,13 @@ export default async function Home({ searchParams }) {
     <main className="wrap wide">
       <header className="topbar">
         <Link href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</Link>
-        <span className="pill">Private pilot</span>
+        <div className="topbar-right">
+          {!deleted && <div className="find-wrap"><EmailLink api="/api/links" find compact title="Find my dates" blurb="Email + code you saved." /></div>}
+          <span className="pill">Private pilot</span>
+        </div>
       </header>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
       {!deleted && <WelcomeBack />}
-      {!deleted && <div className="lost-link"><EmailLink api="/api/links" find compact title="Already planning? Find my dates" blurb="Use the email and code you saved." /></div>}
 
       <section className="hero">
         <div>
@@ -94,6 +104,18 @@ export default async function Home({ searchParams }) {
         <ol className="steps big">
           {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
         </ol>
+      </section>
+
+      <section className="points" aria-labelledby="pts-h">
+        <div>
+          <p className="eyebrow" style={{ margin: 0 }}>Points along the way</p>
+          <h2 id="pts-h">Earn points. <em>Toast Mallow.</em></h2>
+          <ul className="earn">{EARN.map(([n, t, d]) => <li key={t}><b>{n}</b><span><strong>{t}</strong><span className="muted small">{d}</span></span></li>)}</ul>
+        </div>
+        <div className="card toast-ladder">
+          <p className="eyebrow" style={{ margin: '0 0 10px' }}>How toasted are you two?</p>
+          <ol>{[...RANKS].reverse().map((r, i) => <li key={r.name} data-top={i === 0 || undefined}><span className="tl-emoji" aria-hidden="true">{r.emoji}</span><span><strong>{r.name}</strong><span className="muted small">{r.line}</span></span></li>)}</ol>
+        </div>
       </section>
 
       <section className="closer">

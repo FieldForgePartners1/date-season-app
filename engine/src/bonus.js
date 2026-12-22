@@ -17,6 +17,12 @@ const FUN_NAME = /mural|art|sculpt|statue|bench|love|heart|wings|wall|fountain|g
 const NEAR_KM = 1.2;       // a short detour on foot or a minute's drive
 const OWN_NEAR_KM = 8;     // the planner's own spots are worth a longer detour
 export const PER_DATE = 2;
+// What kind of spot this is, from its name first ("... - Art Bench", "... mural") then its category.
+export const kindOf = (v) => {
+  const n = (v.name ?? '').toLowerCase();
+  for (const k of ['bench', 'mural', 'bike rack', 'fountain', 'statue', 'sculpture', 'bridge', 'garden']) if (n.includes(k)) return k;
+  return v.category ?? 'spot';
+};
 
 const score = (v) => (v.rating ?? 4.2) * Math.log10((v.votes ?? 0) + 2) + (FUN_NAME.test(v.name) ? 2 : 0);
 
@@ -92,16 +98,22 @@ export async function addBonusSpots(profile, shortlist, radius, log = () => {}) 
     used.add(spot.id);
   }
   // Then found spots near each date's route, never a venue already in the plan, never repeated.
+  const kinds = new Map();
   for (const d of filled) {
     const near = found
       .filter((s) => !used.has(s.id) && !venueIds.has(s.id))
       .map((s) => ({ s, km: dist(s, d) }))
       .filter((x) => x.km <= NEAR_KM)
       .sort((a, b) => score(b.s) - score(a.s));
+    // Variety: a kind already used this month (art bench, mural, fountain...) ranks lower, and one date
+    // never gets two of the same kind. Without this a town with an art-bench trail gets eight benches.
+    near.sort((x, y) => (score(y.s) - 3 * (kinds.get(kindOf(y.s)) ?? 0)) - (score(x.s) - 3 * (kinds.get(kindOf(x.s)) ?? 0)));
+    const here = new Set((d.bonus ?? []).map(kindOf));
     for (const { s, km } of near) {
       if ((d.bonus?.length ?? 0) >= PER_DATE) break;
+      if (here.has(kindOf(s))) continue;
       (d.bonus ??= []).push({ ...s, km: Math.round(km * 10) / 10 });
-      used.add(s.id);
+      used.add(s.id); here.add(kindOf(s)); kinds.set(kindOf(s), (kinds.get(kindOf(s)) ?? 0) + 1);
     }
   }
   let n = 0;

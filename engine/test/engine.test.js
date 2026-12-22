@@ -246,3 +246,9 @@ test('pickBest keeps 4 of 6, drops unfillable days, spreads weeks', async () => 
   assert.equal(out.spareDates.length, 2);
   assert.equal(pickBest({ dates: sl.dates.slice(0, 3) }, 4).dates.length, 3, 'four or fewer: untouched');
 });
+
+test('kindOf groups art benches together', async () => {
+  const { kindOf } = await import('../src/bonus.js');
+  assert.equal(kindOf({ name: 'Proud Souls - Art Bench' }), 'bench');
+  assert.equal(kindOf({ name: 'Water Dragon', category: 'Sculpture' }), 'Sculpture');
+});
