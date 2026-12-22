@@ -100,7 +100,9 @@ export async function addFeedback(season, from, input = {}) {
   season.feedback ??= [];
   if (season.feedback.length >= 100) return { ok: false, error: 'Thanks! We have plenty from you for now.' };
   const kind = ['bug', 'idea', 'confusing', 'praise', 'other'].includes(input.kind) ? input.kind : 'other';
-  season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text });
+  // "You can quote me": only with words to quote, and it still needs the developer's OK before it shows anywhere.
+  const quote = input.quote?.ok && text ? { ok: true, approved: false, name: clip(input.quote.name, 40) || null, town: clip(input.quote.town, 60) || null } : undefined;
+  season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text, ...(quote && { quote }) });
   await store.put(season);
   await store.flag('feedback', season.id);
   return { ok: true };

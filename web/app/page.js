@@ -7,9 +7,10 @@ import EmailLink from '../components/EmailLink';
 import { RANKS } from '../lib/ranks';
 import { THEMES } from '@date-season/engine/themes';
 import Moments from '../components/Moments';
+import Carousel from '../components/Carousel';
+import { approvedQuotes } from '../lib/quotes';
 import { TESTIMONIALS } from '../data/testimonials';
 import { PHOTOS } from '../data/photos';
-import { ORIGIN_QUOTES } from '../data/origin';
 
 // Mallow's chat on the home page: each line connects a worry to what Mallow does about it.
 const SAYS = [
@@ -56,6 +57,7 @@ function Tick({ off }) {
 
 export default async function Home({ searchParams }) {
   const deleted = (await searchParams)?.deleted;
+  const quotes = [...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide">
       <header className="topbar">
@@ -138,32 +140,26 @@ export default async function Home({ searchParams }) {
       <section className="dates-like" aria-labelledby="dl-h">
         <p className="eyebrow" style={{ margin: 0 }}>A month of this</p>
         <h2 id="dl-h">Dates you’d <em>never plan yourselves.</em></h2>
-        <div className="photo-strip">{PHOTOS.map((p) => (
-          <figure key={p.src}><img src={p.src} alt={p.alt} loading="lazy" width="360" height="450" />
-            <figcaption><span>{p.caption}</span><a className="credit" href={p.link} target="_blank" rel="noopener noreferrer">Photo: {p.by} / Unsplash</a></figcaption></figure>
-        ))}</div>
+        <Carousel items={PHOTOS} label="Date ideas" />
       </section>
 
       <section className="origin card" aria-labelledby="or-h">
         <p className="eyebrow" style={{ margin: 0 }}>Where Mallow started</p>
         <h2 id="or-h" style={{ marginTop: 6 }}>A Christmas scavenger hunt, built by hand for one person.</h2>
-        <p className="muted">Murals, secret photo stops, a clue at every turn. Her verdict:</p>
-        <div className="origin-quotes">{ORIGIN_QUOTES.map((q) => <blockquote key={q} className="serif">“{q}”</blockquote>)}</div>
-        <p className="small muted" style={{ margin: 0 }}>H., after the hunt. Mallow is that night, planned for everyone.</p>
+        <p className="muted" style={{ marginBottom: 0 }}>Murals, secret photo stops, a clue at every turn. Her words, on four of the dates Mallow plans:</p>
       </section>
 
       <section className="stamped" aria-labelledby="st-h">
-        <p className="eyebrow" style={{ margin: 0 }}>Your photos, stamped</p>
-        <h2 id="st-h">Mallow dresses up <em>every month.</em></h2>
-        <p className="muted small" style={{ marginTop: -6 }}>Every photo from a date gets Mallow in that month’s costume. (Illustrations.)</p>
+        <h2 id="st-h" className="sr-only">Four themed dates</h2>
+        <p className="muted small" style={{ margin: 0 }}>Illustrations. Every photo you take gets Mallow in that month’s costume.</p>
         <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
       </section>
 
-      {TESTIMONIALS.length > 0 && (
+      {quotes.length > 0 && (
         <section className="voices" aria-labelledby="vo-h">
           <p className="eyebrow" style={{ margin: 0 }}>From the pilot</p>
           <h2 id="vo-h">Couples who tried it</h2>
-          <div className="voice-grid">{TESTIMONIALS.map((t) => (
+          <div className="voice-grid">{quotes.map((t) => (
             <figure key={t.quote} className="card voice"><blockquote className="serif">“{t.quote}”</blockquote>
               <figcaption className="small muted">{t.who}{t.where ? `, ${t.where}` : ''}{t.month ? ` · ${t.month}` : ''}</figcaption></figure>
           ))}</div>

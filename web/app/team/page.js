@@ -2,6 +2,7 @@
 import { notFound } from 'next/navigation';
 import { teamInbox, signupStats } from '../../lib/memories.js';
 import { teamOk } from '../../lib/team.js';
+import QuoteApprove from './QuoteApprove';
 
 export const dynamic = 'force-dynamic';
 const KIND = { bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it', other: 'Note' };
@@ -36,6 +37,7 @@ export default async function Team({ searchParams }) {
               <span className={`pill ${f.kind === 'bug' ? 'bad' : f.kind === 'praise' ? 'ok' : f.kind === 'confusing' ? 'warn' : ''}`}>{KIND[f.kind] ?? 'Note'}</span>{' '}
               {f.rating && <strong>{'♥'.repeat(f.rating) + '♡'.repeat(5 - f.rating)}</strong>} <span className="small muted">{f.from}{f.page ? ` · on ${f.page}` : ''} · {new Date(f.at).toLocaleString('en-US')}</span>
               {f.text && <p className="rich" style={{ margin: '4px 0 0' }}>{f.text}</p>}
+              {f.quote?.ok && <QuoteApprove teamKey={key} sid={s.id} at={f.at} approved={!!f.quote.approved} who={[f.quote.name || 'A pilot couple', f.quote.town].filter(Boolean).join(', ')} />}
             </div>
           ))}
           {s.shared.length > 0 && <div className="mem-grid">{s.shared.map((m) => {

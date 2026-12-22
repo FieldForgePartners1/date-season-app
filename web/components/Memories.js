@@ -131,7 +131,9 @@ export default function Memories({ mem, dates }) {
 export function Feedback({ url, who = 'you' }) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
+  const [quote, setQuote] = useState({ ok: false, name: '', town: '' });
   const [state, setState] = useState(''); // '', 'sending', 'sent', or an error
+  const canQuote = rating >= 4 && text.trim().length >= 8;
   if (state === 'sent') return <section className="card"><p style={{ margin: 0 }}><strong>Thank you.</strong> Every note gets read, and it shapes what we build next.</p></section>;
   return (
     <section className="card stack" aria-labelledby="fb-h">
@@ -142,12 +144,27 @@ export function Feedback({ url, who = 'you' }) {
         ))}
       </div>
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you love? What was confusing? What should we add?" aria-label="Your feedback" maxLength={2000} />
+      {canQuote && (
+        <div className="quote-me">
+          <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={quote.ok} onChange={(e) => setQuote({ ...quote, ok: e.target.checked })} />
+            <span><strong>Can we quote you?</strong> <span className="muted small">Your words, exactly as written, on the Mallow homepage.</span></span>
+          </label>
+          {quote.ok && (
+            <div className="grid2 tight">
+              <input value={quote.name} onChange={(e) => setQuote({ ...quote, name: e.target.value })} maxLength={40} placeholder="Name to show (e.g. Sam & Alex)" aria-label="Name to show" />
+              <input value={quote.town} onChange={(e) => setQuote({ ...quote, town: e.target.value })} maxLength={60} placeholder="Town (optional)" aria-label="Town to show" />
+            </div>
+          )}
+          {quote.ok && <p className="small muted" style={{ margin: 0 }}>Blank name shows “A pilot couple”. Changed your mind later? Tell the developer and it comes down.</p>}
+        </div>
+      )}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="small muted">{state && state !== 'sending' ? state : 'Goes to the developer.'}</span>
         <button type="button" className="btn small" disabled={state === 'sending' || (!rating && !text.trim())} onClick={async () => {
           setState('sending');
           try {
-            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, text }) });
+            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, text, quote: canQuote && quote.ok ? quote : undefined }) });
             const j = await r.json(); setState(j.ok ? 'sent' : j.error ?? 'Could not send.');
           } catch { setState('Could not send. Try again.'); }
         }}>{state === 'sending' ? 'Sending…' : 'Send'}</button>
