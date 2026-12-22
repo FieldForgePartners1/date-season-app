@@ -1,36 +1,64 @@
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 
+const STEPS = [
+  ['Tell us your nights', 'Which evenings you are both free, how far you will drive, what you love and what you will spend on.'],
+  ['We plan from real places', 'Every stop is open that night, well reviewed and close to the next. One longer day trip a month at most.'],
+  ['Each date arrives as a riddle', 'The clue opens at 9am on the day. Solve it to see where you are going. Easy, cryptic or properly hard.'],
+];
+
 export default function Home() {
   return (
-    <main className="wrap">
+    <main className="wrap wide">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 40 }}>
-        <strong style={{ fontFamily: 'var(--serif)', fontSize: '1.2rem' }}>Date Season</strong>
+        <strong className="serif" style={{ fontSize: '1.25rem' }}>Date Season</strong>
         <span className="pill">Private pilot</span>
       </div>
-      <div className="row" style={{ alignItems: 'flex-end', gap: 20, marginBottom: 28 }}>
-        <Mascot theme="valentines" />
-        <div className="speech">Psst. I hide the plans. You two just follow the clues.</div>
+
+      <div className="split">
+        <section>
+          <div className="row" style={{ alignItems: 'flex-end', gap: 16, marginBottom: 24, flexWrap: 'nowrap' }}>
+            <Mascot interactive theme="valentines" />
+            <div className="speech">Psst. I hide the plans. You two just follow the clues.</div>
+          </div>
+          <h1>A month of dates, hidden behind clues.</h1>
+          <p className="muted" style={{ fontSize: '1.15rem', maxWidth: '50ch' }}>
+            You pick the nights. We plan each one from places that are open then, seal it in a riddle, and put the
+            evenings on both your calendars.
+          </p>
+          <div className="row" style={{ margin: '28px 0 8px' }}>
+            <Link className="btn" href="/start">Plan a season</Link>
+            <span className="muted small">About 4 minutes. No account needed.</span>
+          </div>
+        </section>
+
+        {/* A real example of what the couple receives: shows the product instead of describing it. */}
+        <aside className="card stack envelope locked" aria-label="Example of a sealed date" style={{ marginTop: 32 }}>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <p className="eyebrow" style={{ margin: 0 }}>Saturday · 10:00 AM</p>
+            <span className="pill">Ready to solve</span>
+          </div>
+          <p className="serif" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>
+            Somebody in a very long scarf has left footprints. They lead somewhere quiet, green and a little bit damp.
+          </p>
+          <div>
+            <p className="eyebrow" style={{ margin: '0 0 6px' }}>The clue</p>
+            <p className="rich" style={{ margin: 0 }}>{'Paws and boots leave notes behind.\nOverhead, the branches drip.\nLinger where the path bends...'}</p>
+          </div>
+          <div className="letters" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => <span key={i} />)}</div>
+          <p className="note">Read down the first letters. The answer unlocks the plan.</p>
+        </aside>
       </div>
-      <h1>A month of dates, hidden behind clues.</h1>
-      <p className="muted" style={{ fontSize: '1.15rem', maxWidth: '52ch' }}>
-        Tell us when you are free, how far you will go and what you love. We plan real dates from places that are open
-        that night, wrap each one in a riddle, and put the evenings on both your calendars.
-      </p>
-      <div className="row" style={{ margin: '28px 0 48px' }}>
-        <Link className="btn" href="/start">Plan a season</Link>
-        <span className="muted small">About 4 minutes. No account needed for the pilot.</span>
-      </div>
-      <div className="grid2">
-        {[
-          ['Real places, checked', 'Every stop is open at that time, well reviewed and close to the next one. Shows are real, dated and in your budget.'],
-          ['Surprise one, or both', 'Plan it for your partner, or let us surprise you both with free dates that need no booking.'],
-          ['A riddle a date', 'Each date unlocks on the morning of, with a clue to solve. Easy, cryptic or properly hard.'],
-          ['Close to home', 'Dates stay near you. One longer day trip a month at most, unless you say otherwise.'],
-        ].map(([t, d]) => (
-          <div className="card" key={t}><h3 style={{ fontSize: '1.1rem' }}>{t}</h3><p className="muted small" style={{ margin: 0 }}>{d}</p></div>
-        ))}
-      </div>
+
+      <section style={{ marginTop: 72, maxWidth: 640 }}>
+        <p className="eyebrow">How a season works</p>
+        <ol className="steps">
+          {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
+        </ol>
+        <p className="muted small" style={{ marginTop: 28 }}>
+          Plan it for your partner, or let us surprise you both with free dates that need no booking.
+        </p>
+      </section>
     </main>
   );
 }

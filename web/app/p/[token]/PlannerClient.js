@@ -55,7 +55,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
       </div>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', marginBottom: 20 }}>
-        <Mascot theme={theme.id} palette={theme.palette} mood={busy ? 'cheer' : v.status === 'failed' ? 'oops' : 'idle'} />
+        <Mascot theme={theme.id} palette={theme.palette} interactive mood={busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle'} />
         <div className="speech">
           {busy && 'Scouting. Checking opening hours, reviews and drive times…'}
           {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} date${passed.length === 1 ? '' : 's'}. Have a look before I share.`)}
@@ -65,7 +65,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
         </div>
       </div>
 
-      <p className="eyebrow">{theme.name} season · {v.profile.label}</p>
+      <p className="eyebrow accent">{theme.name} season · {v.profile.label}</p>
       <h1>{v.title ?? 'Your season'}</h1>
       <p className="muted">
         <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{STATUS[v.status] ?? v.status}</span>{' '}
@@ -124,7 +124,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
             </div>
           )}
 
-          {v.opener && <div className="card" style={{ marginBottom: 16 }}><p className="eyebrow">The opening clue</p><p style={{ fontFamily: 'var(--serif)', fontSize: '1.1rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
+          {v.opener && <div className="card" style={{ marginBottom: 16 }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
 
           <div className="stack">
             {v.dates.map((d) => (
@@ -138,8 +138,13 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
                   </div>
                 </div>
                 {!v.surprised && d.teaser && <>
-                  <p style={{ fontFamily: 'var(--serif)', fontSize: '1.05rem', margin: 0 }}>{d.teaser}</p>
-                  <p className="small" style={{ margin: 0 }}><strong>Clue:</strong> {d.clue} <span className="muted">· Hint: {d.hint} · Answer: <strong className="mono">{d.keyword}</strong></span></p>
+                  <p className="serif rich" style={{ fontSize: '1.1rem', margin: 0 }}>{d.teaser}</p>
+                  <div className="small">
+                    <p className="eyebrow" style={{ margin: '0 0 4px' }}>Clue</p>
+                    <p className="rich" style={{ margin: '0 0 8px' }}>{d.clue}</p>
+                    <p className="muted rich" style={{ margin: 0 }}>Hint: {d.hint}</p>
+                    <p style={{ margin: '4px 0 0' }}>Answer: <strong className="mono">{d.keyword}</strong></p>
+                  </div>
                   <div className="stack">{d.stops.map((s, i) => (
                     <div className="stop" key={i}>
                       <strong>{t12(s.arrive)}–{t12(s.leave)} · {s.name}</strong>
@@ -151,7 +156,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
                     <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{d.bookingTasks.map((b) => <li key={b}>{linkify(b)}</li>)}</ul></div>}
                 </>}
                 {d.errors.length > 0 && <div className="error small">{d.errors.join(' · ')}</div>}
-                {d.warnings.length > 0 && <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>{d.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+                {d.warnings.length > 0 && <div className="note"><strong>Worth knowing: </strong>{d.warnings.join(' · ')}</div>}
               </article>
             ))}
           </div>

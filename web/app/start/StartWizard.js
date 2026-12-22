@@ -46,6 +46,7 @@ export default function StartWizard({ themes }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
+  const [tried, setTried] = useState(false); // show what's missing only after they press Next
   const [place, setPlace] = useState(null);
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
@@ -103,7 +104,7 @@ export default function StartWizard({ themes }) {
 
   const lines = [
     f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favourite kind.',
-    placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : 'Where do you two live?',
+    placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
     'Pick nights you are both free. I do the rest.',
     f.budget === 'free' ? 'Free dates are my speciality.' : 'Only things you said yes to. Promise.',
     f.keywords.length ? `"${f.keywords[0]}"... I'm hiding that somewhere.` : 'Inside jokes make the best clues.',
@@ -120,8 +121,9 @@ export default function StartWizard({ themes }) {
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 24, flexWrap: 'nowrap' }}>
-        <Mascot theme={f.theme} palette={theme.palette} mood={busy ? 'cheer' : 'idle'} />
-        <div className="speech" key={step}>{lines[step]}</div>
+        <Mascot theme={f.theme} palette={theme.palette} interactive
+          mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 1 && placeState === 'looking' ? 'think' : step === 1 && placeState === 'found' ? 'wow' : step === 1 && placeState === 'missing' ? 'oops' : 'idle'} />
+        <div className="speech" key={`${step}-${placeState}`}>{lines[step]}</div>
       </div>
 
       <div className="card stack">
@@ -233,11 +235,11 @@ export default function StartWizard({ themes }) {
         </>}
       </div>
 
-      {step > 0 && step < 6 && !canNext && <p className="small" style={{ color: '#A3221A', marginTop: 12 }} role="status">{blockers[0]}</p>}
+      <p className="small" style={{ color: '#A3221A', marginTop: 12, minHeight: '1.5em' }} role="status">{tried && step > 0 && step < 6 && !canNext ? blockers[0] : ''}</p>
       <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</button>
         {step < 6
-          ? <button type="button" className="btn" onClick={() => setStep(step + 1)} disabled={!canNext}>Next</button>
+          ? <button type="button" className="btn" onClick={() => { if (!canNext) { setTried(true); return; } setTried(false); setStep(step + 1); }} aria-disabled={!canNext}>Next</button>
           : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : 'Plan our season'}</button>}
       </div>
     </main>

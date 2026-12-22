@@ -1,3 +1,18 @@
+import Mascot from '../components/Mascot';
+
 export default function NotFound() {
-  return <main className="wrap"><h1>Nothing here</h1><p className="muted">This link is not ready yet, or it is not right. Check the link you were sent.</p><a className="btn" href="/">Home</a></main>;
+  return (
+    <main className="wrap">
+      <div className="row" style={{ alignItems: 'flex-end', gap: 16, margin: '24px 0', flexWrap: 'nowrap' }}>
+        <Mascot interactive theme="valentines" mood="oops" />
+        <div className="speech">Hmm. I can't find that one.</div>
+      </div>
+      <h1>This link doesn't open anything</h1>
+      <p className="muted" style={{ maxWidth: '50ch' }}>
+        It may have been copied with a letter missing, or the season isn't shared yet. Check the full link you were
+        sent, or ask whoever planned it to send it again.
+      </p>
+      <a className="btn" href="/">Go to the home page</a>
+    </main>
+  );
 }

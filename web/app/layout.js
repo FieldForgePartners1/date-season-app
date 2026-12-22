@@ -1,3 +1,4 @@
+import '@fontsource-variable/fraunces/full.css';
 import './globals.css';
 
 export const metadata = {
