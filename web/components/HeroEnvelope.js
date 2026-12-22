@@ -3,6 +3,7 @@
 // It opens like a real envelope, in 3D: the flap swings back, the card rises out, the envelope
 // drops away, and the card flips over to show where you're going. It waits, sealed, saying "Try a sample clue", and opens on a press or the first scroll.
 // Reduced motion skips straight to the card. Nothing is sent anywhere.
+import WaxSeal from './WaxSeal';
 import { useEffect, useRef, useState } from 'react';
 
 const ANSWER = 'WHISK';
@@ -95,7 +96,7 @@ export default function HeroEnvelope() {
       </div>
       {phase === 'closed' && (
         <button type="button" className="env3d-seal" onClick={open} aria-label="Try a sample clue">
-          <span className="wax">M</span><span className="env3d-tap">Try a sample clue</span>
+          <span className="wax"><WaxSeal size={68} id="hero-wax" /></span><span className="env3d-tap">Try a sample clue</span>
         </button>
       )}
     </div>

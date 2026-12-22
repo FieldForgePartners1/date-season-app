@@ -851,3 +851,38 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .price-amt b { font: 600 2.2rem/1 var(--serif); }
 .price-list { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
 .plan-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Gift */
+.gift-wrap { align-items: center; justify-items: center; text-align: center; padding: 32px 0 48px; gap: 12px; }
+.gift-box { width: 150px; height: 130px; border-radius: 14px; position: relative; margin-bottom: 8px;
+  background: linear-gradient(90deg, transparent 43%, #D9466F 43% 57%, transparent 57%), linear-gradient(0deg, transparent 43%, #D9466F 43% 57%, transparent 57%), var(--accent);
+  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--ink) 40%, transparent); animation: giftWiggle 3.2s ease-in-out infinite; }
+.gift-bow { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); font-size: 2.6rem; }
+@keyframes giftWiggle { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-4deg); } 90% { transform: rotate(4deg); } 94% { transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .gift-box { animation: none; } }
+.gift-tag { margin: 0; font-size: 1.05rem; }
+.gift-count { margin: 0; font: 600 1.5rem/1.2 var(--serif); color: var(--accent); }
+.gift-msg { margin: 0; padding: 14px 18px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, #fff); border-radius: 0 12px 12px 0; font: 1.15rem/1.5 var(--serif); white-space: pre-wrap; }
+.gift-note .btn { justify-self: start; }
+.gift-folded { margin-bottom: 4px; }
+.gift-folded .gift-msg { margin-top: 8px; font-size: 1rem; }
+.gift-print { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 36px; display: grid; gap: 12px; text-align: center; justify-items: center; }
+.gift-print .gift-msg { text-align: left; max-width: 46ch; }
+.gift-print-brand { margin: 0; font: 700 1.4rem/1 var(--serif); color: #2B1A22; }
+.gift-print-brand span { font-style: italic; font-weight: 500; }
+.gift-qr { width: 170px; }
+.gift-qr svg { width: 100%; height: auto; display: block; }
+@media print { .no-print, .site-foot, .ask-fab { display: none !important; } body { background: #fff !important; } body::before { display: none; } .gift-print { border: 0; } }
+
+/* Envelope, modern pass: warm ivory paper, crisp folds, a real wax seal. Overrides the pink original. */
+.env3d { --env: #EFE7DC; --env-dark: #DDD0BF; --env-light: #FAF6F0; }
+.env3d-back { background: linear-gradient(180deg, #E4D8C8, var(--env-dark)); box-shadow: 0 28px 50px -22px #2B1A2259, 0 2px 0 #fff8 inset; }
+.env3d-pocket { background:
+    linear-gradient(32deg, transparent 49.6%, #2B1A2212 50%, transparent 50.6%) left bottom / 50% 100% no-repeat,
+    linear-gradient(-32deg, transparent 49.6%, #2B1A2212 50%, transparent 50.6%) right bottom / 50% 100% no-repeat,
+    linear-gradient(170deg, var(--env-light), var(--env)); }
+.env3d-flap { background: linear-gradient(180deg, #F6F0E7, #E6DBCC); filter: drop-shadow(0 3px 3px #2B1A221f); }
+.env3d-seal .wax { width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; transition: transform .25s; }
+.env3d-seal:hover .wax, .env3d-seal:focus-visible .wax { transform: scale(1.06) rotate(-4deg); }
+.wax-seal { display: block; }
+.env3d-tap { color: #2B1A22; background: #fff; box-shadow: 0 6px 18px -8px #2B1A2266; border: 1px solid #2B1A2214; }
