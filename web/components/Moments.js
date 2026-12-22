@@ -9,7 +9,7 @@ const SCENES = {
   jester: { task: 'Loser of the last game wears the mask.', pts: 7, quote: null },
 };
 
-export default function Moments({ themes, site = 'mallowdates.vercel.app' }) {
+export default function Moments({ themes }) {
   return (
     <div className="moments">
       {themes.map((t) => {
@@ -21,7 +21,7 @@ export default function Moments({ themes, site = 'mallowdates.vercel.app' }) {
               {s.quote
                 ? <blockquote className="moment-quote"><span>“{s.quote}”</span><cite>H., after the Christmas hunt</cite></blockquote>
                 : <blockquote className="moment-quote open"><span>Your words here?</span><cite>Try a month. Tell us how it went.</cite></blockquote>}
-              <span className="moment-badge"><span className="moment-mallow"><Mascot theme={t.id} palette={t.palette} mood="cheer" label="" /></span>{site}</span>
+              <span className="moment-badge" aria-hidden="true"><span className="moment-mallow"><Mascot theme={t.id} palette={t.palette} mood="cheer" label="" /></span></span>
             </div>
             <figcaption><span className="moment-theme">{t.name}</span><span>{s.task} <b>+{s.pts}</b></span></figcaption>
           </figure>

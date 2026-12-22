@@ -568,3 +568,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .quote-me { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .quote-me input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
 .quote-me label.row { flex-wrap: nowrap; }
+/* Moments: just Mallow in the corner, bigger, and he bops when you hover or tap the card */
+.moment-badge { right: 8px; bottom: 6px; padding: 0; background: none; border-radius: 0; filter: drop-shadow(0 3px 5px #0004); }
+.moment-mallow, .moment-mallow .mascot { width: 52px !important; height: 61px !important; }
+.moment-mallow { transform-origin: 50% 100%; transition: transform .25s; }
+.moment:hover .moment-mallow, .moment:focus-within .moment-mallow, .moment:active .moment-mallow { animation: mallow-bop .9s ease-in-out infinite; }
+@keyframes mallow-bop { 0%,100% { transform: translateY(0) rotate(0) } 25% { transform: translateY(-6px) rotate(-8deg) } 50% { transform: translateY(0) rotate(0) } 75% { transform: translateY(-4px) rotate(7deg) } }
+@media (max-width: 560px) { .moment-mallow, .moment-mallow .mascot { width: 42px !important; height: 49px !important; } }
+@media (prefers-reduced-motion: reduce) { .moment:hover .moment-mallow { animation: none; } }
