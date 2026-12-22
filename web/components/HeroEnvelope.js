@@ -1,8 +1,8 @@
 'use client';
 // An example, playable date on the home page (any town would do; real plans use yours).
 // It opens like a real envelope, in 3D: the flap swings back, the card rises out, the envelope
-// drops away, and the card flips over to show where you're going. Plays once when it scrolls into
-// view; reduced motion skips straight to the card. Nothing is sent anywhere.
+// drops away, and the card flips over to show where you're going. It waits, sealed, saying "Press here", and opens on a press or the first scroll.
+// Reduced motion skips straight to the card. Nothing is sent anywhere.
 import { useEffect, useRef, useState } from 'react';
 
 const ANSWER = 'WHISK';
@@ -12,7 +12,7 @@ const STOPS = [
   ['11:30am', 'Your kitchen', 'Swap bags. Cook a small plate for each other built around the ingredient you were handed. Loser of the taste test does the dishes.'],
 ];
 // closed → flap (flap swings open) → rise (card slides up) → out (envelope falls away) → card
-const STEPS = [['flap', 0], ['rise', 650], ['out', 1450], ['card', 2050]];
+const STEPS = [['flap', 0], ['rise', 520], ['out', 1200], ['card', 1750]];
 
 export default function HeroEnvelope() {
   const [phase, setPhase] = useState('closed');
@@ -30,12 +30,18 @@ export default function HeroEnvelope() {
     timers.current.forEach(clearTimeout);
     timers.current = STEPS.map(([ph, ms]) => setTimeout(() => setPhase(ph), ms));
   };
+  // Sealed on arrival, asking to be pressed. The first scroll (or swipe, or wheel) opens it early.
+  const openRef = useRef(open); openRef.current = open;
   useEffect(() => {
     reduce.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduce.current) { setPhase('card'); return; }
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); timers.current.push(setTimeout(open, 1400)); } }, { threshold: 0.6 });
-    if (box.current) io.observe(box.current);
-    return () => { io.disconnect(); timers.current.forEach(clearTimeout); };
+    const go = () => { if (window.scrollY > 4) { stop(); openRef.current(); } };
+    const nudge = () => { stop(); openRef.current(); };
+    const stop = () => { window.removeEventListener('scroll', go); window.removeEventListener('wheel', nudge); window.removeEventListener('touchmove', nudge); };
+    window.addEventListener('scroll', go, { passive: true });
+    window.addEventListener('wheel', nudge, { passive: true });
+    window.addEventListener('touchmove', nudge, { passive: true });
+    return () => { stop(); timers.current.forEach(clearTimeout); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const guess = (e) => {
@@ -86,7 +92,7 @@ export default function HeroEnvelope() {
       </div>
       {phase === 'closed' && (
         <button type="button" className="env3d-seal" onClick={open} aria-label="Open the example date">
-          <span className="wax">M</span><span className="env3d-tap">Tap to open</span>
+          <span className="wax">M</span><span className="env3d-tap">Press here</span>
         </button>
       )}
     </div>
