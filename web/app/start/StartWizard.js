@@ -39,13 +39,13 @@ function Chips({ options, value, onChange }) {
     </button>
   ))}</div>;
 }
-function TagInput({ value, onChange, placeholder, max = 8 }) {
+function TagInput({ value, onChange, placeholder, max = 8, maxLen = 30 }) {
   const [draft, setDraft] = useState('');
   const add = () => { const t = draft.trim(); if (t && !value.includes(t) && value.length < max) onChange([...value, t]); setDraft(''); };
   return (
     <div>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <input value={draft} maxLength={30} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <input value={draft} maxLength={maxLen} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
         <button type="button" className="btn ghost small" onClick={add} disabled={!draft.trim() || value.length >= max}>Add</button>
       </div>
       {value.length > 0 && <div className="chips" style={{ marginTop: 10 }}>{value.map((k) => (
@@ -68,7 +68,7 @@ export default function StartWizard({ themes }) {
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
-    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
+    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -231,6 +231,7 @@ export default function StartWizard({ themes }) {
           {f.about && <p className="note small" style={{ margin: 0 }}>Note for the planner: {f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>
           <div className="field"><label>Words or phrases that mean something to you</label><p className="muted small">Inside jokes, a pet's name, where you met. We hide them in the puzzles. We never explain them.</p><TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes" /></div>
+          <div className="field"><label>Spots you’d love to sneak in <span className="muted small">(optional)</span></label><p className="muted small">A mural, a famous bench, a view, the place you first kissed. Mallow adds them as bonus photo stops for extra points, and finds more like them near each date.</p><TagInput value={f.bonusSpots ?? []} onChange={(v) => set('bonusSpots', v)} max={6} maxLen={80} placeholder="e.g. You Are Loved bench, Northshore Park" /></div>
           <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. no spicy food, no heights" /></div>
           <div className="field"><label>Puzzle difficulty</label><div className="grid2">
             {[['easy', 'Easy', 'A friendly hint. Under a minute.'], ['cryptic', 'Cryptic', 'A riddle with a twist.'], ['hard', 'Hard', 'Anagrams, ciphers, hidden words.']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}

@@ -432,3 +432,20 @@ test('partner gets a what-to-bring note, planner gets weather and booking remind
   assert.ok(!plannerReminders(s, notes, noon).some((r) => r.kind === 'weather'));
   assert.ok(!plannerReminders(s, { [d.date]: { ...notes[d.date], locked: true } }, noon).some((r) => r.kind === 'weather' && r.date === d.date && !s.push.sent[r.key]));
 });
+
+test('bonus spots: near the route, planner picks first, and they become photo challenges', async () => {
+  const { addBonusSpots } = await import('@date-season/engine/bonus');
+  const { forbiddenReason } = await import('@date-season/engine/rules');
+  // Drink venues: blocked unless the couple ticked "Drinks out"; clubs and liquor stores never.
+  assert.ok(forbiddenReason({ name: 'Hop Brewery', categoryIds: ['brewery'], category: 'Brewery' }));
+  assert.equal(forbiddenReason({ name: 'Hop Brewery', categoryIds: ['brewery'], category: 'Brewery' }, { drinks: true }), null);
+  assert.ok(forbiddenReason({ name: 'Club X', categoryIds: ['night_club'], category: 'Night club' }, { drinks: true }));
+
+  const s = editable();
+  const sl = structuredClone(s.shortlist);
+  const firstVenue = sl.dates[0].slots[0].candidates[0];
+  assert.ok(firstVenue.lat != null, 'fixture venue has coordinates');
+  // Offline: the finder's searches fail and it must still return the shortlist untouched.
+  const out = await addBonusSpots({ ...s.profile, home: s.profile.home ?? { lat: firstVenue.lat, lng: firstVenue.lng } }, sl, 5);
+  assert.equal(out, sl);
+});

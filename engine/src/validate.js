@@ -111,15 +111,21 @@ export function validateSeason(profile, shortlist, draft) {
     }
     if (!/^[A-Z]+$/.test(date.keyword ?? '')) errors.push(`keyword "${date.keyword}" must be one uppercase word`);
     const copy = [date.teaser, date.clue, ...(date.stops ?? []).map((x) => x.whatToDo), ...(date.challenges ?? []).map((c) => c.text)].join(' ');
-    if (/\b(alcohol|alcoholic|booze|boozy|wine|beer|cocktails?|margaritas?|sangria|mimosas?|tequila|vodka|whiske?y|liquor|tipsy|drunk|drinking game|happy hour|bar crawl)\b/i.test(copy)) {
+    if (!(profile.spendOn ?? []).includes('drinks') && /\b(alcohol|alcoholic|booze|boozy|wine|beer|cocktails?|margaritas?|sangria|mimosas?|tequila|vodka|whiske?y|liquor|tipsy|drunk|drinking game|happy hour|bar crawl)\b/i.test(copy)) {
       errors.push('mentions alcohol or drinking');
     }
     if (profile.vibe === 'friends' && /\b(kiss(es|ing)?|romance|romantic|flirt\w*|cuddl\w*|snuggl\w*|smooch\w*|hold(ing)? hands|hand in hand|date night|lovers?|sweetheart|your partner)\b/i.test(copy)) {
       errors.push('friends season uses romantic language');
     }
-    const ch = date.challenges ?? [];
+    const all = date.challenges ?? [];
+    const bonusKeys = new Set((sl?.bonus ?? []).map((b) => b.key));
+    for (const c of all) if (c.bonusKey && !bonusKeys.has(c.bonusKey)) { errors.push(`bonus challenge uses unknown spot "${c.bonusKey}"`); }
+    const ch = all.filter((c) => !c.bonusKey);
     if (ch.length < 2 || ch.length > 4) errors.push(`${ch.length} challenges (want 2-4)`);
-    for (const c of ch) if (!(c.points >= 2 && c.points <= 10)) errors.push(`challenge points ${c.points} out of range`);
+    if (all.length - ch.length > 2) errors.push('more than 2 bonus challenges');
+    for (const c of all) if (!(c.points >= 2 && c.points <= 10)) errors.push(`challenge points ${c.points} out of range`);
+    const missing = [...bonusKeys].filter((k) => !all.some((c) => c.bonusKey === k));
+    if (missing.length) warnings.push(`bonus spots without a challenge: ${missing.join(', ')}`);
 
     results.push({ date: date.date, template: date.template, ok: errors.length === 0, errors, warnings, stops, draft: date });
   }

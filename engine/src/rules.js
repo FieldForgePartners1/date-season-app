@@ -12,9 +12,22 @@ const FORBIDDEN_NAME = /\b(pub|saloon|tavern|bar|taproom|brewing|cantina|icehous
 
 const FORBIDDEN_TOPIC = /\b(infused|thc|cbd|dispensary|delta[- ]?8|kava|hookah|gummies)\b/i;
 
-export function forbiddenReason(venue) {
+// When the couple ticked "Drinks out", these become allowed (a tasting, a drink after a game).
+// Clubs, liquor stores, hookah, gambling, firearms and adult venues never are.
+const DRINK_IDS = new Set(['bar', 'pub', 'brewery', 'brewpub', 'winery', 'wine_bar', 'distillery', 'cocktail_bar', 'lounge', 'sports_bar']);
+const DRINK_WORDS = /\b(bar|pub|brewery|brewpub|winery|wine bar|distillery|cocktail|lounge)\b/i;
+const NEVER_CATEGORY = /\b(night ?club|liquor|gun|shooting|firearm|casino|hookah|adult|strip)\b/i;
+
+export function forbiddenReason(venue, { drinks = false } = {}) {
   const t = (venue.topics ?? []).find((x) => FORBIDDEN_TOPIC.test(x));
   if (t) return `known for "${t}"`;
+  if (drinks) {
+    if (/\bhooters\b/i.test(venue.name ?? '')) return `name "${venue.name}" is not allowed`;
+    if (NEVER_CATEGORY.test(venue.category ?? '')) return `primary category "${venue.category}" is not allowed`;
+    if (FORBIDDEN_IDS.has(venue.categoryIds?.[0]) && !DRINK_IDS.has(venue.categoryIds[0])) return `primary category id "${venue.categoryIds[0]}" is not allowed`;
+    if (FORBIDDEN_CATEGORY.test(venue.category ?? '') && !DRINK_WORDS.test(venue.category ?? '')) return `primary category "${venue.category}" is not allowed`;
+    return null;
+  }
   if (FORBIDDEN_NAME.test(venue.name ?? '')) return `name "${venue.name}" suggests a drinking venue`;
   if (FORBIDDEN_CATEGORY.test(venue.category ?? '')) return `primary category "${venue.category}" is not allowed`;
   if (FORBIDDEN_IDS.has(venue.categoryIds?.[0])) return `primary category id "${venue.categoryIds[0]}" is not allowed`;

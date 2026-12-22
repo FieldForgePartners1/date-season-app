@@ -1,5 +1,7 @@
 // One entry point for the app: signup answers -> profile -> shortlist -> AI draft -> validated season.
 import { createHash, randomUUID } from 'node:crypto';
+import { addBonusSpots } from './bonus.js';
+import { radiusKm } from './geo.js';
 import { buildShortlist } from './shortlist.js';
 import { SYSTEM, userMessage } from './prompt.js';
 import { validateSeason } from './validate.js';
@@ -32,6 +34,8 @@ export function profileFromSignup(input, place) {
   const farMinutes = input.farMinutes ? Number(input.farMinutes) : minutes;
   if (farMinutes < minutes || farMinutes > 180) p.push('A day trip must be longer than everyday travel and under 3 hours.');
   const keywords = (input.keywords ?? []).map((k) => String(k).trim()).filter(Boolean).slice(0, 8);
+  // Places the planner wants worked in as bonus photo stops ("the You Are Loved bench").
+  const bonusSpots = (input.bonusSpots ?? []).map((k) => String(k).trim().slice(0, 80)).filter(Boolean).slice(0, 6).map((name) => ({ name }));
   if (keywords.some((k) => k.length > 30)) p.push('Keep each keyword under 30 characters.');
   if (p.length) { const e = new Error(p.join(' ')); e.problems = p; throw e; }
 
@@ -47,6 +51,7 @@ export function profileFromSignup(input, place) {
     spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s)),
     interests: (input.interests ?? []).slice(0, 8),
     keywords,
+    bonusSpots,
     difficulty: ['easy', 'cryptic', 'hard'].includes(input.difficulty) ? input.difficulty : 'cryptic',
     limits: (input.limits ?? []).slice(0, 8),
     about: String(input.about ?? '').trim().slice(0, 600),
@@ -69,6 +74,7 @@ export async function shortlistFor(profile, log = () => {}) {
   try { weather = await forecastFor(profile.home, profile.dates.map((d) => d.date), profile.timezone); } catch (e) { log(`  weather unavailable: ${e.message}`); }
   const withWeather = { ...profile, dates: profile.dates.map((d) => ({ ...d, ...(weather[d.date] ? { weather: weather[d.date], indoorOnly: weather[d.date].wet } : {}) })) };
   const sl = await buildShortlist(withWeather, log);
+  await addBonusSpots(withWeather, sl, radiusKm(withWeather.travel.minutes, withWeather.travel.mode), log);
   sl.version = shortlistVersion(sl);
   return sl;
 }

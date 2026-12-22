@@ -181,7 +181,7 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
     for (const v of items) {
       if (!v.id || seen.has(v.id) || v.lat == null) continue;
       seen.add(v.id);
-      const why = forbiddenReason(v);
+      const why = forbiddenReason(v, { drinks: (profile.spendOn ?? []).includes('drinks') });
       if (why) { reject('forbidden category'); continue; }
       const month = Number(isoDate.slice(5, 7));
       if (SEASONAL_NAME.test(v.name) && (month <= 3 || month >= 11)) { reject('warm-season-only venue'); continue; }

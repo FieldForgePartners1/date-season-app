@@ -188,6 +188,14 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
               </ol>
             </section>
 
+            {d.bonus?.length > 0 && (
+              <section className="psec">
+                <div className="psec-head"><h4>Bonus photo spots</h4></div>
+                <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                  {d.bonus.map((b, i) => <li key={i}><strong>{b.name}</strong>{b.fromYou ? ' (your pick)' : ''}: {b.text} <span className="muted">+{b.points} pts</span></li>)}
+                </ul>
+              </section>
+            )}
             {/* Booking */}
             {(tasks > 0 || editing === 'book') && (
               <section className="psec">

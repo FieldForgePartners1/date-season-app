@@ -18,7 +18,7 @@ HARD RULES (a validator rejects any violation):
 5. Mode B (both surprised): no bookings, no tickets. Required stops are free. Stops marked optionalSpend are where they MAY buy something; say so as a choice ("grab something if you like"), never a requirement.
 6. Mode A: you may add bookingTasks for the planner (e.g. "Reserve a table for 2 at 19:00"). Keep them concrete.
 7. Outdoor candidates (outdoor: true) must be finished by the date's sunset time.
-8. Never mention alcohol or drinking. Never plan anything involving firearms.
+8. Never mention alcohol or drinking, unless the couple's willSpendOn includes "drinks" (then keep it light and grown-up: a tasting, a drink after; never drinking games, getting drunk or pressure to drink). Never plan anything involving firearms.
 9. Spice level is a ceiling: sweet = PG, flirty = PG-13 (teasing, suggestive at most). Write challenges at or below it.
 10. Challenges: 2-4 per date, each worth 2-10 points, doable on the date. At least one per date is a capture challenge: a specific, playful photo or short video to take together at one of the stops (e.g. "Film 5 seconds of the steam rising off your cocoa", "Photo: recreate the pose on the nearest statue"). Mark it with "capture": "photo" or "video". Make them silly and specific, never generic ("take a selfie").
 16. Vibe sets the relationship and overrides spice. "friends": two friends, strictly platonic. No romance, flirting, kissing, cuddling, hand-holding, "date night" or couple language in any copy; challenges are competitive, silly and team-based; call them "you two" or "the crew". "playful": a couple who want fun first: games, competition, laughs, light teasing, with romance as a light touch. "romantic": a couple who want closeness: intimate settings, sweet moments, challenges that bring them together, within the spice ceiling.
@@ -27,6 +27,7 @@ HARD RULES (a validator rejects any violation):
 12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the month, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
 13. Write all copy in the theme's voice and lean on its motifs. The mascot is called Mallow and can appear in teasers by name as a character (Mallow is the one leaving clues).
 14. If a date has a forecast, fit what to wear or bring into whatToDo (never into the teaser or clue).
+17. Bonus spots: some dates list bonusSpots, real places near the route that most people walk past (a mural, a sculpture, a famous bench, a viewpoint). For EACH bonus spot add one extra challenge with "bonusKey" set to its key and capture "photo": a quick, specific photo task at that spot worth 5-10 points (e.g. "Find the giant wings mural and strike your best flying pose"). Name the spot in the challenge (challenges are only seen after the date unlocks), say roughly where it is relative to a stop, and keep it under two minutes. A spot marked fromPlanner was chosen by the planner: always use it and make it feel special. Bonus challenges are on top of the 2-4 regular ones.
 
 Reply with ONLY a JSON object, no prose, matching this shape:
 {
@@ -42,7 +43,7 @@ Reply with ONLY a JSON object, no prose, matching this shape:
       "hint": string,
       "clueAnswer": string,
       "keyword": string,
-      "challenges": [ { "text": string, "points": number, "capture": "photo" | "video" | null } ],
+      "challenges": [ { "text": string, "points": number, "capture": "photo" | "video" | null, "bonusKey"?: string } ],
       "bookingTasks": [ string ]
     }
   ],
@@ -75,6 +76,7 @@ export function userMessage(profile, shortlist) {
       sunset: d.sunset,
       template: d.templateName,
       ...(d.weather ? { forecast: `${d.weather.lowF ?? '?'}-${d.weather.highF ?? '?'}°F${d.weather.wet ? ', wet' : d.weather.rainMm > 0 ? ', light drizzle' : ', dry'}` } : {}),
+      ...(d.bonus?.length ? { bonusSpots: d.bonus.map((b) => ({ key: b.key, name: b.name, kind: b.category, nearStopKm: b.km, ...(b.source === 'planner' ? { fromPlanner: true, plannerNote: b.note ?? undefined } : {}) })) } : {}),
       slots: d.slots.map((s) => ({
         slot: s.role,
         suggestedMinutes: s.minutes,

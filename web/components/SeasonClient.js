@@ -216,8 +216,9 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onT
         {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
           <div className="stack">{d.challenges.map((c, i) => (
             c.capture ? (
-              <div className="check capture" key={i}>
-                <span>{c.text} <span className="pill">{c.points} pts</span></span>
+              <div className={`check capture${c.bonus ? ' bonus' : ''}`} key={i}>
+                <span>{c.bonus && <span className="pill bonus-pill">Bonus spot</span>} {c.text} <span className="pill">{c.points} pts</span>
+                  {c.bonus?.mapsUrl && <> <a className="small" href={c.bonus.mapsUrl} target="_blank" rel="noreferrer">Map</a></>}</span>
                 {c.done ? <span className="pill ok">Proof in</span>
                   : canProof && <PickFile accept={c.capture === 'video' ? 'video/*' : 'image/*'} onFile={(f) => onProof(i, f)} disabled={proofBusy}>{proofBusy ? 'Uploading…' : c.capture === 'video' ? 'Add the video' : 'Add the photo'}</PickFile>}
               </div>

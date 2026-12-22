@@ -178,7 +178,14 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
         slot: s.slot, name: s.name, address: s.address, arrive: s.arrive, leave: s.leave,
         whatToDo: s.whatToDo, optionalSpend: !!s.optionalSpend, mapsUrl: s.mapsUrl ?? null,
       }));
-      view.challenges = (d.challenges ?? []).map((c, i) => ({ text: c.text, points: c.points, capture: ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`] }));
+      const spots = new Map((win.bonus ?? []).map((b) => [b.key, b]));
+      view.challenges = (d.challenges ?? []).map((c, i) => {
+        const spot = c.bonusKey ? spots.get(c.bonusKey) : null;
+        return {
+          text: c.text, points: c.points, capture: spot ? 'photo' : ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`],
+          ...(spot ? { bonus: { name: spot.name, mapsUrl: spot.mapsUrl ?? (spot.lat != null ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}` : null) } } : {}),
+        };
+      });
       view.verdict = p.verdicts?.[d.date] ?? null;
       view.over = now >= new Date(opensAt(d.date, season.profile.timezone).getTime() + (Number(win.end.slice(0, 2)) - 7) * 36e5);
     }
@@ -226,6 +233,10 @@ export function plannerView(season) {
             };
           }),
           bookingTasks: d.bookingTasks ?? [],
+          bonus: (d.challenges ?? []).filter((c) => c.bonusKey).map((c) => {
+            const spot = (win?.bonus ?? []).find((b) => b.key === c.bonusKey);
+            return { name: spot?.name ?? 'A spot nearby', fromYou: spot?.source === 'planner', text: c.text, points: c.points };
+          }),
         }),
       };
     }),
