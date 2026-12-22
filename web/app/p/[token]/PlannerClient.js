@@ -71,7 +71,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
     <main className="wrap wide">
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-        <a href="/" style={{ fontFamily: 'var(--serif)', fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }}>Mallow</a>
+        <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
         <span className="muted small">Keep this page's link private. It shows {v.surprised ? 'your season status' : 'every answer'}.</span>
       </div>
 

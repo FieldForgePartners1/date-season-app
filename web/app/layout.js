@@ -1,4 +1,5 @@
 import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/figtree';
 import './globals.css';
 
 export const metadata = {
