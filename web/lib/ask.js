@@ -20,6 +20,7 @@ Each action is one of:
 {"kind":"remove","date":"YYYY-MM-DD"} / {"kind":"restore","date":"YYYY-MM-DD"}
 {"kind":"settings","clueStyle":"single"|"sequence"} / {"kind":"settings","vibe":"friends"|"playful"|"romantic"} / {"kind":"settings","ages":{"planner":range|null,"partner":range|null}}
 If the planner is talking about the app itself (something broke, an idea, something confusing, praise) rather than their dates, return no actions, put a one-line summary in their words in teamNote, and in reply thank them and offer to pass it to the Mallow team. Otherwise teamNote is null.
+Clue timing (local time, all days): with clueStyle "single", each date's clue opens at 7am on its day. With "sequence", a coded version goes out at 7am two days before, the cryptic clue at 7am on the day, and the easy clue 3 hours before the start (never before 8am). Answer timing questions from this.
 Rules: only touch dates that are not locked. Use only venueIds from the alternatives that fit. At most ${MAX_ACTIONS} actions. If the request is unclear, impossible, or only a question, return no actions and say so in reply. "Easier clue" means a rewrite or a new hint; "earlier"/"later" means a time action. Keep answers as one uppercase word.`;
 
 // What Mallow is told about the season: enough to act, nothing it doesn't need.
