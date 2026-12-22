@@ -397,3 +397,11 @@ test('weather re-check flags an outdoor stop on a wet day within 7 days, and can
   assert.equal(issueFor({ highF: 40, lowF: 28, wet: false }).kind, 'cold');
   assert.equal(issueFor({ highF: 70, lowF: 55, wet: false }), null);
 });
+
+test('whole-day recipes exist and only suit long windows', async () => {
+  const { TEMPLATES } = await import('@date-season/engine/templates');
+  const full = TEMPLATES.filter((t) => t.fullDay);
+  assert.ok(full.length >= 3);
+  for (const t of full) assert.ok(t.slots.reduce((m, x) => m + x.minutes, 0) >= 240, t.id);
+  assert.ok(full.some((t) => t.mode.includes('B') && t.slots.some((x) => x.free)));
+});

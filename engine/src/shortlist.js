@@ -80,8 +80,12 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
   const radius = radiusKm(travelLimit, profile.travel.mode);
   // Try templates in preference order (unused first); take the first whose every slot has candidates.
   // Day-trip recipes go first on a chosen far date and are never used on ordinary dates.
-  const pool = templates.filter((t) => (minFirstStop ? true : !t.dayTripOnly));
-  pool.sort((a, b) => (minFirstStop ? (b.dayTripOnly ? 1 : 0) - (a.dayTripOnly ? 1 : 0) : 0));
+  // A long window (5.5 hours or more) is a whole-day date: whole-day recipes go first, so it isn't a
+  // two-stop evening with hours of nothing. Short windows never get them.
+  const wholeDay = end - start >= 330;
+  const pool = templates.filter((t) => (minFirstStop ? true : !t.dayTripOnly) && (wholeDay || !t.fullDay));
+  pool.sort((a, b) => (minFirstStop ? (b.dayTripOnly ? 1 : 0) - (a.dayTripOnly ? 1 : 0) : 0)
+    || (wholeDay ? (b.fullDay ? 1 : 0) - (a.fullDay ? 1 : 0) : 0));
   const order = [...pool.filter((t) => !usedTemplates.has(t.id)), ...pool.filter((t) => usedTemplates.has(t.id))];
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);

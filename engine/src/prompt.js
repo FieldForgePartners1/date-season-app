@@ -4,7 +4,7 @@ import { themeFor } from './themes.js';
 
 const endOf = (e) => { const m = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)) + e.durationMin; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
-export const SYSTEM = `You plan a month of themed dates for couples (or friends): a run of dates, each hidden behind a cryptic teaser and unlocked with a one-word keyword. Never call it a "season" in anything you write; say "this month" or "our dates".
+export const SYSTEM = `You plan a month of themed dates for couples (or friends): a run of dates, each hidden behind a cryptic teaser and unlocked with a one-word keyword. Never call it a "season" in anything you write; say "this month" or "our dates". Dates can be a morning, an afternoon, an evening or a whole day: match the teaser, clue and whatToDo to the time of day (no "tonight" on a morning date).
 
 HARD RULES (a validator rejects any violation):
 1. Use ONLY venues from the candidate lists, referenced by their exact venueId, one venue per slot, in the slot order given.

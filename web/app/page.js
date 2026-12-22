@@ -2,9 +2,9 @@ import Link from 'next/link';
 import Mascot from '../components/Mascot';
 
 const STEPS = [
-  ['Tell us your free nights', 'Which evenings work, how far you’ll go, what you both love and what you’ll spend. About four minutes, and you can just talk instead of typing.'],
-  ['Mallow plans the month', 'Every stop is a real place near you, open that night, well reviewed and close to the next. No two nights alike.'],
-  ['You two enjoy it', 'The nights land on both your calendars. Each date stays a surprise until a clue unlocks it on the day.'],
+  ['Tell us when you’re free', 'A morning, a whole day or an evening: whichever works, how far you’ll go, what you both love and what you’ll spend. About four minutes, and you can just talk instead of typing.'],
+  ['Mallow plans the month', 'Every stop is a real place near you, open when you’ll be there, well reviewed and close to the next. No two dates alike.'],
+  ['You two enjoy it', 'The dates land on both your calendars. Each date stays a surprise until a clue unlocks it on the day.'],
   ['It gets better', 'After each date, tell Mallow “more of this” or “less of this”. Next month leans your way.'],
 ];
 
@@ -16,8 +16,8 @@ const MONTH = [
   ['Sat', '31', 'Day trip, surprise ending', 'Day trip'],
 ];
 
-const USUAL = ['The same three restaurants', 'An evening of tabs and reviews', 'Showing up to find it closed', '“What do you want to do?” “Don’t mind.”'];
-const MALLOW = ['A different kind of night each time', 'Planned from places open that night', 'On both your calendars before the month starts', 'A clue to solve on the day, so there’s something to look forward to'];
+const USUAL = ['The same three restaurants', 'An evening lost to tabs and reviews', 'Showing up to find it closed', '“What do you want to do?” “Don’t mind.”'];
+const MALLOW = ['A different kind of date each time, day or night', 'Planned from places open when you’ll be there', 'On both your calendars before the month starts', 'A clue to solve on the day, so there’s something to look forward to'];
 
 function Tick({ off }) {
   return (
@@ -45,7 +45,7 @@ export default async function Home({ searchParams }) {
           </div>
           <h1>A month of dates, <em>planned for you.</em></h1>
           <p className="lede">
-            Pick the nights you’re free. Mallow plans each one from real places near you, checks they’re open, and puts
+            Pick the days or nights you’re free. Mallow plans each one from real places near you, checks they’re open, and puts
             them on both your calendars. Fresh every time, with none of the research.
           </p>
           <div className="hero-cta">
@@ -88,7 +88,7 @@ export default async function Home({ searchParams }) {
       <section className="how" aria-labelledby="how-h">
         <div className="how-head">
           <p className="eyebrow" style={{ margin: 0 }}>How it works</p>
-          <h2 id="how-h">You pick the nights. <em>Mallow does the rest.</em></h2>
+          <h2 id="how-h">You pick when. <em>Mallow does the rest.</em></h2>
           <p className="muted">
             Choose how romantic: date night, fun and playful, or just friends. Plan it as a surprise for your partner (you
             make the bookings, in a tap or two), or let Mallow surprise you both with free dates that need no booking.
@@ -102,7 +102,7 @@ export default async function Home({ searchParams }) {
       <section className="closer">
         <div>
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
-          <p className="muted" style={{ margin: '8px 0 0' }}>Four minutes now, four good nights later.</p>
+          <p className="muted" style={{ margin: '8px 0 0' }}>Four minutes now, four good dates later.</p>
         </div>
         <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
       </section>

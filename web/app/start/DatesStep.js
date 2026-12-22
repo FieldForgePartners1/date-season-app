@@ -6,9 +6,10 @@
 import { useState } from 'react';
 
 export const PRESETS = [
-  { id: 'evening', label: 'Evening', hint: '6–10pm', start: '18:00', end: '22:00' },
+  { id: 'morning', label: 'Morning', hint: '9am–1pm', start: '09:00', end: '13:00' },
   { id: 'afternoon', label: 'Afternoon', hint: '1–5:30pm', start: '13:00', end: '17:30' },
-  { id: 'day', label: 'All day', hint: '10am–5pm', start: '10:00', end: '17:00' },
+  { id: 'evening', label: 'Evening', hint: '6–10pm', start: '18:00', end: '22:00' },
+  { id: 'day', label: 'All day', hint: '10am–6pm', start: '10:00', end: '18:00' },
 ];
 const presetOf = (d) => PRESETS.find((p) => p.start === d.start && p.end === d.end)?.id ?? 'custom';
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -122,7 +123,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
 
       <div>
         <p className="field-label">Usually free</p>
-        <div className="seg" role="radiogroup" aria-label="Usual time">
+        <div className="seg four" role="radiogroup" aria-label="Usual time">
           {PRESETS.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={usual === p.id} onClick={() => setUsualAll(p.id)}>{p.label}<span>{p.hint}</span></button>
           ))}

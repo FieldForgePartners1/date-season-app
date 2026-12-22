@@ -100,7 +100,7 @@ export default function StartWizard({ themes }) {
   const lines = [
     f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favourite kind.',
     placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
-    'Pick nights you are both free. I do the rest.',
+    'Pick days or nights you are both free. I do the rest.',
     f.budget === 'free' ? 'Free dates are my speciality.' : 'Only things you said yes to. Promise.',
     f.keywords.length ? `"${f.keywords[0]}"... I'm hiding that somewhere.` : 'Inside jokes make the best clues.',
     `${theme.name}? I'll need my ${theme.costume.split(' and ')[0].replace(/^an? /, '')}.`,
@@ -192,7 +192,7 @@ export default function StartWizard({ themes }) {
           <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. no spicy food, no heights" /></div>
           <div className="field"><label>Puzzle difficulty</label><div className="grid2">
             {[['easy', 'Easy', 'A friendly hint. Under a minute.'], ['cryptic', 'Cryptic', 'A riddle with a twist.'], ['hard', 'Hard', 'Anagrams, ciphers, hidden words.']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
-          </div><p className="muted small" style={{ marginTop: 8 }}>Stuck on the night? Every clue has an easier hint, for a small points penalty.</p></div>
+          </div><p className="muted small" style={{ marginTop: 8 }}>Stuck on the day? Every clue has an easier hint, for a small points penalty.</p></div>
           <div className="field"><label>How clues arrive</label><div className="grid2">
             {[['sequence', 'A sequence (recommended)', 'Two days before: a coded message (20 pts). 7am on the day: a cryptic clue (10). A few hours before: an easy one (5).'], ['single', 'One clue', 'A single clue at 7am on the day (10 pts).']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
           </div></div>
@@ -221,7 +221,7 @@ export default function StartWizard({ themes }) {
             <li>{f.dates.length} date{f.dates.length === 1 ? '' : 's'}: {f.dates.map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}.</li>
             <li>Budget: {f.budget}{f.budget !== 'free' ? ` (${f.spendOn.length} kinds of spending)` : ''}. Puzzles: {f.difficulty}, {f.clueStyle === 'sequence' ? 'in a sequence' : 'one clue each'}. Theme: {theme.name}.</li>
           </ul>
-          <p className="muted small">We will find open, well-rated places and real events for each night, write the clues, and check every stop before you see it. This takes a minute or two.</p>
+          <p className="muted small">We will find open, well-rated places and real events for each date, write the clues, and check every stop before you see it. This takes a minute or two.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
         </>}
       </div>
