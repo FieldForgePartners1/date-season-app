@@ -144,3 +144,57 @@ test('subscriptions are checked before they are stored', async () => {
   const s = season(); s.status = 'ready';
   assert.equal(await subscribe(s, SUB()), false); // not shared yet
 });
+
+// ---------- planner edits ----------
+const { editSeason, revalidate } = await import('../lib/edits.js');
+function editable() {
+  const s = season(); s.status = 'ready';
+  s.profile.dates = [{ date: '2027-01-02', start: '18:00', end: '22:00' }];
+  s.profile.travel = { minutes: 25, mode: 'car', farMinutes: 25, farTripsPerMonth: 1 };
+  s.profile.keywords = []; s.profile.difficulty = 'cryptic';
+  const always = { sunday: [], monday: [], tuesday: [], wednesday: [], thursday: [], friday: [], saturday: [] };
+  for (const k of Object.keys(always)) always[k] = [{ open: { hour: 0, minute: 0 }, close: { hour: 23, minute: 59 } }];
+  const v = (key, name, lat) => ({ key, venueId: key, name, address: '1 Main', lat, lng: -95.5, minutesFromHome: 10, outdoor: false, timetable: always, flags: [], category: 'Cafe', rating: 4.6 });
+  s.shortlist.dates = [{ date: '2027-01-02', start: '18:00', end: '22:00', templateName: 'Dinner', template: 'dinner', sunset: '17:30', travelLimit: 25,
+    slots: [{ role: 'dinner', candidates: [v('v1', 'Secret Bistro', 30.1), v('v2', 'Other Place', 30.1001)] }] }];
+  s.draft.dates = [{ date: '2027-01-02', template: 'dinner', teaser: 'tease', clue: 'DIAL POOR', hint: 'camera', keyword: 'POLAROID',
+    stops: [{ slot: 'dinner', venueId: 'v1', arrive: '18:30', leave: '20:00', whatToDo: 'eat' }], challenges: [{ text: 'kiss', points: 5 }, { text: 'hug', points: 3 }], bookingTasks: [] }];
+  return revalidate(s);
+}
+
+test('edit: swap a stop for another checked option, re-checked before saving', async () => {
+  const s = editable(); assert.equal(s.results[0].ok, true, s.results[0].errors.join());
+  const r = await editSeason(s, { kind: 'swap', date: '2027-01-02', stop: 0, venueId: 'v2' });
+  assert.equal(r.ok, true, r.errors?.join());
+  assert.equal(s.results[0].stops[0].name, 'Other Place');
+  assert.equal((await editSeason(s, { kind: 'swap', date: '2027-01-02', stop: 0, venueId: 'made-up' })).ok, false);
+});
+
+test('edit: a time change that breaks the date is refused and nothing changes', async () => {
+  const s = editable();
+  s.shortlist.dates[0].slots[0].candidates[0].timetable = { saturday: [{ open: { hour: 17, minute: 0 }, close: { hour: 21, minute: 0 } }] };
+  revalidate(s); assert.equal(s.results[0].ok, true, s.results[0].errors.join());
+  const r = await editSeason(s, { kind: 'time', date: '2027-01-02', start: '19:30' }); // dinner 20:00-21:30, closes 21:00
+  assert.equal(r.ok, false);
+  assert.match(r.errors[0], /does not work/);
+  assert.equal(s.shortlist.dates[0].start, '18:00'); // untouched
+  assert.equal((await editSeason(s, { kind: 'time', date: '2027-01-02', start: '17:30' })).ok, true);
+  assert.equal(s.draft.dates[0].stops[0].arrive, '18:00');
+});
+
+test('edit: words, answer, and a giveaway answer is refused', async () => {
+  const s = editable();
+  assert.equal((await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'keyword', value: 'snap shot!' })).ok, true);
+  assert.equal(s.draft.dates[0].keyword, 'SNAPSHOT');
+  const r = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'It is a SNAPSHOT, obviously' });
+  assert.equal(r.ok, false);
+});
+
+test('edit: remove and put back; the last date cannot be removed; opened dates are locked', async () => {
+  const s = editable();
+  assert.equal((await editSeason(s, { kind: 'remove', date: '2027-01-02' })).ok, false); // only date
+  s.status = 'live';
+  const opened = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'hint', value: 'x' }, { now: new Date('2027-01-02T13:01:00Z') });
+  assert.equal(opened.ok, false);
+  assert.match(opened.errors[0], /locked/);
+});

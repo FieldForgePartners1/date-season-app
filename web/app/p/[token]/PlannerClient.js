@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
+import PlannerDate from '../../../components/PlannerDate';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
@@ -41,6 +42,20 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
   const regenerate = async () => { const j = await post('generate'); if (j) setV({ ...v, status: j.status, error: null }); };
   const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); } };
   const submitDraft = async () => { const j = await post('draft', draft); if (j) setV(j); };
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef();
+  const edit = async (change) => {
+    try {
+      const r = await fetch(`/api/p/${token}/edit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change) });
+      const j = await r.json();
+      if (j.view) setV({ ...j.view, edits: (v.edits ?? 0) + (j.ok ? 1 : 0) });
+      if (j.ok) {
+        setToast(`${j.message}${v.status === 'live' ? ' Your partner sees it straight away.' : ''}`);
+        clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000);
+      }
+      return j;
+    } catch { return { ok: false, errors: ['Could not reach the server. Check your connection and try again.'] }; }
+  };
 
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
@@ -107,10 +122,10 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
                 <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => { navigator.clipboard.writeText(coupleUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
-              <p className="small muted" style={{ margin: 0 }}>Block the evenings now: add the calendar file to both your calendars. Your partner's version says only "somewhere secret".</p>
+              <p className="small muted" style={{ margin: 0 }}>Block the evenings now: subscribe both your calendars. Subscribed calendars update by themselves when you change a date here. Your partner's version says only "somewhere secret".</p>
               <div className="row">
-                <a className="btn ghost small" href={`/cal/${v.coupleToken}.ics`}>Calendar for {v.surprised ? 'both of you' : 'your partner'}</a>
-                {!v.surprised && <a className="btn ghost small" href={`/cal/${token}.ics`}>Your calendar (with places and bookings)</a>}
+                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>Calendar for {v.surprised ? 'both of you' : 'your partner'}</a>
+                {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>Your calendar (with places and bookings)</a>}
               </div>
             </div>
           ) : (
@@ -126,45 +141,32 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
 
           {v.opener && <div className="card" style={{ marginBottom: 16 }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
 
-          <div className="stack">
+          <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>
+            <h2 style={{ margin: 0 }}>Dates</h2>
+            <span className="small muted">Tap a date to change it.</span>
+          </div>
+          <div className="pdates">
             {v.dates.map((d) => (
-              <article className="card stack" key={d.date}>
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <div><p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)} to {t12(d.end)}</p><h3 style={{ margin: '4px 0 0' }}>{d.template}</h3></div>
-                  <div className="row">
-                    {d.farTrip && <span className="pill">Day trip</span>}
-                    {d.needsApproval && <span className="pill warn">Extra day trip: OK it?</span>}
-                    <span className={`pill ${d.ok ? 'ok' : 'bad'}`}>{d.ok ? 'Checked' : 'Left out'}</span>
-                  </div>
-                </div>
-                {!v.surprised && d.teaser && <>
-                  <p className="serif rich" style={{ fontSize: '1.1rem', margin: 0 }}>{d.teaser}</p>
-                  <div className="small">
-                    <p className="eyebrow" style={{ margin: '0 0 4px' }}>Clue</p>
-                    <p className="rich" style={{ margin: '0 0 8px' }}>{d.clue}</p>
-                    <p className="muted rich" style={{ margin: 0 }}>Hint: {d.hint}</p>
-                    <p style={{ margin: '4px 0 0' }}>Answer: <strong className="mono">{d.keyword}</strong></p>
-                  </div>
-                  <div className="stack">{d.stops.map((s, i) => (
-                    <div className="stop" key={i}>
-                      <strong>{t12(s.arrive)}–{t12(s.leave)} · {s.name}</strong>
-                      <div className="small muted">{s.address}{s.mapsUrl && <> · <a href={s.mapsUrl} target="_blank" rel="noreferrer">Map</a></>}</div>
-                      <div className="small">{s.whatToDo}</div>
-                    </div>
-                  ))}</div>
-                  {d.bookingTasks.length > 0 && <div><p className="eyebrow" style={{ margin: '6px 0' }}>You need to book</p>
-                    <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{d.bookingTasks.map((b) => <li key={b}>{linkify(b)}</li>)}</ul></div>}
-                </>}
-                {d.errors.length > 0 && <div className="error small">{d.errors.join(' · ')}</div>}
-                {d.warnings.length > 0 && <div className="note"><strong>Worth knowing: </strong>{d.warnings.join(' · ')}</div>}
-              </article>
+              <PlannerDate key={d.date} d={d} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
             ))}
           </div>
+          {v.removed?.length > 0 && (
+            <div className="removed small">
+              <span className="muted">Removed:</span>
+              {v.removed.map((r) => (
+                <span key={r.date} className="row" style={{ gap: 6 }}>{new Date(`${r.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  <button type="button" className="linkish" onClick={() => edit({ kind: 'restore', date: r.date })}>Put back</button></span>
+              ))}
+            </div>
+          )}
+          {toast && <div className="toast" role="status">{toast}</div>}
         </>
       )}
     </main>
   );
 }
+
+const webcal = (t) => (typeof window === 'undefined' ? `/cal/${t}.ics` : `webcal://${window.location.host}/cal/${t}.ics`);
 
 function linkify(text) {
   const parts = text.split(/(https?:\/\/\S+)/g);

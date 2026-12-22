@@ -93,7 +93,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="muted">{v.finale.nextSeasonTeaser}</p>
             <p className="score">{v.points} points</p>
           </section>}
-          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a href={`/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
+          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
         </div>
       )}
     </main>

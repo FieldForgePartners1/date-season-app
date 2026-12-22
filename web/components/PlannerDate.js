@@ -1,0 +1,201 @@
+'use client';
+// One date on the planner page: a one-line summary that opens into editable sections.
+// One editor at a time; every save goes through the server's checks and comes back with a reason if it fails.
+import { useState } from 'react';
+
+const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const fmtLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+export const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
+const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const todayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+function linkify(text) {
+  return text.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">link</a> : p));
+}
+
+export default function PlannerDate({ d, surprised, canRewrite, onEdit, defaultOpen }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
+  const [form, setForm] = useState({});
+  const [busy, setBusy] = useState('');
+  const [errors, setErrors] = useState([]);
+  const locked = !!d.locked;
+
+  const start = (key, initial = {}) => { setEditing(key); setForm(initial); setErrors([]); };
+  const cancel = () => { setEditing(null); setErrors([]); };
+  async function run(edit, label) {
+    setBusy(label); setErrors([]);
+    const r = await onEdit({ date: d.date, ...edit });
+    setBusy('');
+    if (r.ok) setEditing(null); else setErrors(r.errors ?? ['Something went wrong.']);
+    return r;
+  }
+
+  const len = d.start && d.end ? mins(d.end) - mins(d.start) : 240;
+  const startTimes = [];
+  for (let m = 7 * 60; m + len <= 23 * 60 + 30; m += 30) startTimes.push(hhmm(m));
+  const tasks = d.bookingTasks?.length ?? 0;
+
+  const Actions = ({ children }) => <div className="row" style={{ gap: 8, marginTop: 10 }}>{children}</div>;
+  const SaveCancel = ({ onSave, label = 'Save', disabled }) => (
+    <Actions>
+      <button type="button" className="btn small" onClick={onSave} disabled={!!busy || disabled}>{busy || label}</button>
+      <button type="button" className="btn ghost small" onClick={cancel} disabled={!!busy}>Cancel</button>
+    </Actions>
+  );
+  const Edit = ({ k, init, children = 'Edit' }) => !locked && editing !== k && <button type="button" className="linkish small" onClick={() => start(k, init)}>{children}</button>;
+
+  return (
+    <article className={`pdate ${open ? 'open' : ''} ${d.ok ? '' : 'bad'}`}>
+      <button type="button" className="pdate-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="pdate-when"><strong>{fmtShort(d.date)}</strong><span className="muted">{t12(d.start)}–{t12(d.end)}</span></span>
+        <span className="pdate-title">{d.template}</span>
+        <span className="pdate-tags">
+          {!d.ok && <span className="pill bad">Needs a fix</span>}
+          {locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
+          {!locked && d.ok && tasks > 0 && <span className="pill warn">Book {tasks}</span>}
+          {d.farTrip && <span className="pill">Day trip</span>}
+        </span>
+        <span className="chev" aria-hidden="true">›</span>
+      </button>
+
+      {open && (
+        <div className="pdate-body">
+          {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
+          {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
+
+          {/* When */}
+          <section className="psec">
+            <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
+            <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
+            {editing === 'time' && (
+              <div className="peditor">
+                <label htmlFor={`st-${d.date}`}>Start at</label>
+                <select id={`st-${d.date}`} value={form.start} onChange={(e) => setForm({ start: e.target.value })}>
+                  {startTimes.map((t) => <option key={t} value={t}>{t12(t)} to {t12(hhmm(mins(t) + len))}</option>)}
+                </select>
+                <p className="small muted" style={{ margin: '6px 0 0' }}>Every stop moves with it. We check opening hours again before saving.</p>
+                <SaveCancel onSave={() => run({ kind: 'time', start: form.start }, 'Checking…')} disabled={form.start === d.start} />
+              </div>
+            )}
+            {editing === 'move' && (
+              <div className="peditor">
+                <label htmlFor={`mv-${d.date}`}>New day</label>
+                <input id={`mv-${d.date}`} type="date" min={todayIso()} value={form.newDate} onChange={(e) => setForm({ newDate: e.target.value })} />
+                <p className="small muted" style={{ margin: '6px 0 0' }}>Places that are open that day are found again, and {surprised ? 'the date is re-planned' : 'you get new stops and a new clue'}. Takes about a minute.</p>
+                <SaveCancel label="Move and re-plan" onSave={() => run({ kind: 'move', newDate: form.newDate }, 'Re-planning… about a minute')} disabled={!form.newDate} />
+              </div>
+            )}
+          </section>
+
+          {!surprised && d.teaser !== undefined && <>
+            {/* Puzzle */}
+            <section className="psec">
+              <div className="psec-head"><h4>The puzzle</h4>
+                <span className="row" style={{ gap: 14 }}>
+                  <Edit k="puzzle" init={{ teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword }}>Edit words</Edit>
+                  {!locked && canRewrite && <button type="button" className="linkish small" disabled={!!busy} onClick={() => run({ kind: 'rewrite' }, 'Writing…')}>{busy === 'Writing…' ? 'Writing…' : 'Write a new one'}</button>}
+                </span>
+              </div>
+              {d.teaserMayBeStale && !locked && <p className="note" style={{ marginTop: 0 }}>You swapped a stop. Check the teaser and the booking list don’t still point at the old place.</p>}
+              {editing === 'puzzle' ? (
+                <div className="peditor stack" style={{ gap: 10 }}>
+                  {[['teaser', 'Teaser (what they see first)', 3], ['clue', 'Clue (opens at 7am that day)', 3], ['hint', 'Hint (costs them 2 points)', 2]].map(([k, l, rows]) => (
+                    <div key={k}><label htmlFor={`${k}-${d.date}`}>{l}</label><textarea id={`${k}-${d.date}`} rows={rows} value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></div>
+                  ))}
+                  <div><label htmlFor={`kw-${d.date}`}>Answer (one word)</label><input id={`kw-${d.date}`} className="mono" value={form.keyword ?? ''} onChange={(e) => setForm({ ...form, keyword: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} /></div>
+                  <SaveCancel onSave={async () => {
+                    for (const f of ['teaser', 'clue', 'hint', 'keyword']) {
+                      if ((form[f] ?? '') === (d[f] ?? '')) continue;
+                      const r = await run({ kind: 'text', field: f, value: form[f] }, 'Saving…');
+                      if (!r.ok) return;
+                    }
+                    setEditing(null);
+                  }} />
+                </div>
+              ) : (
+                <>
+                  <p className="serif rich" style={{ fontSize: '1.1rem', margin: '0 0 10px' }}>{d.teaser}</p>
+                  <dl className="pdl">
+                    <dt>Clue</dt><dd className="rich">{d.clue}</dd>
+                    <dt>Hint</dt><dd className="rich muted">{d.hint}</dd>
+                    <dt>Answer</dt><dd><strong className="mono">{d.keyword}</strong></dd>
+                  </dl>
+                </>
+              )}
+            </section>
+
+            {/* Stops */}
+            <section className="psec">
+              <div className="psec-head"><h4>Stops</h4></div>
+              <ol className="pstops">
+                {d.stops.map((s, i) => (
+                  <li key={i}>
+                    <div className="pstop-top">
+                      <span className="pstop-time">{t12(s.arrive)}</span>
+                      <span className="pstop-name"><strong>{s.name}</strong>{s.mapsUrl && <a className="small" href={s.mapsUrl} target="_blank" rel="noreferrer">Map</a>}</span>
+                    </div>
+                    {editing === `note:${i}` ? (
+                      <div className="peditor">
+                        <textarea rows={3} aria-label={`What to do at ${s.name}`} value={form.value ?? ''} onChange={(e) => setForm({ value: e.target.value })} />
+                        <SaveCancel onSave={() => run({ kind: 'text', field: 'whatToDo', stop: i, value: form.value }, 'Saving…')} />
+                      </div>
+                    ) : <p className="small" style={{ margin: '2px 0 0' }}>{s.whatToDo}</p>}
+                    {editing === `swap:${i}` && (
+                      <div className="peditor">
+                        <p className="small muted" style={{ margin: '0 0 8px' }}>{s.alternatives.some((a) => a.fits) ? 'These fit: open then, well reviewed, and close to your other stops.' : 'None of the other options fit this plan. Try changing the time, or re-plan the date.'}</p>
+                        <div className="alts" role="radiogroup" aria-label={`Instead of ${s.name}`}>
+                          {s.alternatives.map((a) => (
+                            <button key={a.key} type="button" role="radio" aria-checked={form.venueId === a.key} className="alt" disabled={!a.fits} onClick={() => setForm({ venueId: a.key })}>
+                              <strong>{a.name}</strong>
+                              <span className="small muted">{[a.category, a.rating && `${a.rating}★`, a.minutes != null && `${a.minutes} min from home`].filter(Boolean).join(' · ')}</span>
+                              {!a.fits && <span className="small">Won't fit: {a.why}</span>}
+                            </button>
+                          ))}
+                        </div>
+                        <SaveCancel label="Swap" onSave={() => run({ kind: 'swap', stop: i, venueId: form.venueId }, 'Checking…')} disabled={!form.venueId} />
+                      </div>
+                    )}
+                    {!locked && !editing?.endsWith(`:${i}`) && (
+                      <div className="row" style={{ gap: 14, marginTop: 4 }}>
+                        {s.alternatives.length > 0 && <button type="button" className="linkish small" onClick={() => start(`swap:${i}`)}>Swap place{s.alternatives.some((a) => a.fits) ? ` (${s.alternatives.filter((a) => a.fits).length} ${s.alternatives.filter((a) => a.fits).length === 1 ? 'option' : 'options'})` : ''}</button>}
+                        <button type="button" className="linkish small" onClick={() => start(`note:${i}`, { value: s.whatToDo })}>Edit note</button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            {/* Booking */}
+            {(tasks > 0 || editing === 'book') && (
+              <section className="psec">
+                <div className="psec-head"><h4>You need to book</h4><Edit k="book" init={{ value: d.bookingTasks.join('\n') }} /></div>
+                {editing === 'book' ? (
+                  <div className="peditor">
+                    <textarea rows={4} aria-label="Booking tasks, one per line" value={form.value} onChange={(e) => setForm({ value: e.target.value })} />
+                    <p className="small muted" style={{ margin: '4px 0 0' }}>One per line.</p>
+                    <SaveCancel onSave={() => run({ kind: 'text', field: 'bookingTasks', value: form.value.split('\n') }, 'Saving…')} />
+                  </div>
+                ) : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{d.bookingTasks.map((b) => <li key={b}>{linkify(b)}</li>)}</ul>}
+              </section>
+            )}
+          </>}
+
+          {!d.ok && d.errors.length > 0 && <div className="error small">{d.errors.join(' · ')}</div>}
+          {d.warnings.length > 0 && <p className="note"><strong>Worth knowing: </strong>{d.warnings.join(' · ')}</p>}
+
+          {!locked && (
+            <div className="row pfoot">
+              <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Re-plan ${fmtLong(d.date)} with new places${surprised ? '' : ' and a new clue'}? Takes about a minute.`)) run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
+                {busy.startsWith('Re-planning') ? busy : 'Re-plan this date'}
+              </button>
+              <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove date</button>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

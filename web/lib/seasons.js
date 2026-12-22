@@ -11,6 +11,7 @@ import { completion } from './ai.js';
 import { store } from './store.js';
 import { isOpen, opensAt } from './release.js';
 import { addSubscription, removeSubscription } from './reminders.js';
+import { lockedReason, swapOptions, plain } from './edits.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -171,16 +172,28 @@ export function plannerView(season) {
       const d = season.draft.dates.find((x) => x.date === r.date) ?? {};
       const win = windowFor(season, r.date) ?? {};
       return {
-        date: r.date, start: win.start, end: win.end, ok: r.ok, errors: r.errors, warnings: r.warnings,
+        date: r.date, start: win.start, end: win.end, ok: r.ok, errors: r.errors.map(plain), warnings: r.warnings,
         template: win.templateName ?? d.template,
         farTrip: !!win.farTrip, needsApproval: !!win.needsApproval,
+        locked: lockedReason(season, r.date),
+        solved: !!season.progress?.unlocked?.[r.date],
         ...(surprised ? {} : {
-          teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword,
-          stops: r.stops.map((s) => ({ name: s.name, address: s.address, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo, mapsUrl: s.mapsUrl ?? null })),
+          teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword, teaserMayBeStale: !!d.teaserMayBeStale,
+          stops: (d.stops ?? []).map((st, i) => {
+            const slot = win.slots?.[i];
+            const v = slot?.candidates.find((c) => c.key === st.venueId || c.venueId === st.venueId) ?? {};
+            return {
+              name: v.name, address: v.address, arrive: st.arrive, leave: st.leave, whatToDo: st.whatToDo, mapsUrl: v.mapsUrl ?? null,
+              role: slot?.role ?? null,
+              alternatives: lockedReason(season, r.date) ? [] : swapOptions(season, r.date, i),
+            };
+          }),
           bookingTasks: d.bookingTasks ?? [],
         }),
       };
     }),
+    removed: (season.removed ?? []).map((date) => { const w = windowFor(season, date) ?? {}; return { date, start: w.start, end: w.end, template: w.templateName }; }),
+    canRewrite: !!completion(),
     opener: surprised ? null : season.draft?.opener ?? null,
   };
 }
