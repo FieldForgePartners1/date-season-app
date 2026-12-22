@@ -1,0 +1,131 @@
+// One entry point for the app: signup answers -> profile -> shortlist -> AI draft -> validated season.
+import { createHash, randomUUID } from 'node:crypto';
+import { buildShortlist } from './shortlist.js';
+import { SYSTEM, userMessage } from './prompt.js';
+import { validateSeason } from './validate.js';
+import { seasonIcs } from './ics.js';
+import { geocode, forecastFor } from './places.js';
+import { THEMES } from './themes.js';
+import { costSoFar } from './dfs.js';
+import { firecrawlCredits } from './firecrawl.js';
+
+export { geocode, THEMES, seasonIcs, validateSeason };
+
+const SPEND = ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows', 'activities', 'shopping'];
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+// Check and normalise what the buyer typed. Throws a list of plain-English problems.
+export function profileFromSignup(input, place) {
+  const p = [];
+  const dates = (input.dates ?? []).filter((d) => d?.date);
+  if (!['A', 'B'].includes(input.mode)) p.push('Choose who plans: one of you (A) or both surprised (B).');
+  if (!place) p.push('We could not find that town or city.');
+  if (dates.length < 1 || dates.length > 8) p.push('Pick between 1 and 8 dates.');
+  for (const d of dates) {
+    if (!ISO.test(d.date) || !HHMM.test(d.start) || !HHMM.test(d.end)) p.push(`Date ${d.date}: needs a day, a start and an end time.`);
+    else if (d.end <= d.start) p.push(`Date ${d.date}: the end time must be after the start.`);
+    else if (Date.parse(d.date) < Date.now() - 864e5) p.push(`Date ${d.date} is in the past.`);
+  }
+  const minutes = Number(input.travelMinutes);
+  if (!(minutes >= 5 && minutes <= 60)) p.push('Everyday travel must be between 5 and 60 minutes.');
+  const farMinutes = input.farMinutes ? Number(input.farMinutes) : minutes;
+  if (farMinutes < minutes || farMinutes > 180) p.push('A day trip must be longer than everyday travel and under 3 hours.');
+  const keywords = (input.keywords ?? []).map((k) => String(k).trim()).filter(Boolean).slice(0, 8);
+  if (keywords.some((k) => k.length > 30)) p.push('Keep each keyword under 30 characters.');
+  if (p.length) { const e = new Error(p.join(' ')); e.problems = p; throw e; }
+
+  return {
+    id: input.id ?? randomUUID().slice(0, 8),
+    label: place.label,
+    areaType: place.areaType,
+    home: { lat: place.lat, lng: place.lng, label: place.label },
+    timezone: place.timezone,
+    travel: { minutes, mode: input.travelMode === 'transit' ? 'transit' : 'car', farMinutes, farTripsPerMonth: Math.min(Number(input.farTripsPerMonth ?? 1), 4) },
+    mode: input.mode,
+    budget: ['free', 'low', 'mid', 'high'].includes(input.budget) ? input.budget : 'mid',
+    spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s)),
+    interests: (input.interests ?? []).slice(0, 8),
+    keywords,
+    difficulty: ['easy', 'cryptic', 'hard'].includes(input.difficulty) ? input.difficulty : 'cryptic',
+    limits: (input.limits ?? []).slice(0, 8),
+    theme: THEMES[input.theme] ? input.theme : 'valentines',
+    spice: input.spice === 'sweet' ? 'sweet' : 'flirty',
+    dates: dates.map((d) => ({ date: d.date, start: d.start, end: d.end, ...(d.farOk ? { farOk: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
+
+export function shortlistVersion(sl) {
+  const mapping = sl.dates.map((d) => (d.slots ?? []).map((x) => x.candidates.map((c) => `${c.key}=${c.venueId}`)));
+  return createHash('sha1').update(JSON.stringify(mapping)).digest('hex').slice(0, 12);
+}
+
+export async function shortlistFor(profile, log = () => {}) {
+  // Weather first: wet dates within the forecast window lose their outdoor stops.
+  let weather = {};
+  try { weather = await forecastFor(profile.home, profile.dates.map((d) => d.date), profile.timezone); } catch (e) { log(`  weather unavailable: ${e.message}`); }
+  const withWeather = { ...profile, dates: profile.dates.map((d) => ({ ...d, ...(weather[d.date] ? { weather: weather[d.date], indoorOnly: weather[d.date].wet } : {}) })) };
+  const sl = await buildShortlist(withWeather, log);
+  sl.version = shortlistVersion(sl);
+  return sl;
+}
+
+function parseJson(raw) {
+  const s = raw.indexOf('{');
+  const e = raw.lastIndexOf('}');
+  return JSON.parse(raw.slice(s, e + 1));
+}
+
+// complete(system, messages) -> text. Supplied by the caller so the app can choose the provider.
+export async function draftSeason(profile, shortlist, complete, { attempts = 2, log = () => {} } = {}) {
+  const system = SYSTEM;
+  const messages = [{ role: 'user', content: userMessage(profile, shortlist) }];
+  let draft = null;
+  let results = [];
+  for (let i = 1; i <= attempts; i++) {
+    const raw = await complete(system, messages);
+    let errors;
+    try {
+      draft = { shortlistVersion: shortlist.version, ...parseJson(raw) };
+      results = validateSeason(profile, shortlist, draft);
+      errors = results.flatMap((r) => r.errors.map((e) => `${r.date}: ${e}`));
+    } catch (e) {
+      errors = [`reply was not valid JSON: ${e.message}`];
+    }
+    log(`  draft attempt ${i}: ${errors.length} errors`);
+    if (errors.length === 0) break;
+    messages.push({ role: 'assistant', content: raw });
+    messages.push({ role: 'user', content: `The validator rejected this draft:\n- ${errors.join('\n- ')}\nReturn the full corrected JSON only.` });
+  }
+  return { draft, results };
+}
+
+// Providers. AI Gateway first (one key, any model), Anthropic direct as the fallback.
+export function completionFromEnv(env = process.env) {
+  const model = env.MODEL || 'claude-sonnet-5-6';
+  if (env.AI_GATEWAY_API_KEY) {
+    return async (system, messages) => {
+      const res = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${env.AI_GATEWAY_API_KEY}` },
+        body: JSON.stringify({ model: 'anthropic/' + model.replace(/^claude-(\w+)-(\d+)-(\d+)$/, 'claude-$1-$2.$3'), max_tokens: 8000, temperature: 0.8, messages: [{ role: 'system', content: system }, ...messages] }),
+      });
+      if (!res.ok) throw new Error(`AI Gateway HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      return (await res.json()).choices[0].message.content;
+    };
+  }
+  if (env.ANTHROPIC_API_KEY) {
+    return async (system, messages) => {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, max_tokens: 8000, temperature: 0.8, system, messages }),
+      });
+      if (!res.ok) throw new Error(`Anthropic HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      return (await res.json()).content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    };
+  }
+  return null;
+}
+
+export const spendSoFar = () => ({ dataforseoUsd: costSoFar(), firecrawlCredits: firecrawlCredits() });

@@ -4,3 +4,5 @@ node_modules/
 engine/cache/
 .DS_Store
 engine/out/
+web/.data/
+web/.next/

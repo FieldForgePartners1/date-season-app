@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const ENDPOINT = 'https://api.dataforseo.com/v3/business_data/business_listings/search/live';
-const CACHE_DIR = new URL('../cache/', import.meta.url);
+import { cacheDir } from './cache.js';
+const CACHE_DIR = cacheDir('dataforseo');
 let spent = 0;
 
 export const costSoFar = () => Math.round(spent * 10000) / 10000;
@@ -29,7 +30,8 @@ export async function searchListings({ category, title, lat, lng, radiusKm, limi
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: 'Basic ' + Buffer.from('proxy:injected').toString('base64'),
+      // Production: DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD. Here the proxy replaces the placeholder.
+      Authorization: 'Basic ' + Buffer.from(`${process.env.DATAFORSEO_LOGIN ?? 'proxy'}:${process.env.DATAFORSEO_PASSWORD ?? 'injected'}`).toString('base64'),
     },
     body: JSON.stringify(body),
   });

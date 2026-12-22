@@ -1,0 +1,15 @@
+// Calendar file. The planner's token gives the planner version (venues, booking tasks);
+// the couple's token gives the secret version ("Somewhere secret").
+import { byPlannerToken, byCoupleToken, calendarFor } from '../../../lib/seasons.js';
+
+export async function GET(_req, { params }) {
+  const t = (await params).token.replace(/\.ics$/, '');
+  let s = await byPlannerToken(t);
+  let version = 'planner';
+  if (!s) { s = await byCoupleToken(t); version = 'couple'; }
+  if (!s || !['ready', 'live'].includes(s.status)) return new Response('Not found', { status: 404 });
+  if (version === 'couple' && s.status !== 'live') return new Response('Not found', { status: 404 });
+  return new Response(calendarFor(s, version), {
+    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="season-${version}.ics"`, 'Cache-Control': 'no-store' },
+  });
+}

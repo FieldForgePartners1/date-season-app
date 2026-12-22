@@ -7,6 +7,7 @@ import { openOverlap, parseHHMM, hoursSummary } from './hours.js';
 import { SEASONAL_NAME, forbiddenReason, OUTDOOR_IDS, MIN_RATING, minVotes, STALE_DAYS, DEAD_DAYS } from './rules.js';
 import { templatesFor } from './templates.js';
 import { sunsetLocalMinutes } from './sun.js';
+import { profileOffset } from './tz.js';
 import { eventsForDay } from './events.js';
 import { dayName } from './hours.js';
 
@@ -33,7 +34,7 @@ export async function buildShortlist(profile, log = () => {}) {
   let farUsed = 0;
 
   for (const d of profile.dates) {
-    const sunset = sunsetLocalMinutes(profile.home.lat, profile.home.lng, d.date, profile.utcOffset);
+    const sunset = sunsetLocalMinutes(profile.home.lat, profile.home.lng, d.date, profileOffset(profile, d.date));
     let chosen = null;
     let travelLimit = near;
     if (d.farOk && far > near) {
@@ -98,7 +99,11 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
       if (pool.length === 0) pool = await slotPool(profile, d.date, start, end, sunset, slot, radius, travelLimit, reject, log);
       const prev = slots[slots.length - 1];
       // On a chosen day trip, the first stop must be beyond the everyday radius: a real outing.
-      if (!prev && minFirstStop) pool = pool.filter((c) => c.minutesFromHome > minFirstStop);
+      // "Beyond" means meaningfully farther: at least 10 minutes past the everyday limit and
+      // at least half the far limit (a 28-minute stop is not a 70-minute day trip).
+      if (!prev && minFirstStop) pool = pool.filter((c) => c.minutesFromHome >= Math.max(minFirstStop + 10, travelLimit * 0.5));
+      // Rain or snow forecast: no outdoor stops that day.
+      if (d.indoorOnly) pool = pool.filter((c) => !c.outdoor);
       if (prev) {
         // Keep only venues reachable within MAX_LEG_MIN of at least one previous-slot venue,
         // and tell the model the drive time from each previous candidate.

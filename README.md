@@ -2,22 +2,43 @@
 
 Curated date "seasons" for couples: themed date nights hidden behind cryptic clues, planned from real local data.
 
-## engine/
+## What's here
 
-The curation engine (Node 22, no dependencies).
+- `web/`: the app (Next.js). Signup wizard, planner dashboard, the couple's themed season page, calendar files.
+- `engine/`: the curation engine (Node 22, no dependencies). Real venues (DataForSEO / Google Maps), real dated
+  events (SeatGeek, Google Events incl. Eventbrite, Ticketmaster), weather (Open-Meteo), hard rules in code,
+  Claude writes the clues, a validator checks every stop.
 
-Pipeline: venue data (DataForSEO / Google Maps) + real dated events (SeatGeek, Google Events incl. Eventbrite, Ticketmaster)
--> hard filters in code -> shortlist -> Claude drafts the season -> code validator -> human review -> calendar files.
+## How a season works
+
+1. **Signup** (`/start`): who plans (A: one partner surprised, B: both surprised), town, travel limits and an
+   optional day trip, dates, budget and what you'll pay for, interests, inside-joke keywords, puzzle difficulty, tone, theme.
+2. **Generate**: town -> coordinates and time zone; forecast for dates within 16 days (wet days lose outdoor stops);
+   shortlist of open, well-rated, nearby places and real shows; Claude drafts; the validator rejects anything
+   invented, closed, too far, after dark, leaking the answer, or missing tickets, and the AI gets one retry with the errors.
+3. **Planner review** (`/p/<secret>`): every stop, answer and booking task (mode A), or status only (mode B).
+   Only dates that pass every check can be shared.
+4. **Couple** (`/s/<secret>`): solve the opener, then each date's clue opens at 9am local on the day. The right word
+   reveals the plan; hints cost 2 points; challenges earn points. Answers and venues never reach the browser early.
+5. **Calendar**: couple version ("somewhere secret") and planner version (places, bookings), DST-correct.
+
+## Run it
 
 ```bash
-cd engine
-npm run shortlist -- profiles/woodlands.json   # build shortlists (needs DataForSEO + Firecrawl access)
-npm run validate -- profiles/woodlands.json    # check out/<id>/draft.json, write report.md + .ics
-node --test test/engine.test.js                # unit tests
+npm install
+cp .env.example web/.env.local   # fill in what you have
+npm run dev                      # http://localhost:3000
+npm test                         # engine + app logic
 ```
 
-Environment variables (production): `FIRECRAWL_API_KEY`, `TICKETMASTER_API_KEY` (optional), `AI_GATEWAY_API_KEY` or `ANTHROPIC_API_KEY`, DataForSEO login.
-Eventbrite has had no public event search since 2020; its events arrive through Google Events.
+Without an AI key, the planner page offers a paste-in box for the draft (development only).
+Without Supabase settings, seasons are saved as files in `web/.data` (development only).
+Engine scripts: `cd engine && npm run shortlist -- profiles/woodlands.json` / `npm run validate -- ...`.
 
-Gate (Dec 28): at least 90% of planned dates real, open and worth doing across a suburb, a small town and a big city.
-Current: 12/12 dates pass across The Woodlands, Fredericksburg, Chicago and a hard-mode Woodlands profile.
+## Production checklist
+
+- Supabase project: run `web/supabase/schema.sql`, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+- Vercel: set `AI_GATEWAY_API_KEY`, `FIRECRAWL_API_KEY`, `DATAFORSEO_LOGIN`/`DATAFORSEO_PASSWORD`,
+  `TICKETMASTER_API_KEY` (optional), `ENGINE_CACHE_DIR=/tmp/engine-cache`.
+- Not built yet: payments, email/push reminders, accounts (links are secret URLs), a 48-hour re-check
+  of hours, weather and show availability before each date.

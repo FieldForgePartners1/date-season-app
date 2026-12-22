@@ -5,6 +5,7 @@
 // Times are written in UTC from the profile's utcOffset. (Production: derive the offset per date
 // from an IANA time zone so dates that cross a daylight-saving change stay correct.)
 
+import { profileOffset } from './tz.js';
 import { themeFor } from './themes.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -52,8 +53,8 @@ export function seasonIcs(profile, shortlist, draft, results, version = 'couple'
       'BEGIN:VEVENT',
       `UID:${profile.id}-${d.date}-${version}@date-engine`,
       `DTSTAMP:${now}`,
-      `DTSTART:${utcStamp(d.date, sl.start, profile.utcOffset)}`,
-      `DTEND:${utcStamp(d.date, sl.end, profile.utcOffset)}`,
+      `DTSTART:${utcStamp(d.date, sl.start, profileOffset(profile, d.date))}`,
+      `DTEND:${utcStamp(d.date, sl.end, profileOffset(profile, d.date))}`,
       fold(`SUMMARY:${esc(`${theme.name} date ${i + 1}: details locked`)}`),
       fold(`DESCRIPTION:${esc(desc)}`),
       fold(`LOCATION:${esc(location)}`),

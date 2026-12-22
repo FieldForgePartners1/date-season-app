@@ -1,0 +1,22 @@
+import { notFound } from 'next/navigation';
+import { byPlannerToken, plannerView } from '../../../lib/seasons.js';
+import { THEMES } from '@date-season/engine/themes';
+import PlannerClient from './PlannerClient';
+import ThemeVars from '../../../components/ThemeVars';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Your season · Date Season', robots: { index: false } };
+
+export default async function PlannerPage({ params }) {
+  const { token } = await params;
+  const s = await byPlannerToken(token);
+  if (!s) notFound();
+  const theme = THEMES[s.profile.theme];
+  return (
+    <>
+      <ThemeVars palette={theme.palette} />
+      <PlannerClient token={token} initial={plannerView(s)} theme={{ id: s.profile.theme, name: theme.name, palette: theme.palette }}
+        devDraft={!process.env.AI_GATEWAY_API_KEY && !process.env.ANTHROPIC_API_KEY} />
+    </>
+  );
+}

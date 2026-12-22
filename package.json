@@ -1,0 +1,13 @@
+{
+  "name": "date-season-app",
+  "private": true,
+  "workspaces": [
+    "engine",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "test": "node --test engine/test/engine.test.js web/test/seasons.test.js"
+  }
+}

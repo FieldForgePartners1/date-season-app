@@ -170,3 +170,47 @@ test('a show stop must arrive before the start, stay to the end and buy tickets'
   const leak = structuredClone(ok); leak.teaser = 'Candlelight awaits';
   assert.match(validateSeason(profile, sl, { dates: [leak] })[0].errors.join(), /gives away the show/);
 });
+
+// ---- app pipeline
+import { offsetFor } from '../src/tz.js';
+import { areaTypeFor } from '../src/places.js';
+import { profileFromSignup } from '../src/pipeline.js';
+
+test('time zone offsets follow daylight saving', () => {
+  assert.equal(offsetFor('America/Chicago', '2027-01-15'), -6);
+  assert.equal(offsetFor('America/Chicago', '2027-07-15'), -5);
+  assert.equal(offsetFor('America/Phoenix', '2027-07-15'), -7);
+});
+
+test('population decides area type', () => {
+  assert.equal(areaTypeFor(11000), 'small-town');
+  assert.equal(areaTypeFor(120000), 'suburb');
+  assert.equal(areaTypeFor(2700000), 'city');
+});
+
+const place = { label: 'Chicago, Illinois', lat: 41.85, lng: -87.65, timezone: 'America/Chicago', areaType: 'city' };
+const future = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+test('signup becomes a valid profile', () => {
+  const p = profileFromSignup({ mode: 'A', travelMinutes: 20, budget: 'free', spendOn: ['movies'], theme: 'snow', dates: [{ date: future, start: '18:00', end: '22:00' }], keywords: [' maple ', ''] }, place);
+  assert.equal(p.timezone, 'America/Chicago');
+  assert.deepEqual(p.spendOn, []); // free budget spends on nothing
+  assert.deepEqual(p.keywords, ['maple']);
+  assert.equal(p.travel.farMinutes, 20);
+});
+
+test('signup problems come back in plain English', () => {
+  assert.throws(() => profileFromSignup({ mode: 'X', travelMinutes: 200, dates: [{ date: '2020-01-01', start: '18:00', end: '17:00' }] }, null), (e) => e.problems.length >= 4);
+});
+
+import { draftSeason } from '../src/pipeline.js';
+test('a rejected draft goes back to the AI with the errors, and the fix is kept', async () => {
+  const sl = { ...structuredClone(shortlist), version: 'abc' };
+  const bad = structuredClone(good); bad.stops[0].venueId = 'v99';
+  const replies = [JSON.stringify({ title: 't', dates: [bad] }), `Here you go: ${JSON.stringify({ title: 't', dates: [good] })}`];
+  const seen = [];
+  const complete = async (_system, messages) => { seen.push(messages.at(-1).content); return replies.shift(); };
+  const { draft, results } = await draftSeason({ ...profile, theme: 'snow', home: { label: 'Town' }, interests: [], keywords: [], limits: [] }, sl, complete);
+  assert.equal(results[0].ok, true);
+  assert.equal(draft.shortlistVersion, 'abc');
+  assert.match(seen[1], /v99/); // the second request quoted the validator's error
+});

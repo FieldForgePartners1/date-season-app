@@ -15,8 +15,8 @@ import { travelMinutes, haversineKm } from './geo.js';
 import { forbiddenReason } from './rules.js';
 import { searchListings } from './dfs.js';
 
-const CACHE_DIR = new URL('../cache/events/', import.meta.url);
-const FIRECRAWL = 'https://api.firecrawl.dev/v2/scrape';
+import { cacheDir } from './cache.js';
+const CACHE_DIR = cacheDir('events');
 const TICKETMASTER = 'https://app.ticketmaster.com/discovery/v2/events.json';
 
 // Event-level screen, on top of the venue screen in rules.js.
@@ -25,8 +25,7 @@ export const EVENT_FORBIDDEN = /\b(drunk|wine|beer|brew\w*|cocktails?|tequila|wh
 // How long each kind usually runs, when the source doesn't say.
 export const KIND_MINUTES = { concert: 150, jazz: 120, classical: 120, theater: 150, comedy: 90, dance: 120, sports: 180, family: 90, other: 120 };
 
-let fcCredits = 0;
-export const eventCredits = () => fcCredits;
+export { firecrawlCredits as eventCredits } from './firecrawl.js';
 
 function cached(name, compute) {
   mkdirSync(CACHE_DIR, { recursive: true });
@@ -36,20 +35,7 @@ function cached(name, compute) {
 }
 const hash = (x) => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
-async function alexandria(provider, capability, options) {
-  return cached(`${provider}-${hash(options)}`, async () => {
-    const res = await fetch(FIRECRAWL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.FIRECRAWL_API_KEY ?? 'fc-proxy-injected'}` },
-      body: JSON.stringify({ alexandria: { provider, capability, options } }),
-    });
-    if (!res.ok) throw new Error(`Firecrawl HTTP ${res.status} (${provider})`);
-    const r = (await res.json()).data?.alexandria?.[0];
-    if (!r || r.error) throw new Error(`Firecrawl ${provider}: ${r?.error?.message ?? 'no result'}`);
-    fcCredits += r.creditsCost ?? 0;
-    return r.data;
-  });
-}
+import { alexandria } from './firecrawl.js';
 
 // ---------- kind mapping
 

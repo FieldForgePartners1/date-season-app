@@ -1,0 +1,143 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import Mascot from './Mascot';
+import Confetti from './Confetti';
+
+const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const CHEERS = ['You cracked it!', 'Ha! Too clever.', 'Seal broken. Go on, look.', 'High five!'];
+const OOPS = ['Not quite. Try again?', 'Close... maybe?', 'Nope! Want a hint?'];
+
+function countdown(iso, now) {
+  const ms = new Date(iso) - now;
+  if (ms <= 0) return null;
+  const d = Math.floor(ms / 864e5); const h = Math.floor((ms % 864e5) / 36e5); const m = Math.floor((ms % 36e5) / 6e4);
+  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+export default function SeasonClient({ token, initial, preview = false, backHref }) {
+  const [v, setV] = useState(initial);
+  const [mood, setMood] = useState('idle');
+  const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
+  const [burst, setBurst] = useState(0);
+  const [shake, setShake] = useState('');
+  const [now, setNow] = useState(() => new Date());
+  const moodTimer = useRef();
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  const palette = v.theme.palette;
+
+  const react = (m, line, ms = 1900) => {
+    setMood(m); setSay(line); clearTimeout(moodTimer.current);
+    moodTimer.current = setTimeout(() => setMood('idle'), ms);
+  };
+
+  async function call(path, payload) {
+    if (preview) { react('oops', 'This is a preview. Only the real link can unlock.'); return null; }
+    const r = await fetch(`/api/s/${token}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!r.ok) { react('oops', 'Hmm, the line went quiet. Try again?'); return null; }
+    const j = await r.json(); setV(j.view); return j;
+  }
+
+  async function guess(which, word) {
+    const j = await call('unlock', { which, guess: word });
+    if (!j) return;
+    if (j.ok) { react(which === 'opener' ? 'cheer' : 'five', which === 'opener' ? 'The season is open! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
+    else if (j.reason === 'slow-down') react('oops', 'Whoa, lots of guesses. Take a breath and try again in a bit.');
+    else if (j.reason === 'not-open') react('oops', 'Patience! That one opens on the morning of the date.');
+    else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
+  }
+
+  const next = v.dates.find((d) => !d.unlocked);
+  return (
+    <main className="wrap">
+      <Confetti burst={burst} theme={v.themeId} palette={palette} />
+      {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 9am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
+
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div><p className="eyebrow" style={{ margin: 0 }}>{v.theme.name} season</p><h1 style={{ marginTop: 6 }}>{v.title}</h1></div>
+        <div style={{ textAlign: 'right' }}><div className="score" aria-label={`${v.points} points`}>{v.points}</div><div className="small muted">points</div></div>
+      </div>
+
+      <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', margin: '12px 0 24px' }}>
+        <button type="button" onClick={() => react('five', 'Up top!')} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five the mascot">
+          <Mascot theme={v.themeId} palette={palette} mood={mood} />
+        </button>
+        <div className="speech" key={say} role="status">{say}</div>
+      </div>
+
+      {!v.opened ? (
+        <section className={`card stack envelope locked ${shake === 'opener' ? 'shake' : ''}`}>
+          <p className="eyebrow">A sealed letter</p>
+          <p style={{ fontFamily: 'var(--serif)', fontSize: '1.2rem' }}>{v.opener.teaser}</p>
+          <GuessForm onGuess={(w) => guess('opener', w)} label="Your answer" />
+        </section>
+      ) : (
+        <div className="stack">
+          {v.dates.map((d) => (
+            <DateCard key={d.date} d={d} now={now} shake={shake === d.date} isNext={next?.date === d.date}
+              onGuess={(w) => guess(d.date, w)}
+              onHint={async () => { const j = await call('hint', { date: d.date }); if (j?.ok) react('idle', 'Fine, fine. A little nudge.'); }}
+              onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }} />
+          ))}
+          {v.finale && <section className="card reveal" style={{ textAlign: 'center' }}>
+            <p className="eyebrow">The last letter</p>
+            <p style={{ fontFamily: 'var(--serif)', fontSize: '1.2rem' }}>{v.finale.text}</p>
+            <p className="muted">{v.finale.nextSeasonTeaser}</p>
+            <p className="score">{v.points} points</p>
+          </section>}
+          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a href={`/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function GuessForm({ onGuess, label, length }) {
+  const [w, setW] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (!w.trim()) return; setBusy(true); await onGuess(w); setBusy(false); setW(''); }}>
+      {length ? <div className="letters" aria-label={`${length} letters`}>{Array.from({ length }, (_, i) => <span key={i} />)}</div> : null}
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <label className="sr" htmlFor={label} style={{ position: 'absolute', left: -9999 }}>{label}</label>
+        <input id={label} value={w} onChange={(e) => setW(e.target.value)} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} />
+        <button className="btn" disabled={busy || !w.trim()}>Unlock</button>
+      </div>
+    </form>
+  );
+}
+
+function DateCard({ d, now, shake, isNext, onGuess, onHint, onChallenge }) {
+  const wait = !d.open ? countdown(d.opensAt, now) : null;
+  return (
+    <section className={`card stack envelope ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)}</p>
+        {d.unlocked ? <span className="pill ok">Opened</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
+      </div>
+      <p style={{ fontFamily: 'var(--serif)', fontSize: '1.15rem', margin: 0 }}>{d.teaser}</p>
+
+      {d.open && !d.unlocked && <>
+        <p style={{ margin: 0 }}><strong>Clue:</strong> {d.clue}</p>
+        {d.hint ? <p className="small" style={{ margin: 0 }}><strong>Hint:</strong> {d.hint}</p>
+          : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
+        <GuessForm onGuess={onGuess} label={`Answer for ${d.date}`} length={d.answerLength} />
+      </>}
+      {!d.open && isNext && <p className="small muted" style={{ margin: 0 }}>Block the time: {t12(d.start)} to {t12(d.end)}. The clue arrives at 9am that day.</p>}
+
+      {d.unlocked && <>
+        <div className="stack">{d.stops.map((s, i) => (
+          <div className="stop" key={i}>
+            <strong>{t12(s.arrive)} · {s.name}</strong>
+            <div className="small muted">{s.address}{s.mapsUrl && <> · <a href={s.mapsUrl} target="_blank" rel="noreferrer">Directions</a></>}</div>
+            <div className="small">{s.whatToDo}{s.optionalSpend && <em className="muted"> Buying something here is up to you.</em>}</div>
+          </div>
+        ))}</div>
+        {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
+          <div className="stack">{d.challenges.map((c, i) => (
+            <label className="check" key={i}><input type="checkbox" checked={c.done} onChange={() => onChallenge(i)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
+          ))}</div></div>}
+      </>}
+    </section>
+  );
+}

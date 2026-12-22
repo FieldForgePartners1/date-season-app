@@ -1,5 +1,5 @@
 {
-  "name": "date-engine",
+  "name": "@date-season/engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,5 +7,9 @@
   "scripts": {
     "shortlist": "NODE_USE_ENV_PROXY=1 node bin/shortlist.js",
     "validate": "node bin/validate.js"
+  },
+  "exports": {
+    ".": "./src/pipeline.js",
+    "./*": "./src/*.js"
   }
 }
