@@ -1,7 +1,10 @@
+// Where to put your own photos: add or swap entries below. src = any image URL (landscape works best;
+// it's cropped to 16:9 on desktop and 4:3 on phones), alt = what's in the photo, caption = the kind of date.
+// For non-Unsplash images, remove by/link and the credit line is skipped.
 // Mood photos for the homepage: free Unsplash License (no Unsplash+), hotlinked from Unsplash as they ask.
 // Captions describe the KIND of date only. Never pair these with quotes or imply these people use Mallow:
 // the licence forbids implying endorsement by the people pictured.
-const u = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&h=900&q=70`;
+const u = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1200&h=800&q=72`;
 export const PHOTOS = [
   { src: u('photo-1758525225795-834d6b62a323'), alt: 'Two people enjoying coffee at an outdoor cafe', caption: 'Slow coffee mornings', by: 'Vitaly Gariev', link: 'https://unsplash.com/photos/dTLIHSWyhmc' },
   { src: u('photo-1474552226712-ac0f0961a954'), alt: 'Couple riding bikes, reaching for each other’s hands', caption: 'Bike rides to somewhere new', by: 'Everton Vila', link: 'https://unsplash.com/photos/AsahNlC0VhQ' },
