@@ -214,3 +214,23 @@ test('a rejected draft goes back to the AI with the errors, and the fix is kept'
   assert.equal(draft.shortlistVersion, 'abc');
   assert.match(seen[1], /v99/); // the second request quoted the validator's error
 });
+
+import { geocode as geocodeDirect, forecastFor } from '../src/places.js';
+const fakeFetch = (body, seen = []) => async (url) => { seen.push(url); return { ok: true, json: async () => body }; };
+test('geocode calls Open-Meteo directly, no Firecrawl key needed', async () => {
+  const seen = [];
+  const body = { results: [
+    { name: 'Springfield', admin1: 'Illinois', country_code: 'US', latitude: 39.8, longitude: -89.6, timezone: 'America/Chicago', population: 114000 },
+    { name: 'Springfield', admin1: 'Missouri', country_code: 'US', latitude: 37.2, longitude: -93.3, timezone: 'America/Chicago', population: 170000 },
+  ] };
+  const p = await geocodeDirect('Springfield, MO', { fetchImpl: fakeFetch(body, seen) });
+  assert.match(seen[0], /^https:\/\/geocoding-api\.open-meteo\.com\/v1\/search\?name=Springfield/);
+  assert.equal(p.label, 'Springfield, Missouri');
+  assert.equal(p.timezone, 'America/Chicago');
+});
+test('forecast reads Open-Meteo column arrays and marks wet days', async () => {
+  const body = { daily: { time: ['2027-01-02', '2027-01-03'], weather_code: [3, 63], temperature_2m_max: [20, 12], temperature_2m_min: [10, 5], precipitation_sum: [0, 8.4] } };
+  const out = await forecastFor({ lat: 30, lng: -95 }, ['2027-01-02', '2027-01-03'], 'America/Chicago', { fetchImpl: fakeFetch(body), today: new Date('2026-12-28') });
+  assert.deepEqual(out['2027-01-02'], { highF: 68, lowF: 50, rainMm: 0, wet: false, code: 3 });
+  assert.equal(out['2027-01-03'].wet, true);
+});
