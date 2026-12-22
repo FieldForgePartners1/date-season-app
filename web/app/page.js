@@ -1,8 +1,23 @@
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
+import Brand from '../components/Brand';
+import ChatSpeech from '../components/ChatSpeech';
 import WelcomeBack from '../components/Remember';
 import EmailLink from '../components/EmailLink';
 import { RANKS } from '../lib/ranks';
+import { THEMES } from '@date-season/engine/themes';
+import Moments from '../components/Moments';
+import { TESTIMONIALS } from '../data/testimonials';
+
+// Mallow's chat on the home page: each line connects a worry to what Mallow does about it.
+const SAYS = [
+  'Psst. I’m Mallow. I plan your dates. You two just enjoy them.',
+  'Tired of “what do you want to do?” Give me your free days.',
+  'I find real places near you, open when you’ll be there.',
+  'Each date hides behind a clue. Solve it on the day.',
+  'Murals, secret benches, photo challenges… all worth points.',
+  'Toast me all the way to Campfire legends. I dare you.',
+];
 
 const STEPS = [
   ['Pick your free days', 'Up to 6. Mornings, evenings or all day.'],
@@ -42,20 +57,20 @@ export default async function Home({ searchParams }) {
   return (
     <main className="wrap wide">
       <header className="topbar">
-        <Link href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</Link>
+        <Brand />
         <div className="topbar-right">
+          {!deleted && <WelcomeBack />}
           {!deleted && <div className="find-wrap"><EmailLink api="/api/links" find compact title="Find my dates" blurb="Email + code you saved." /></div>}
           <span className="pill">Private pilot</span>
         </div>
       </header>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
-      {!deleted && <WelcomeBack />}
 
       <section className="hero">
         <div>
           <div className="row" style={{ alignItems: 'flex-end', gap: 14, marginBottom: 28, flexWrap: 'nowrap' }}>
             <Mascot interactive theme="valentines" />
-            <div className="speech">Psst. I’m Mallow. I do the planning. You two just enjoy it.</div>
+            <ChatSpeech lines={SAYS} />
           </div>
           <h1>A month of dates, <em>planned for you.</em></h1>
           <p className="lede">Pick your free days. Mallow plans each date from real places near you, hidden behind a clue.</p>
@@ -117,6 +132,24 @@ export default async function Home({ searchParams }) {
           <ol>{[...RANKS].reverse().map((r, i) => <li key={r.name} data-top={i === 0 || undefined}><span className="tl-emoji" aria-hidden="true">{r.emoji}</span><span><strong>{r.name}</strong><span className="muted small">{r.line}</span></span></li>)}</ol>
         </div>
       </section>
+
+      <section className="stamped" aria-labelledby="st-h">
+        <p className="eyebrow" style={{ margin: 0 }}>Your photos, stamped</p>
+        <h2 id="st-h">Mallow dresses up <em>every month.</em></h2>
+        <p className="muted small" style={{ marginTop: -6 }}>Every photo from a date gets Mallow in that month’s costume. (Illustrations.)</p>
+        <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
+      </section>
+
+      {TESTIMONIALS.length > 0 && (
+        <section className="voices" aria-labelledby="vo-h">
+          <p className="eyebrow" style={{ margin: 0 }}>From the pilot</p>
+          <h2 id="vo-h">Couples who tried it</h2>
+          <div className="voice-grid">{TESTIMONIALS.map((t) => (
+            <figure key={t.quote} className="card voice"><blockquote className="serif">“{t.quote}”</blockquote>
+              <figcaption className="small muted">{t.who}{t.where ? `, ${t.where}` : ''}{t.month ? ` · ${t.month}` : ''}</figcaption></figure>
+          ))}</div>
+        </section>
+      )}
 
       <section className="closer">
         <div>

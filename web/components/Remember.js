@@ -25,27 +25,43 @@ export function RememberMe(props) {
 }
 
 // Home page: links this phone has opened, plus an unfinished signup.
+// "My dates" in the header: a small menu of this phone's plans and any half-finished signup.
+// It drops down over the page, so it never moves the layout.
 export default function WelcomeBack() {
   const [list, setList] = useState(null);
   const [draft, setDraft] = useState(false);
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     setList(read());
     try { setDraft(!!localStorage.getItem('mallow:signup')); } catch { /* ignore */ }
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => { if (!e.target.closest?.('.wb-menu')) setOpen(false); };
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    // Listen from the next tick, so the click that opened the menu doesn't also close it.
+    const t = setTimeout(() => { document.addEventListener('click', close); document.addEventListener('keydown', esc); }, 0);
+    return () => { clearTimeout(t); document.removeEventListener('click', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
   if (!list || (!list.length && !draft)) return null;
+  const n = list.length + (draft ? 1 : 0);
   return (
-    <section className="card welcome-back" aria-labelledby="wb-h">
-      <h2 id="wb-h" style={{ margin: 0, fontSize: '1.25rem' }}>Welcome back</h2>
-      <ul>
-        {draft && <li><a href="/start">Finish planning your month</a><span className="muted small">Your answers are saved on this phone</span></li>}
-        {list.map((x) => (
-          <li key={x.token}>
-            <a href={`/${x.kind === 'planner' ? 'p' : 's'}/${x.token}`}>{x.title || 'Your dates'}</a>
-            <span className="muted small">{x.kind === 'planner' ? 'Your planner page' : 'Your secret dates'}{x.label ? ` · ${x.label}` : ''}</span>
-            <button type="button" className="linkish small" aria-label={`Forget ${x.title || 'this'} on this phone`} onClick={() => { forget(x.token); setList(read()); }}>Forget</button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="wb-menu">
+      <button type="button" className="wb-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Welcome back <span className="wb-count">{n}</span>
+      </button>
+      {open && (
+        <div className="wb-panel" role="menu">
+          {draft && <a role="menuitem" href="/start"><strong>Finish planning</strong><span className="muted small">Saved on this phone</span></a>}
+          {list.map((x) => (
+            <div key={x.token} className="wb-item">
+              <a role="menuitem" href={`/${x.kind === 'planner' ? 'p' : 's'}/${x.token}`}><strong>{x.title || 'Your dates'}</strong>
+                <span className="muted small">{x.kind === 'planner' ? 'Planner page' : 'Secret dates'}{x.label ? ` · ${x.label}` : ''}</span></a>
+              <button type="button" className="linkish small" aria-label={`Forget ${x.title || 'this'} on this phone`} onClick={() => { forget(x.token); setList(read()); }}>Forget</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

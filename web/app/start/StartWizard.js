@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Brand from '../../components/Brand';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
 import DatesStep, { nextWeekdays, localIso } from './DatesStep';
@@ -152,7 +153,7 @@ export default function StartWizard({ themes }) {
     <main className="wrap">
       <ThemeVars palette={step >= 5 ? theme.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
-        <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
+        <Brand theme={f.theme} palette={step >= 5 ? theme.palette : undefined} />
         <span className="muted small">{step + 1}/{STEPS.length} · {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>

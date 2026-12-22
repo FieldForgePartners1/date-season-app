@@ -478,3 +478,52 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .rank-track i[style]::after { content: ''; position: absolute; inset: 0; width: var(--fill); background: color-mix(in srgb, var(--accent) 55%, transparent); }
 
 .toast-ladder li { text-align: left; border: 0; box-shadow: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Logo: Mallow himself */
+.brand-mallow { display: inline-flex; width: 34px; height: 40px; }
+.brand-mallow .mascot { width: 34px !important; height: 40px !important; }
+.brand-mallow .mascot .shadow { display: none; }
+.topbar.slim { margin-bottom: 12px; }
+/* Welcome back menu in the header */
+.wb-menu { position: relative; }
+.wb-btn { appearance: none; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 8px 6px 14px; font: 600 .9rem var(--sans); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; white-space: nowrap; }
+.wb-count { background: var(--accent); color: #fff; border-radius: 999px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; font-size: .75rem; }
+.wb-panel { position: absolute; right: 0; top: calc(100% + 8px); width: min(320px, calc(100vw - 28px)); background: var(--card); border-radius: var(--radius-sm); box-shadow: var(--lift-2), inset 0 0 0 1px var(--line); padding: 6px; display: grid; gap: 2px; animation: pop .2s ease-out; }
+.wb-panel a { display: grid; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
+.wb-panel a:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.wb-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 8px; }
+.wb-item a { flex: 1; }
+@media (max-width: 480px) { .wb-btn { font-size: 0; gap: 0; padding: 6px; } .wb-btn::before { content: '↩'; font-size: .95rem; padding: 0 6px; } }
+/* Mallow chatting */
+.speech.chat { min-height: 3.4em; min-width: 14ch; display: flex; align-items: center; animation: none; }
+.speech.chat .ghost { visibility: hidden; }
+.typing { display: inline-flex; gap: 5px; padding: 4px 0; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 40%, transparent); animation: typedot 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes typedot { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }
+.speech.chat::after { content: ''; position: absolute; left: -7px; bottom: 10px; width: 16px; height: 16px; background: var(--card); transform: rotate(45deg); border-radius: 3px; box-shadow: -1px 1px 0 color-mix(in srgb, var(--ink) 6%, transparent); }
+/* Stamped photo illustrations */
+.stamped { margin-top: 72px; }
+.moments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+@media (max-width: 860px) { .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.moment { margin: 0; background: #fff; padding: 8px 8px 12px; border-radius: 14px; box-shadow: var(--lift-1); transform: rotate(-1.2deg); }
+.moment:nth-child(even) { transform: rotate(1.4deg); }
+.moment-photo { position: relative; aspect-ratio: 4 / 5; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 30% 20%, #fff8, transparent 60%), linear-gradient(160deg, var(--m-bg), color-mix(in srgb, var(--m-accent) 55%, var(--m-bg))); }
+.moment-scene { font-size: clamp(2.2rem, 6vw, 3.4rem); letter-spacing: .1em; filter: drop-shadow(0 6px 10px #0002); }
+.moment-badge { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px; background: #ffffffe6; color: var(--m-accent);
+  border-radius: 999px; padding: 2px 8px 2px 3px; font: 700 .62rem var(--sans); white-space: nowrap; }
+.moment-mallow { display: inline-flex; width: 18px; height: 21px; }
+.moment-mallow .mascot { width: 18px !important; height: 21px !important; }
+.moment-mallow .mascot .shadow { display: none; }
+.moment figcaption { display: grid; gap: 2px; padding: 10px 4px 0; font-size: .85rem; line-height: 1.35; }
+.moment-theme { font-weight: 700; color: var(--m-accent); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+.moment figcaption b { color: var(--m-accent); }
+.voices { margin-top: 72px; }
+.voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+.voice blockquote { margin: 0 0 10px; font-size: 1.1rem; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .moment { transform: none !important; } }
+@media (max-width: 560px) { .wb-panel, .find-wrap .email-link { position: fixed; left: 14px; right: 14px; top: 64px; width: auto; } }
+.moment-badge { font-size: .7rem; padding: 3px 10px 3px 4px; gap: 5px; }
+.moment-mallow, .moment-mallow .mascot { width: 26px !important; height: 30px !important; }

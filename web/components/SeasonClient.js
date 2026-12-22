@@ -9,6 +9,7 @@ import Nudges from './Nudges';
 import { RememberMe } from './Remember';
 import ClueTweak from './ClueTweak';
 import EmailLink from './EmailLink';
+import Brand from './Brand';
 import { rankFor, RANKS } from '../lib/ranks';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -67,6 +68,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
       {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 7am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
 
+      <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
       <header>
         <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name}</p>
         <h1 style={{ marginTop: 8 }}>{v.title}</h1>

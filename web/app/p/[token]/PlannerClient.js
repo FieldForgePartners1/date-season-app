@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Brand from '../../../components/Brand';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
 import PlannerDate from '../../../components/PlannerDate';
@@ -81,7 +82,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <RememberMe kind="planner" token={token} title={v.title || theme.name} label={v.names?.partner ? `with ${v.names.partner}` : ''} />
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-        <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
+        <Brand theme={theme.id} palette={theme.palette} />
         <span className="muted small">🔒 Private page{v.surprised ? '' : ': it shows the answers'}</span>
       </div>
 
