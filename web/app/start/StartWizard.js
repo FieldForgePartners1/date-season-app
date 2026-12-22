@@ -59,6 +59,14 @@ function TagInput({ value, onChange, placeholder, max = 8, maxLen = 30 }) {
 export default function StartWizard({ themes }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  // After Next/Back: show the new step from the top and put keyboard focus on its heading.
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) { firstStep.current = false; return; }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const h = document.querySelector('.wizard-card h2');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  }, [step]);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState([]);
   const [tried, setTried] = useState(false); // show what's missing only after they press Next
@@ -164,7 +172,7 @@ export default function StartWizard({ themes }) {
         <div className="speech" key={`${step}-${placeState}`}>{lines[step]}</div>
       </div>
 
-      <div className="card stack">
+      <div className="card stack wizard-card">
         {step === 0 && <>
           <h2>Who is this for?</h2>
           <div className="grid2 tight">

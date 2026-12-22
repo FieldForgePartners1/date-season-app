@@ -1,7 +1,7 @@
 'use client';
 // Pilot "accounts": save this page under your email and a 4-digit code (planner and partner pages),
 // then "Find my dates" on the home page with the same two. Nothing is emailed in the pilot.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 export default function EmailLink({ api, find = false, title, blurb, compact = false }) {
   const [open, setOpen] = useState(!compact);
@@ -10,6 +10,7 @@ export default function EmailLink({ api, find = false, title, blurb, compact = f
   const [state, setState] = useState('idle');
   const [msg, setMsg] = useState('');
   const [items, setItems] = useState([]);
+  const uid = useId();
   async function send(e) {
     e.preventDefault(); setState('busy'); setMsg('');
     try {
@@ -29,8 +30,10 @@ export default function EmailLink({ api, find = false, title, blurb, compact = f
           : <p className="small" role="status" style={{ margin: 0 }}>{msg}</p>
       ) : (
         <div className="email-row">
-          <input type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Your email" />
-          <input className="code" required inputMode="numeric" autoComplete="off" pattern="\d{4}" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder={find ? 'Code' : '4-digit code'} aria-label={find ? 'Your 4-digit code' : 'Pick a 4-digit code'} />
+          <div className="field-e"><label htmlFor={`${uid}-e`}>Email</label>
+            <input id={`${uid}-e`} type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></div>
+          <div className="field-c"><label htmlFor={`${uid}-c`}>{find ? 'Your 4-digit code' : 'Pick a 4-digit code'}</label>
+            <input id={`${uid}-c`} className="code" required inputMode="numeric" autoComplete="off" pattern="\d{4}" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="1234" /></div>
           <button className="btn small" disabled={state === 'busy'}>{state === 'busy' ? '…' : find ? 'Find' : 'Save'}</button>
         </div>
       )}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import useSpeech, { MicButton } from './useSpeech';
 import TellTeam from './TellTeam';
+import Sheet from './Sheet';
 
 export default function CoupleAsk({ token, open, onOpen, onClose, onMood }) {
   const [tab, setTab] = useState('ask');
@@ -22,9 +23,7 @@ export default function CoupleAsk({ token, open, onOpen, onClose, onMood }) {
   return (
     <>
       <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog">Ask Mallow</button>
-      {open && (
-        <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="cask-h">
+      <Sheet open={open} onClose={onClose} labelledBy="cask-h">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 id="cask-h" style={{ margin: 0 }}>Ask Mallow</h2>
               <button type="button" className="linkish" onClick={onClose}>Close</button>
@@ -44,9 +43,7 @@ export default function CoupleAsk({ token, open, onOpen, onClose, onMood }) {
               </div>
               <p className="small muted" style={{ margin: 0 }}>No spoilers. Mallow only knows what your page shows.</p>
             </>}
-          </div>
-        </div>
-      )}
+      </Sheet>
     </>
   );
 }

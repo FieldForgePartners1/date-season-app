@@ -200,6 +200,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     } else {
       if (open) { view.clue = d.clue; view.answerLength = norm(d.keyword).length; }
       if (open && p.hints[d.date]) view.hint = d.hint;
+      if (preview && season.profile.mode !== 'B' && !p.hints[d.date]) view.previewHint = d.hint;
     }
     if (unlocked) {
       const r = resultFor(season, d.date);
@@ -312,6 +313,21 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
   }
   await store.put(season);
   return { ok: right, reason: right ? null : 'wrong' };
+}
+
+// Preview: the planner tries the couple's view. Nothing is saved. A right answer (or Reveal anyway)
+// opens that date's itinerary in the returned view; when the planner is being surprised too (mode B)
+// the place stays hidden even in preview.
+export function previewGuess(season, date, guess, { reveal = false, revealed = [] } = {}) {
+  const d = liveDates(season).find((x) => x.date === date);
+  if (!d) return { ok: false, reason: 'no-such-date' };
+  const right = norm(guess) === norm(d.keyword);
+  const surprised = season.profile.mode === 'B';
+  const open = new Set(revealed.filter((x) => liveDates(season).some((y) => y.date === x)));
+  if ((right || reveal) && !surprised) open.add(date);
+  const copy = structuredClone(season);
+  for (const x of open) { copy.progress.unlocked[x] = new Date().toISOString(); (copy.progress.stage ??= {})[x] = isSequence(season) ? 'easy' : 'cryptic'; }
+  return { ok: right, reason: right ? null : reveal ? 'revealed' : 'wrong', surprised, revealed: [...open], view: coupleView(copy, { preview: true }) };
 }
 
 export async function useHint(season, date, now = new Date()) {

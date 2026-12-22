@@ -7,7 +7,6 @@ import CoupleAsk from './CoupleAsk';
 import { useHold } from './AskMallow';
 import Nudges from './Nudges';
 import { RememberMe } from './Remember';
-import ClueTweak from './ClueTweak';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import GuessOff from './GuessOff';
@@ -27,7 +26,8 @@ function countdown(iso, now) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken, mailOn }) {
+export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken, shareUrl, mailOn }) {
+  const [revealed, setRevealed] = useState([]);
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
   const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
@@ -50,14 +50,33 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     const j = await r.json(); setV(j.view); return j;
   }
 
+  // Preview: checked on the server without saving. Returns what to show under the clue.
+  async function previewTry(date, word, reveal = false) {
+    try {
+      const r = await fetch(`/api/p/${plannerToken}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, guess: word, reveal, revealed }) });
+      if (!r.ok) return { kind: 'err', text: 'Couldn’t check that. Try again?' };
+      const j = await r.json(); setV(j.view); setRevealed(j.revealed);
+      if (j.ok) { react('cheer', CHEERS[0], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: j.surprised ? 'Correct! The place stays hidden because you’re being surprised too.' : 'Correct! Here’s the sample itinerary they’ll see on the day.' }; }
+      if (reveal) return { kind: 'ok', clear: true, text: j.surprised ? 'Revealing is off: you’re being surprised too.' : 'Revealed. On the real link this only opens with the right answer.' };
+      react('oops', OOPS[0]); setShake(date); setTimeout(() => setShake(''), 450);
+      return { kind: 'wrong', text: `“${word.trim()}” isn’t it.` };
+    } catch { return { kind: 'err', text: 'Couldn’t check that. Try again?' }; }
+  }
+
+  // Every guess gets an answer shown right under the clue, plus Mallow's reaction.
   async function guess(which, word) {
-    const j = await call('unlock', { which, guess: word });
-    if (!j) return;
-    if (j.ok && j.early) { react('wow', `Code cracked! +${j.points} points. The place stays secret until 7am on the day.`, 3200); setBurst((b) => b + 1); }
-    else if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
-    else if (j.reason === 'slow-down') react('oops', 'Whoa, lots of guesses. Take a breath and try again in a bit.');
-    else if (j.reason === 'not-open') react('think', v.sequence ? 'Patience! The coded message arrives two days before.' : 'Patience! That one opens on the morning of the date.');
-    else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
+    if (preview) return previewTry(which, word);
+    let r;
+    try { r = await fetch(`/api/s/${token}/unlock`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ which, guess: word }) }); }
+    catch { return { kind: 'err', text: 'No connection. Try again?' }; }
+    if (!r.ok) return { kind: 'err', text: 'Hmm, that didn’t go through. Try again?' };
+    const j = await r.json(); setV(j.view);
+    if (j.ok && j.early) { react('wow', `Code cracked! +${j.points} points.`, 3200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: `Cracked! +${j.points} points. The place stays secret until 7am on the day.` }; }
+    if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: which === 'opener' ? 'You’re in!' : 'Correct! Scroll down: here’s where you’re going.' }; }
+    if (j.reason === 'slow-down') { react('oops', 'Whoa, lots of guesses.'); return { kind: 'err', text: 'Lots of guesses! Take a breath and try again in a few minutes.' }; }
+    if (j.reason === 'not-open') return { kind: 'err', text: 'Not open yet. Check the times above.' };
+    react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450);
+    return { kind: 'wrong', text: `“${word.trim()}” isn’t it.` };
   }
 
   const [asking, setAsking] = useState(false);
@@ -68,7 +87,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     <main className="wrap">
       {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
-      {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 7am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
+      {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} />}
 
       <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
       <header>
@@ -101,12 +120,12 @@ export default function SeasonClient({ token, initial, preview = false, backHref
         <div className="stack">
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
           {!preview && token && <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>}
-          {preview && plannerToken && v.dates.length > 1 && <ClueTweak plannerToken={plannerToken} all onView={setV} />}
           {v.dates.map((d) => (
             <div key={d.date} className="stack" style={{ gap: 8 }}>
             <DateCard d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
-              onHint={async () => { const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
+              onReveal={preview && plannerToken ? () => previewTry(d.date, '', true) : null}
+              onHint={async () => { if (preview) { setV((x) => ({ ...x, dates: x.dates.map((y) => y.date === d.date ? { ...y, hint: y.hint ?? y.previewHint ?? 'Hints stay hidden while you’re being surprised too.' } : y) })); return; } const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
               onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }}
               onProof={async (i, file) => { react('think', 'Ooh, let me see...', 4000); const m = await mem.add(file, { date: d.date, challenge: i }); if (m) { react('wow', 'Proof accepted! Points!', 2200); setBurst((b) => b + 1); const r = await fetch(`/api/s/${token}`); if (r.ok) setV(await r.json()); } else react('oops', 'That upload didn’t go through.'); }}
@@ -116,7 +135,6 @@ export default function SeasonClient({ token, initial, preview = false, backHref
                 if (g?.winners) { react('wow', g.winners.length === 2 ? 'A dead heat! Points for both.' : `${(j.view.names?.[g.winners[0]]) || 'Someone'} takes it!`, 2600); setBurst((b) => b + 1); }
                 else react('think', 'Locked in. Your turn, other half!', 2000); return true; }}
               onVerdict={async (verdict) => { const j = await call('verdict', { date: d.date, verdict }); if (j?.ok) react(verdict === 'more' ? 'love' : 'think', verdict === 'more' ? 'Noted! More of that coming up.' : 'Got it. I’ll steer away from that.', 2400); }} />
-            {preview && plannerToken && <ClueTweak plannerToken={plannerToken} date={d.date} onView={setV} />}
             </div>
           ))}
           {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
@@ -169,22 +187,31 @@ function Ladder({ d, now, tz }) {
   );
 }
 
-function GuessForm({ onGuess, onFocus, label, length }) {
+// The answer box. Every try gets a visible result right here: right, wrong (text kept, hint offered),
+// or a problem. In preview the planner can also Reveal anyway.
+function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onReveal }) {
   const [w, setW] = useState('');
   const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState(null);
+  const run = async (fn) => { setBusy(true); const r = await fn(); setBusy(false); if (r) { setRes(r); if (r.clear) setW(''); } };
   return (
-    <form className="stack" onSubmit={async (e) => { e.preventDefault(); if (!w.trim()) return; setBusy(true); await onGuess(w); setBusy(false); setW(''); }}>
+    <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!w.trim()) return; run(() => onGuess(w)); }}>
       {length ? <div className="letters" aria-label={`${length} letters`}>{Array.from({ length }, (_, i) => <span key={i} />)}</div> : null}
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <label className="sr" htmlFor={label} style={{ position: 'absolute', left: -9999 }}>{label}</label>
-        <input id={label} onFocus={onFocus} value={w} onChange={(e) => setW(e.target.value)} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} />
-        <button className="btn" disabled={busy || !w.trim()}>Unlock</button>
+        <input id={label} onFocus={onFocus} value={w} onChange={(e) => { setW(e.target.value); if (res?.kind !== 'ok') setRes(null); }} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} aria-describedby={`${label}-res`} aria-invalid={res?.kind === 'wrong' || undefined} />
+        <button className="btn" disabled={busy || !w.trim()}>{busy ? 'Checking…' : 'Unlock'}</button>
       </div>
+      <div id={`${label}-res`} role="status" aria-live="polite" className={res ? `guess-res ${res.kind}` : 'guess-res'}>
+        {res && <span>{res.text}</span>}
+        {res?.kind === 'wrong' && onHint && <button type="button" className="linkish small" onClick={() => { onHint(); setRes({ kind: 'wrong', text: 'Hint added above. Try again!' }); }}>{hintLabel}</button>}
+      </div>
+      {onReveal && <button type="button" className="linkish small" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => run(onReveal)}>Reveal anyway (preview only)</button>}
     </form>
   );
 }
 
-function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
+function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
@@ -221,7 +248,9 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onT
         {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
           : d.sequence ? (d.stage === 'cryptic' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Show the easy clue now (worth 5 instead of 10)</button>)
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
-        <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} />
+        <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
+          onHint={d.hint ? null : d.sequence ? (d.stage === 'cryptic' ? onHint : null) : onHint}
+          hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
       </>}
       {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {d.sequence ? 'A coded message arrives two days before.' : 'The clue arrives at 7am that day.'}</p>}
 
@@ -269,6 +298,20 @@ function Rank({ points, max }) {
       <div className="rank-row"><span className="rank-name">{r.emoji} {r.name}</span>
         <span className="small muted">{r.next ? `${r.toNext} pts to ${r.next.name}` : r.line}</span></div>
       <div className="rank-track" aria-hidden="true">{RANKS.map((x, i) => <i key={x.name} data-on={i <= r.index || undefined} style={i === r.index + 1 ? { '--fill': `${r.pct}%` } : undefined} />)}</div>
+    </div>
+  );
+}
+
+// Preview banner: stays pinned so Back to planning is always one tap away, and says plainly which link to send.
+function PreviewBar({ backHref, shareUrl, surprised }) {
+  const [copied, setCopied] = useState(false);
+  const full = shareUrl && typeof window !== 'undefined' ? `${window.location.origin}${shareUrl}` : shareUrl;
+  return (
+    <div className="preview-bar" role="region" aria-label="Preview controls">
+      <a className="btn ghost small" href={backHref}>← Back to planning</a>
+      <span className="small"><strong>Preview</strong> · exactly what they’ll see. {shareUrl
+        ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(true); } catch {} }}>{copied ? 'Copied!' : 'Copy their link'}</button></>
+        : surprised ? 'Their link appears on your planning page once the plan is approved.' : 'Their link appears on your planning page once you approve the plan. Don’t send this preview page: it can reveal answers.'}</span>
     </div>
   );
 }

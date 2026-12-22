@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'season-test-')));
-const { coupleView, plannerView, tryUnlock, useHint, toggleChallenge, points } = await import('../lib/seasons.js');
+const { coupleView, plannerView, tryUnlock, useHint, toggleChallenge, points, previewGuess } = await import('../lib/seasons.js');
 const { store } = await import('../lib/store.js');
 
 function season(mode = 'A') {
@@ -508,4 +508,22 @@ test('sign-in links: valid link becomes a session, forged or expired ones do not
   assert.equal(sessionFromLink(seal({ k: 'login', h: 'abc', exp: Date.now() - 1 })), null, 'expired');
   assert.equal(sessionFromLink(seal({ k: 'session', h: 'abc', exp: Date.now() + 60e3 })), null, 'a session is not a login link');
   assert.equal(mask('wesley@gmail.com'), 'we****@gmail.com');
+});
+
+test('preview: a guess always gets an answer, right opens the itinerary, nothing is saved', () => {
+  const s = season();
+  const wrong = previewGuess(s, '2027-01-02', 'WHISK');
+  assert.equal(wrong.ok, false); assert.equal(wrong.reason, 'wrong');
+  const right = previewGuess(s, '2027-01-02', 'polaroid');
+  assert.equal(right.ok, true);
+  assert.ok(JSON.stringify(right.view).includes('Secret Bistro'));
+  assert.deepEqual(s.progress.unlocked, {}); // the real season is untouched
+  const shown = previewGuess(s, '2027-01-02', '', { reveal: true });
+  assert.equal(shown.ok, false); assert.ok(JSON.stringify(shown.view).includes('Secret Bistro'));
+});
+
+test('preview: when the planner is surprised too, the place stays hidden even on a right answer', () => {
+  const s = season('B');
+  const r = previewGuess(s, '2027-01-02', 'POLAROID', { reveal: true });
+  assert.equal(r.ok, true); assert.ok(!JSON.stringify(r.view).includes('Secret Bistro'));
 });

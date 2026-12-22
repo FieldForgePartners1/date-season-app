@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import useSpeech, { MicButton } from './useSpeech';
 import TellTeam from './TellTeam';
+import Sheet from './Sheet';
 
 const IDEAS = ['When does the first clue go out?', 'Make Saturday start at 7pm', 'Make the clues easier', 'Swap dinner on Friday for somewhere cosier'];
 
@@ -19,8 +20,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
   const box = useRef();
   const speech = useSpeech({ onText: (t) => setText((x) => (x ? `${x} ${t}` : t)) });
 
-  useEffect(() => { if (open) { setTimeout(() => box.current?.focus(), 50); } else { speech.stop(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const k = (e) => e.key === 'Escape' && open && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open, onClose]);
+  useEffect(() => { if (!open) speech.stop(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reset = () => { setPlan(null); setDone(null); setError(''); setText(''); setNote(null); };
   async function ask() {
@@ -49,9 +49,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
   return (
     <>
       <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog">Ask Mallow</button>
-      {open && (
-        <div className="sheet-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="ask-h">
+      <Sheet open={open} onClose={onClose} labelledBy="ask-h" initialFocus={box}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 id="ask-h" style={{ margin: 0 }}>Ask Mallow</h2>
               <button type="button" className="linkish" onClick={onClose}>Close</button>
@@ -96,9 +94,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
               <button type="button" className="btn ghost small" onClick={reset}>Ask something else</button>
             </>}
             {error && <p className="error small" role="alert" style={{ margin: 0 }}>{error}</p>}
-          </div>
-        </div>
-      )}
+      </Sheet>
     </>
   );
 }
