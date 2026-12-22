@@ -4,6 +4,8 @@
 //
 // mode: which play modes may use it. 'A' = planner (bookings allowed),
 //       'B' = both surprised (free, no bookings; spending only optional).
+// slot.home: the stop is at the couple's own place (no search, no address shown). One home date a month at most.
+// t.vibes: only for these relationship vibes (e.g. no candlelit dinner for friends).
 // slot.free: the stop itself costs nothing (allowed as a required stop in mode B).
 // slot.optionalSpend: a place where the couple MAY choose to spend (coffee, food).
 // slot.spend: what kind of spending the stop involves, matched against profile.spendOn:
@@ -268,6 +270,33 @@ export const TEMPLATES = [
       { role: 'debate over dessert', categories: ['dessert_shop', 'ice_cream_shop', 'bakery', 'diner'], minutes: 40, spend: 'coffee-dessert' },
     ],
   },
+  {
+    id: 'cook-for-each-other',
+    name: 'Market dash, then cook for each other',
+    mode: ['A', 'B'],
+    interests: ['food', 'romance', 'cooking', 'games'],
+    minBudget: 'free', // you'd buy dinner anyway: the market stop is optional spend
+    earliestStart: '14:00',
+    atHome: true,
+    slots: [
+      { role: 'secret ingredient run', categories: ['farmers_market', 'grocery_store', 'supermarket', 'asian_grocery_store', 'butcher_shop'], minutes: 40, optionalSpend: true },
+      { role: 'cook-off at home', home: true, minutes: 150, free: true },
+    ],
+  },
+  {
+    id: 'candlelit-at-home',
+    name: 'Candlelit dinner at home',
+    mode: ['A', 'B'],
+    vibes: ['romantic', 'playful'],
+    interests: ['romance', 'food'],
+    minBudget: 'free',
+    earliestStart: '16:00',
+    atHome: true,
+    slots: [
+      { role: 'pick up the finishing touch', categories: ['florist', 'bakery', 'dessert_shop'], minutes: 30, optionalSpend: true, spend: 'coffee-dessert' },
+      { role: 'candlelit dinner at home', home: true, minutes: 150, free: true },
+    ],
+  },
 ];
 
 const BUDGET_RANK = { free: 0, low: 1, mid: 2, high: 3 };
@@ -275,6 +304,7 @@ const BUDGET_RANK = { free: 0, low: 1, mid: 2, high: 3 };
 export function templatesFor(profile) {
   return TEMPLATES.filter((t) => {
     if (!t.mode.includes(profile.mode)) return false;
+    if (t.vibes && profile.vibe && !t.vibes.includes(profile.vibe)) return false;
     // Mode B promises a free experience: at least one required stop must cost nothing.
     if (profile.mode === 'B' && !t.slots.some((sl) => sl.free)) return false;
     if (BUDGET_RANK[t.minBudget] > BUDGET_RANK[profile.budget]) return false;
@@ -288,3 +318,5 @@ export function templatesFor(profile) {
     .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }
+
+export const HOME_TEMPLATES = new Set(TEMPLATES.filter((t) => t.atHome).map((t) => t.id));

@@ -14,6 +14,7 @@ import { isOpen, opensAt } from './release.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
+import { guessOffsFor, guessView, winners, GUESS_POINTS } from './guessoff.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -103,6 +104,24 @@ export const liveDates = (season) => {
   return (season.draft?.dates ?? []).filter((d) => ok.has(d.date)).sort((a, b) => a.date.localeCompare(b.date));
 };
 const resultFor = (season, date) => season.results.find((r) => r.date === date);
+const guessOffs = (season, d) => {
+  const i = liveDates(season).findIndex((x) => x.date === d.date);
+  const sl = season.shortlist?.dates?.find((x) => x.date === d.date);
+  return guessOffsFor(d.date, i, resultFor(season, d.date)?.stops, (sl?.slots ?? []).flatMap((x) => x.candidates ?? []));
+};
+// Guess-off wins per person, and the points they add to the shared total.
+export function guessScore(season) {
+  const tally = { planner: 0, partner: 0 }; let pts = 0;
+  for (const d of liveDates(season)) {
+    if (!season.progress.unlocked[d.date]) continue;
+    for (const g of guessOffs(season, d)) {
+      const rec = season.progress.guessOffs?.[`${d.date}:${g.id}`];
+      const w = winners(rec, g.kind === 'fact' ? g.answer : rec?.actual ?? null);
+      if (w) { pts += GUESS_POINTS; w.forEach((k) => tally[k]++); }
+    }
+  }
+  return { tally, pts };
+}
 const windowFor = (season, date) => season.shortlist.dates.find((d) => d.date === date);
 
 export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
@@ -115,7 +134,7 @@ export function stageOf(season, d, now = new Date()) {
 
 // Most points this month could earn: the best clue stage plus every challenge.
 export function maxPoints(season) {
-  return liveDates(season).reduce((n, d) => n + (isSequence(season) ? STAGE_POINTS.cipher : UNLOCK_POINTS) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0), 0);
+  return liveDates(season).reduce((n, d) => n + (isSequence(season) ? STAGE_POINTS.cipher : UNLOCK_POINTS) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0) + guessOffs(season, d).length * GUESS_POINTS, 0);
 }
 
 export function points(season) {
@@ -130,6 +149,7 @@ export function points(season) {
     }
     (d.challenges ?? []).forEach((c, i) => { if (p.challenges[`${d.date}:${i}`]) total += c.points; });
   }
+  total += guessScore(season).pts;
   return Math.max(0, total);
 }
 
@@ -148,6 +168,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     opener: { teaser: season.draft?.opener?.teaser ?? '' },
     points: points(season),
     maxPoints: maxPoints(season),
+    guessTally: guessScore(season).tally,
   };
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d) => {
@@ -192,6 +213,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
           ...(spot ? { bonus: { name: spot.name, mapsUrl: spot.mapsUrl ?? (spot.lat != null ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}` : null) } } : {}),
         };
       });
+      view.guessOffs = guessOffs(season, d).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`]));
       view.verdict = p.verdicts?.[d.date] ?? null;
       view.over = now >= new Date(opensAt(d.date, season.profile.timezone).getTime() + (Number(win.end.slice(0, 2)) - 7) * 36e5);
     }
@@ -298,6 +320,28 @@ export async function useHint(season, date, now = new Date()) {
   season.progress.hints[date] = true;
   await store.put(season);
   return true;
+}
+
+// A Guess-off: who is 'planner' or 'partner' (names on the couple page). Guesses lock once both are in.
+export async function guessOff(season, date, id, input = {}) {
+  const d = liveDates(season).find((x) => x.date === date);
+  const g = d && season.progress.unlocked[date] && guessOffs(season, d).find((x) => x.id === id);
+  if (!g) return { ok: false, error: 'Not open yet.' };
+  const n = Number(input.value);
+  if (!Number.isFinite(n) || n < 0 || n > 1e7) return { ok: false, error: 'A number, please.' };
+  season.progress.guessOffs ??= {};
+  const rec = (season.progress.guessOffs[`${date}:${id}`] ??= { guesses: {} });
+  const both = rec.guesses.planner != null && rec.guesses.partner != null;
+  if (input.settle) {
+    if (g.kind !== 'later' || !both) return { ok: false, error: 'Both guesses first.' };
+    rec.actual = Math.round(n * 100) / 100;
+  } else {
+    if (!['planner', 'partner'].includes(input.who)) return { ok: false, error: 'Who is guessing?' };
+    if (both || rec.guesses[input.who] != null) return { ok: false, error: 'That guess is locked in.' };
+    rec.guesses[input.who] = Math.round(n * 100) / 100;
+  }
+  await store.put(season);
+  return { ok: true };
 }
 
 export async function toggleChallenge(season, date, index) {

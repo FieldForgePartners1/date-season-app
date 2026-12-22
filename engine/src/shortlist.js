@@ -5,7 +5,7 @@ import { radiusKm, travelMinutes } from './geo.js';
 import { MAX_LEG_MIN } from './validate.js';
 import { openOverlap, parseHHMM, hoursSummary } from './hours.js';
 import { SEASONAL_NAME, forbiddenReason, OUTDOOR_IDS, MIN_RATING, minVotes, STALE_DAYS, DEAD_DAYS } from './rules.js';
-import { templatesFor } from './templates.js';
+import { templatesFor, HOME_TEMPLATES } from './templates.js';
 import { sunsetLocalMinutes } from './sun.js';
 import { profileOffset } from './tz.js';
 import { eventsForDay } from './events.js';
@@ -86,7 +86,10 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
   const pool = templates.filter((t) => (minFirstStop ? true : !t.dayTripOnly) && (wholeDay || !t.fullDay));
   pool.sort((a, b) => (minFirstStop ? (b.dayTripOnly ? 1 : 0) - (a.dayTripOnly ? 1 : 0) : 0)
     || (wholeDay ? (b.fullDay ? 1 : 0) - (a.fullDay ? 1 : 0) : 0));
-  const order = [...pool.filter((t) => !usedTemplates.has(t.id)), ...pool.filter((t) => usedTemplates.has(t.id))];
+  // At most one at-home date a month: going out is the point; home is the change of pace.
+  const homeUsed = [...usedTemplates].some((id) => HOME_TEMPLATES.has(id));
+  const order = [...pool.filter((t) => !usedTemplates.has(t.id)), ...pool.filter((t) => usedTemplates.has(t.id))]
+    .filter((t) => !(homeUsed && t.atHome));
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);
     if (totalMinutes > end - start) continue;
@@ -168,6 +171,14 @@ async function eventPool(profile, isoDate, earliest, end, slot, travelLimit, rej
 }
 
 async function slotPool(profile, isoDate, start, end, sunset, slot, radius, travelLimit, reject, log) {
+  // Their own place: always "open", no address (the couple knows it, and it stays private).
+  if (slot.home) {
+    return [{
+      venueId: 'home', name: 'Your place', category: 'Home', rating: null, votes: 0, address: 'Home', lat: profile.home.lat, lng: profile.home.lng,
+      minutesFromHome: 0, hoursThatDay: 'any time', outdoor: false, home: true,
+      timetable: { [dayName(isoDate)]: [{ open: { hour: 0, minute: 0 }, close: { hour: 23, minute: 59 } }] }, topics: [], mapsUrl: null, flags: [],
+    }];
+  }
   const seen = new Set();
   const out = [];
   for (const category of slot.categories) {

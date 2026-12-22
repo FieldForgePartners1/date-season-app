@@ -252,3 +252,15 @@ test('kindOf groups art benches together', async () => {
   assert.equal(kindOf({ name: 'Proud Souls - Art Bench' }), 'bench');
   assert.equal(kindOf({ name: 'Water Dragon', category: 'Sculpture' }), 'Sculpture');
 });
+
+test('at-home dates: candlelit is never for friends, and home stops need no search', async () => {
+  const { templatesFor, HOME_TEMPLATES, TEMPLATES } = await import('../src/templates.js');
+  const base = { mode: 'A', budget: 'mid', interests: ['food', 'romance'], spendOn: null };
+  const ids = (p) => templatesFor(p).map((t) => t.id);
+  assert.ok(ids({ ...base, vibe: 'romantic' }).includes('candlelit-at-home'));
+  assert.ok(!ids({ ...base, vibe: 'friends' }).includes('candlelit-at-home'));
+  assert.ok(ids({ ...base, vibe: 'friends' }).includes('cook-for-each-other'));
+  assert.deepEqual([...HOME_TEMPLATES].sort(), ['candlelit-at-home', 'cook-for-each-other']);
+  for (const t of TEMPLATES.filter((x) => x.atHome)) assert.ok(t.slots.some((s) => s.home && s.free), `${t.id} has a free home stop`);
+  assert.ok(ids({ ...base, mode: 'B', vibe: 'romantic' }).includes('candlelit-at-home'), 'works in both-surprised mode');
+});

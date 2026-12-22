@@ -19,7 +19,7 @@ export default function Moments({ themes }) {
             <div className="moment-photo">
               <img src={`/moments/${t.id}.webp`} alt={`Illustration: a couple on a ${t.name} date. ${s.task}`} loading="lazy" width="320" height="480" />
               {s.quote
-                ? <blockquote className="moment-quote"><span>“{s.quote}”</span><cite>H., after the Christmas hunt</cite></blockquote>
+                ? <blockquote className="moment-quote"><span>“{s.quote}”</span><cite>H., on a hand-planned date</cite></blockquote>
                 : <blockquote className="moment-quote open"><span>Your words here?</span><cite>Try a month. Tell us how it went.</cite></blockquote>}
               <span className="moment-badge" aria-hidden="true"><span className="moment-mallow"><Mascot theme={t.id} palette={t.palette} mood="cheer" label="" /></span></span>
             </div>

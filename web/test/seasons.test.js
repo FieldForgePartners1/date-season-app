@@ -465,3 +465,17 @@ test('save my place: email + code finds the link; wrong code or partner email do
   assert.equal((await emailLink(s, 'planner', 'not-an-email', '4821', 'http://x')).ok, false);
   assert.equal((await emailLink(s, 'planner', 'a@b.co', '12', 'http://x')).ok, false);
 });
+
+test('guess-offs: closest wins, ties score both, nothing is revealed early', async () => {
+  const { winners, guessView, guessOffsFor } = await import('../lib/guessoff.js');
+  assert.deepEqual(winners({ guesses: { planner: 300, partner: 700 } }, 650), ['partner']);
+  assert.deepEqual(winners({ guesses: { planner: 600, partner: 700 } }, 650), ['planner', 'partner']);
+  assert.equal(winners({ guesses: { planner: 600 } }, 650), null);
+  const [fact] = guessOffsFor('2027-01-09', 0, [{ venueId: 'v1' }], [{ key: 'v1', name: 'Kleb Woods', votes: 685 }]);
+  assert.match(fact.q, /Kleb Woods/);
+  const half = guessView(fact, { guesses: { planner: 500 } });
+  assert.equal(half.guesses, null); assert.equal(half.answer, null); assert.equal(half.in.planner, true);
+  const done = guessView(fact, { guesses: { planner: 500, partner: 900 } });
+  assert.equal(done.answer, 685); assert.deepEqual(done.winners, ['planner']);
+  assert.equal(guessOffsFor('2027-01-09', 0, [{ venueId: 'v1' }], [{ key: 'v1', name: 'Tiny', votes: 3 }]).length, 1, 'skips places with too few reviews');
+});

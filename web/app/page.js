@@ -143,15 +143,14 @@ export default async function Home({ searchParams }) {
         <Carousel items={PHOTOS} label="Date ideas" />
       </section>
 
-      <section className="origin card" aria-labelledby="or-h">
-        <p className="eyebrow" style={{ margin: 0 }}>Where Mallow started</p>
-        <h2 id="or-h" style={{ marginTop: 6 }}>A Christmas scavenger hunt, built by hand for one person.</h2>
-        <p className="muted" style={{ marginBottom: 0 }}>Murals, secret photo stops, a clue at every turn. Her words, on four of the dates Mallow plans:</p>
+      <section className="future" aria-labelledby="fu-h">
+        <p className="eyebrow" style={{ margin: 0 }}>Your next month</p>
+        <h2 id="fu-h">Four dates. Four costumes. <em>All yours.</em></h2>
+        <p className="muted" style={{ margin: 0 }}>Every date comes with silly challenges, guess-offs and photo dares. Every photo gets Mallow in that month’s costume.</p>
       </section>
 
       <section className="stamped" aria-labelledby="st-h">
         <h2 id="st-h" className="sr-only">Four themed dates</h2>
-        <p className="muted small" style={{ margin: 0 }}>Illustrations. Every photo you take gets Mallow in that month’s costume.</p>
         <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
       </section>
 
