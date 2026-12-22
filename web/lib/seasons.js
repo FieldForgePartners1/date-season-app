@@ -16,7 +16,7 @@ import { scheduleFor, localAt } from './schedule.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
-import { guessOffsFor, guessView, winners, GUESS_POINTS } from './guessoff.js';
+import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
 
@@ -124,13 +124,18 @@ const guessOffs = (season, d) => {
   return guessOffsFor(d.date, i, resultFor(season, d.date)?.stops, (sl?.slots ?? []).flatMap((x) => x.candidates ?? []));
 };
 // Guess-off wins per person, and the points they add to the shared total.
+// Who plays guess-offs: the couple, or the organizer plus each guest (by their link key).
+export const players = (season) => (isGroup(season)
+  ? [{ id: 'planner', name: season.names?.planner || 'Organizer' }, ...(season.guests ?? []).map((g) => ({ id: g.key, name: g.name }))]
+  : [{ id: 'planner', name: season.names?.planner || 'Player 1' }, { id: 'partner', name: season.names?.partner || 'Player 2' }]);
 export function guessScore(season) {
-  const tally = { planner: 0, partner: 0 }; let pts = 0;
+  const ids = players(season).map((x) => x.id);
+  const tally = Object.fromEntries(ids.map((k) => [k, 0])); let pts = 0;
   for (const d of liveDates(season)) {
     if (!season.progress.unlocked[d.date]) continue;
     for (const g of guessOffs(season, d)) {
       const rec = season.progress.guessOffs?.[`${d.date}:${g.id}`];
-      const w = winners(rec, g.kind === 'fact' ? g.answer : rec?.actual ?? null);
+      const w = winners(rec, g.kind === 'fact' ? g.answer : rec?.actual ?? null, ids);
       if (w) { pts += GUESS_POINTS; w.forEach((k) => tally[k]++); }
     }
   }
@@ -184,7 +189,9 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     points: points(season),
     maxPoints: maxPoints(season),
     guessTally: guessScore(season).tally,
-    favors: favorView(season, guessScore(season).tally),
+    favors: isGroup(season) ? null : favorView(season, guessScore(season).tally),
+    players: players(season),
+    me: isGroup(season) ? (season.viewerKey ?? 'planner') : null,
   };
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d, idx) => {
@@ -239,7 +246,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
           ...(spot ? { bonus: { name: spot.name, mapsUrl: spot.mapsUrl ?? (spot.lat != null ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}` : null) } } : {}),
         };
       });
-      view.guessOffs = guessOffs(season, d).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`]));
+      view.guessOffs = guessOffs(season, d).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`], players(season).map((x) => x.id)));
       view.verdict = p.verdicts?.[d.date] ?? null;
       view.over = now >= localAt(d.date, win.end, season.profile.timezone);
     }
@@ -398,23 +405,30 @@ export async function guessOff(season, date, id, input = {}) {
   const g = d && season.progress.unlocked[date] && guessOffs(season, d).find((x) => x.id === id);
   if (!g) return { ok: false, error: 'Not open yet.' };
   const n = Number(input.value);
-  if (!Number.isFinite(n) || n < 0 || n > 1e7) return { ok: false, error: 'A number, please.' };
+  if (!input.close && (!Number.isFinite(n) || n < 0 || n > 1e7)) return { ok: false, error: 'A number, please.' };
   season.progress.guessOffs ??= {};
   const rec = (season.progress.guessOffs[`${date}:${id}`] ??= { guesses: {} });
-  const both = rec.guesses.planner != null && rec.guesses.partner != null;
-  if (input.settle) {
-    if (g.kind !== 'later' || !both) return { ok: false, error: 'Both guesses first.' };
+  const ids = players(season).map((x) => x.id);
+  const done = doneGuessing(rec, ids);
+  if (input.close) {
+    if (!isGroup(season) || ids.filter((k) => rec.guesses[k] != null).length < 2) return { ok: false, error: 'At least 2 guesses first.' };
+    rec.closed = true;
+  } else if (input.settle) {
+    if (g.kind !== 'later' || !done) return { ok: false, error: 'Everyone’s guesses first.' };
     rec.actual = Math.round(n * 100) / 100;
   } else {
-    if (!['planner', 'partner'].includes(input.who)) return { ok: false, error: 'Who is guessing?' };
-    if (both || rec.guesses[input.who] != null) return { ok: false, error: 'That guess is locked in.' };
-    rec.guesses[input.who] = Math.round(n * 100) / 100;
+    // In a group your link says who you are; couples pick on a shared page.
+    const who = isGroup(season) ? (season.viewerKey ?? 'planner') : input.who;
+    if (!ids.includes(who)) return { ok: false, error: 'Who is guessing?' };
+    if (done || rec.guesses[who] != null) return { ok: false, error: 'That guess is locked in.' };
+    rec.guesses[who] = Math.round(n * 100) / 100;
   }
   await store.put(season);
   return { ok: true };
 }
 
 export async function favor(season, input) {
+  if (isGroup(season)) return { ok: false, error: 'Favors are for two.' };
   const r = favorAction(season, guessScore(season).tally, input);
   if (r.ok) await store.put(season);
   return r;
@@ -514,6 +528,7 @@ export async function byCoupleToken(t) {
   const guest = (s.guests ?? []).find((g) => g.key === key);
   if (!guest) return null;
   Object.defineProperty(s, 'viewer', { value: guest.name, enumerable: false, configurable: true });
+  Object.defineProperty(s, 'viewerKey', { value: guest.key, enumerable: false, configurable: true });
   return s;
 }
 export const guestLinks = (season) => (season.guests ?? []).map((g) => ({ name: g.name, path: `/s/${season.coupleToken}~${g.key}` }));

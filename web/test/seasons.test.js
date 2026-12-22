@@ -604,3 +604,13 @@ test('tasks name the date they belong to, even after the date moved', async () =
   const t = planTasks({ bookingTasks: ['Reserve a table for 2 at 6pm on January 6 at Cafe Uno'], date: '2026-12-27' });
   assert.match(t.reserve[0].text, /December 27/);
 });
+
+test('guess-offs: groups reveal when all are in or closed early, closest wins, ties share', async () => {
+  const { winners, guessView } = await import('../lib/guessoff.js');
+  const ids = ['planner', 'a', 'b', 'c'];
+  const g = { id: 'later', kind: 'later', q: 'q', unit: 'min' };
+  assert.equal(guessView(g, { guesses: { a: 3, b: 9 } }, ids).guesses, null);
+  assert.deepEqual(guessView(g, { guesses: { a: 3, b: 9 }, closed: true, actual: 8 }, ids).winners, ['b']);
+  assert.deepEqual(winners({ guesses: { planner: 5, a: 5, b: 9, c: 1 }, actual: 5 }, 5, ids), ['planner', 'a']);
+  assert.deepEqual(winners({ guesses: { planner: 4, partner: 6 } }, 6), ['partner']);
+});

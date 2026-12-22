@@ -6,8 +6,8 @@ export const GUESS_POINTS = 5;
 const LATER = [
   { q: 'What will the whole outing cost, to the dollar?', unit: '$' },
   { q: 'How many minutes until the first bite or sip arrives?', unit: 'min' },
-  { q: 'How many photos will you two take today?', unit: 'photos' },
-  { q: 'How many times will one of you say “this is so good”?', unit: 'times' },
+  { q: 'How many photos will get taken today?', unit: 'photos' },
+  { q: 'How many times will someone say “this is so good”?', unit: 'times' },
   { q: 'How many steps will you walk today? (Check a phone tonight.)', unit: 'steps' },
   { q: 'How many minutes will you stay at the last stop?', unit: 'min' },
 ];
@@ -24,23 +24,29 @@ export function guessOffsFor(date, index, stops = [], candidates = []) {
 }
 
 const close = (g, a) => Math.abs(g - a);
-export function winners(rec, answer) {
-  const g = rec?.guesses ?? {};
-  if (answer == null || g.planner == null || g.partner == null) return null;
-  const a = close(g.planner, answer), b = close(g.partner, answer);
-  return a === b ? ['planner', 'partner'] : a < b ? ['planner'] : ['partner'];
+const COUPLE = ['planner', 'partner'];
+// Guesses are revealed once every player is in, or (groups) once someone closes it with 2+ guesses.
+export const doneGuessing = (rec, ids = COUPLE) => {
+  const n = ids.filter((k) => rec?.guesses?.[k] != null).length;
+  return n === ids.length || (!!rec?.closed && n >= 2);
+};
+export function winners(rec, answer, ids = COUPLE) {
+  if (answer == null || !doneGuessing(rec, ids)) return null;
+  const inIds = ids.filter((k) => rec.guesses[k] != null);
+  const best = Math.min(...inIds.map((k) => close(rec.guesses[k], answer)));
+  return inIds.filter((k) => close(rec.guesses[k], answer) === best);
 }
 
-// What the couple page may see: nobody's guess until both are in, and no fact answer until then either.
-export function guessView(g, rec) {
+// What the page may see: nobody's guess until everyone is in, and no fact answer until then either.
+export function guessView(g, rec, ids = COUPLE) {
   const guesses = rec?.guesses ?? {};
-  const both = guesses.planner != null && guesses.partner != null;
+  const done = doneGuessing(rec, ids);
   const answer = g.kind === 'fact' ? g.answer : rec?.actual ?? null;
   return {
     id: g.id, kind: g.kind, q: g.q, unit: g.unit, points: GUESS_POINTS,
-    in: { planner: guesses.planner != null, partner: guesses.partner != null },
-    guesses: both ? guesses : null,
-    answer: both ? answer : null,
-    winners: both ? winners(rec, answer) : null,
+    in: Object.fromEntries(ids.map((k) => [k, guesses[k] != null])),
+    guesses: done ? Object.fromEntries(ids.filter((k) => guesses[k] != null).map((k) => [k, guesses[k]])) : null,
+    answer: done ? answer : null,
+    winners: done ? winners(rec, answer, ids) : null,
   };
 }
