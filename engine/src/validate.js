@@ -114,6 +114,9 @@ export function validateSeason(profile, shortlist, draft) {
     if (/\b(alcohol|alcoholic|booze|boozy|wine|beer|cocktails?|margaritas?|sangria|mimosas?|tequila|vodka|whiske?y|liquor|tipsy|drunk|drinking game|happy hour|bar crawl)\b/i.test(copy)) {
       errors.push('mentions alcohol or drinking');
     }
+    if (profile.vibe === 'friends' && /\b(kiss(es|ing)?|romance|romantic|flirt\w*|cuddl\w*|snuggl\w*|smooch\w*|hold(ing)? hands|hand in hand|date night|lovers?|sweetheart|your partner)\b/i.test(copy)) {
+      errors.push('friends season uses romantic language');
+    }
     const ch = date.challenges ?? [];
     if (ch.length < 2 || ch.length > 4) errors.push(`${ch.length} challenges (want 2-4)`);
     for (const c of ch) if (!(c.points >= 2 && c.points <= 10)) errors.push(`challenge points ${c.points} out of range`);

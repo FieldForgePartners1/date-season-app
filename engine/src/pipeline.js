@@ -50,7 +50,8 @@ export function profileFromSignup(input, place) {
     difficulty: ['easy', 'cryptic', 'hard'].includes(input.difficulty) ? input.difficulty : 'cryptic',
     limits: (input.limits ?? []).slice(0, 8),
     theme: THEMES[input.theme] ? input.theme : 'valentines',
-    spice: input.spice === 'sweet' ? 'sweet' : 'flirty',
+    vibe: ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
+    spice: input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
     dates: dates.map((d) => ({ date: d.date, start: d.start, end: d.end, ...(d.farOk ? { farOk: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

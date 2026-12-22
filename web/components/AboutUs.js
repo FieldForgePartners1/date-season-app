@@ -19,6 +19,7 @@ export default function AboutUs({ v, token, onView }) {
   const ages = v.profile.ages ?? {};
   const setAge = (who, val) => save({ ages: { ...ages, [who]: ages[who] === val ? null : val } }, 'Saved. New clues and re-planned dates will use it.');
   const style = v.profile.clueStyle ?? 'single';
+  const vibe = v.profile.vibe ?? 'romantic';
   const who = [['planner', v.names.planner || 'You'], ['partner', v.names.partner || 'Your partner']];
 
   return (
@@ -39,6 +40,15 @@ export default function AboutUs({ v, token, onView }) {
             </div>
           ))}
         </div>
+      </div>
+      <div>
+        <p className="small" style={{ margin: '0 0 8px' }}><strong>What kind of dates</strong></p>
+        <div className="chips" role="radiogroup" aria-label="What kind of dates">
+          {[['romantic', 'Romantic'], ['playful', 'Fun and playful'], ['friends', 'Just friends']].map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={vibe === k} aria-pressed={vibe === k} className="chip" onClick={() => vibe !== k && save({ vibe: k }, 'Saved. New clues and re-planned dates will match.')}>{l}</button>
+          ))}
+        </div>
+        {vibe === 'friends' && <p className="small muted" style={{ margin: '8px 0 0' }}>Strictly platonic: no flirting or romance in any clue or challenge. We check every one.</p>}
       </div>
       <div>
         <p className="small" style={{ margin: '0 0 8px' }}><strong>How clues arrive</strong></p>

@@ -309,6 +309,10 @@ export async function updateSettings(season, input = {}) {
     if (!['single', 'sequence'].includes(input.clueStyle)) return { ok: false, error: 'Unknown clue style.' };
     season.profile.clueStyle = input.clueStyle; changed.push(`clues: ${input.clueStyle}`);
   }
+  if ('vibe' in input) {
+    if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };
+    season.profile.vibe = input.vibe; if (input.vibe === 'friends') season.profile.spice = 'sweet'; changed.push(`vibe: ${input.vibe}`);
+  }
   if ('ages' in input) {
     const pick = (v) => (AGE_RANGES.includes(v) ? v : null);
     const ages = { planner: pick(input.ages?.planner), partner: pick(input.ages?.partner) };

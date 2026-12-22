@@ -46,7 +46,7 @@ export default function StartWizard({ themes }) {
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows'],
-    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', clueStyle: 'sequence', spice: 'flirty',
+    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -121,12 +121,12 @@ export default function StartWizard({ themes }) {
         {step === 0 && <>
           <h2>Who is this for?</h2>
           <div className="grid2">
-            <Choice on={f.mode === 'A'} onClick={() => set('mode', 'A')} title="I'm planning for us">You see the plan and book anything needed. Your partner gets only the clues.</Choice>
+            <Choice on={f.mode === 'A'} onClick={() => set('mode', 'A')} title="I'm planning for us">You see the plan and book anything needed. The other person gets only the clues.</Choice>
             <Choice on={f.mode === 'B'} onClick={() => set('mode', 'B')} title="Surprise us both">Neither of you sees the plan. Free dates, no bookings; spend only if you want to.</Choice>
           </div>
           <div className="grid2">
             <div><label htmlFor="pn">Your first name <span className="muted">(optional)</span></label><input id="pn" value={f.plannerName} maxLength={40} onChange={(e) => set('plannerName', e.target.value)} /></div>
-            <div><label htmlFor="qn">Your partner's first name <span className="muted">(optional)</span></label><input id="qn" value={f.partnerName} maxLength={40} onChange={(e) => set('partnerName', e.target.value)} /></div>
+            <div><label htmlFor="qn">Their first name: your partner, or the friend you're going with <span className="muted">(optional)</span></label><input id="qn" value={f.partnerName} maxLength={40} onChange={(e) => set('partnerName', e.target.value)} /></div>
           </div>
           <p className="muted small" style={{ margin: 0 }}>Names only appear in the app. They are never sent to the AI that writes the clues.</p>
         </>}
@@ -186,12 +186,15 @@ export default function StartWizard({ themes }) {
           <div className="field"><label>How clues arrive</label><div className="grid2">
             {[['sequence', 'A sequence (recommended)', 'Two days before: a coded message (20 pts). 7am on the day: a cryptic clue (10). A few hours before: an easy one (5).'], ['single', 'One clue', 'A single clue at 7am on the day (10 pts).']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
           </div></div>
-          <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>
+          <div className="field"><label>What kind of dates?</label><div className="grid2">
+            {[['romantic', 'Romantic', 'Closeness first. Cosy spots, sweet moments.'], ['playful', 'Fun and playful', 'Games, competition and laughs, a little romance.'], ['friends', 'Just friends', 'Platonic adventures. No romance at all.']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
+          </div></div>
+          {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 
         {step === 5 && <>
           <h2>Pick a theme</h2>
-          <p className="muted small" style={{ margin: 0 }}>The theme changes the whole season: colours, the clue writer's voice, and what our little friend wears.</p>
+          <p className="muted small" style={{ margin: 0 }}>The theme changes the whole season: colours, the clue writer's voice, and what Mallow wears.</p>
           <div className="grid2">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
               <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />

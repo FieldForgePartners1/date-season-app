@@ -21,6 +21,7 @@ HARD RULES (a validator rejects any violation):
 8. Never mention alcohol or drinking. Never plan anything involving firearms.
 9. Spice level is a ceiling: sweet = PG, flirty = PG-13 (teasing, suggestive at most). Write challenges at or below it.
 10. Challenges: 2-4 per date, each worth 2-10 points, doable on the date. At least one per date is a capture challenge: a specific, playful photo or short video to take together at one of the stops (e.g. "Film 5 seconds of the steam rising off your cocoa", "Photo: recreate the pose on the nearest statue"). Mark it with "capture": "photo" or "video". Make them silly and specific, never generic ("take a selfie").
+16. Vibe sets the relationship and overrides spice. "friends": two friends, strictly platonic. No romance, flirting, kissing, cuddling, hand-holding, "date night" or couple language in any copy; challenges are competitive, silly and team-based; call them "you two" or "the crew". "playful": a couple who want fun first: games, competition, laughs, light teasing, with romance as a light touch. "romantic": a couple who want closeness: intimate settings, sweet moments, challenges that bring them together, within the spice ceiling.
 15. If the couple's age ranges are given, pitch the activities, humour, pace and challenges to them. If moreOf or lessOf lists are given, they are what this couple told us after past dates: lean into moreOf, steer away from lessOf.
 11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
 12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the season, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
@@ -52,7 +53,8 @@ export function userMessage(profile, shortlist) {
   const couple = {
     theme: { name: themeFor(profile.theme).name, voice: themeFor(profile.theme).voice, motifs: themeFor(profile.theme).motifs, mascot: `Mallow, wearing ${themeFor(profile.theme).mascot.costume}` },
     mode: profile.mode,
-    spice: profile.spice,
+    vibe: profile.vibe ?? 'romantic',
+    spice: profile.vibe === 'friends' ? 'none' : profile.spice,
     budget: profile.budget,
     interests: profile.interests,
     limits: profile.limits,
