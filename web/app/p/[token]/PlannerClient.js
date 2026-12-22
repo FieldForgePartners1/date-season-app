@@ -167,6 +167,15 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
             </div>
           )}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
+          <details className="danger small" style={{ marginTop: 24 }}>
+            <summary>Delete this season</summary>
+            <p className="muted" style={{ margin: '8px 0' }}>This removes every date, clue, photo and calendar entry for both of you. It can’t be undone.</p>
+            <button type="button" className="btn ghost small" style={{ color: '#b42318', borderColor: '#b42318' }} onClick={async () => {
+              if (!window.confirm('Delete this whole season for both of you? This can’t be undone.')) return;
+              const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
+              if ((await r.json()).ok) window.location.href = '/?deleted=1'; else setToast('Could not delete. Try again.');
+            }}>Delete for good</button>
+          </details>
           {toast && <div className="toast" role="status">{toast}</div>}
           {['ready', 'live'].includes(v.status) && <AskMallow token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}
         </>

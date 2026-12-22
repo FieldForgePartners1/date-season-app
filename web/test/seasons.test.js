@@ -352,3 +352,14 @@ test('pilot feedback keeps its kind and page; Ask Mallow routes app feedback to 
   assert.deepEqual(r.teamNote, { kind: 'confusing', text: 'Swap button is confusing' });
   assert.equal(r.actions.length, 0);
 });
+
+const { deleteSeason } = await import('../lib/seasons.js');
+test('deleting a season removes it and its token lookups', async () => {
+  const s = season(); s.id = 'del1'; s.plannerToken = 'delplanner0001'; s.coupleToken = 'delcouple00001';
+  await store.put(s); await store.flag('feedback', s.id);
+  assert.ok(await store.byToken('plannerToken', 'delplanner0001'));
+  await deleteSeason(s);
+  assert.equal(await store.get('del1'), null);
+  assert.equal(await store.byToken('coupleToken', 'delcouple00001'), null);
+  assert.ok(!(await store.flagged('feedback')).includes('del1'));
+});

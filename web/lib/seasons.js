@@ -347,6 +347,12 @@ export async function unsubscribe(season, endpoint) {
   await store.put(season);
 }
 
+// The planner deletes the whole season: dates, clues, calendar feed, reminders, photos and feedback. No undo.
+export async function deleteSeason(season) {
+  await store.remove(season);
+  return { ok: true };
+}
+
 export const byPlannerToken = (t) => store.byToken('plannerToken', t);
 export const byCoupleToken = (t) => store.byToken('coupleToken', t);
 export const newId = () => randomUUID();

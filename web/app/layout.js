@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata = {
   title: 'Mallow',
-  description: 'A month of surprise dates, planned from real places near you and hidden behind clues.',
+  description: 'A month of dates, planned for you from real places near you, on both your calendars.',
   manifest: '/manifest.webmanifest',
   robots: { index: false }, // private pilot
 };

@@ -1,6 +1,6 @@
 // Season storage. Vercel Blob when BLOB_READ_WRITE_TOKEN is set; Supabase when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set; otherwise JSON
 // files in web/.data (development only: a serverless host forgets local files).
-import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 const DIR = path.join(process.cwd(), '.data', 'seasons');
@@ -32,6 +32,12 @@ const fileStore = {
   async flagged(name) {
     try { return await readdir(path.join(FLAGS, name)); } catch { return []; }
   },
+  // Delete a season for good: its record, its flags and any uploaded files.
+  async remove(s) {
+    await rm(path.join(DIR, `${s.id}.json`), { force: true });
+    for (const name of await readdir(FLAGS).catch(() => [])) await rm(path.join(FLAGS, name, s.id), { force: true });
+    await rm(path.join(process.cwd(), '.data', 'uploads', s.id), { recursive: true, force: true });
+  },
 };
 
 function supabaseStore(url, key) {
@@ -55,6 +61,10 @@ function supabaseStore(url, key) {
     get: (id) => one(`id=eq.${encodeURIComponent(id)}`),
     byToken: (field, token) => one(`${field === 'plannerToken' ? 'planner_token' : 'couple_token'}=eq.${encodeURIComponent(token)}`),
     async flag() {}, // the doc itself is the index here
+    async remove(s) {
+      const res = await fetch(`${base}?id=eq.${encodeURIComponent(s.id)}`, { method: 'DELETE', headers });
+      if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
+    },
     async flagged(name) {
       if (name !== 'push') return [];
       const res = await fetch(`${base}?doc->push->subs=not.is.null&select=id`, { headers, cache: 'no-store' });
@@ -109,6 +119,17 @@ function blobStore() {
         cursor = page.hasMore ? page.cursor : undefined;
       } while (cursor);
       return ids;
+    },
+    async remove(s) {
+      const { list, del } = await blob();
+      const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`];
+      let cursor;
+      do {
+        const page = await list({ prefix: `memories/${s.id}/`, cursor, limit: 1000 });
+        paths.push(...page.blobs.map((b) => b.url));
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+      await del(paths);
     },
   };
 }
