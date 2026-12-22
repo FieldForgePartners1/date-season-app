@@ -595,3 +595,12 @@ test('mini crossword: the shaded column spells the answer and no words are sent'
   }
   assert.equal(miniCrossword('MOONLIGHTWALK', 'd1'), null);
 });
+
+test('tasks name the date they belong to, even after the date moved', async () => {
+  const { planTasks, fixDates } = await import('../lib/tasks.js');
+  assert.equal(fixDates('Buy 2 tickets for January 3 at 1:30pm', '2026-12-24'), 'Buy 2 tickets for December 24 at 1:30pm');
+  assert.equal(fixDates('Table on Saturday, Jan 6th, 2027', '2026-12-27'), 'Table on Sunday, December 27');
+  assert.equal(fixDates('Dinner at Mayfair 7', '2026-12-27'), 'Dinner at Mayfair 7');
+  const t = planTasks({ bookingTasks: ['Reserve a table for 2 at 6pm on January 6 at Cafe Uno'], date: '2026-12-27' });
+  assert.match(t.reserve[0].text, /December 27/);
+});

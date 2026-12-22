@@ -82,7 +82,7 @@ async function finish(season, draft, results) {
   const ok = results.filter((r) => r.ok).length;
   season.status = ok === 0 ? 'failed' : 'ready';
   if (ok === 0) season.error = 'No date passed the checks.';
-  note(season, `${ok} of ${results.length} dates passed every check`);
+  note(season, `${ok} of ${results.length} dates ready`);
   return store.put(season);
 }
 
@@ -145,7 +145,7 @@ export function points(season) {
   let total = 0;
   for (const d of liveDates(season)) {
     if (isSequence(season)) {
-      if (p.unlocked[d.date]) total += STAGE_POINTS[p.stage?.[d.date] ?? 'cryptic'];
+      if (p.unlocked[d.date]) total += STAGE_POINTS[p.stage?.[d.date] ?? 'cryptic'] ?? 0;
     } else {
       if (p.unlocked[d.date]) total += UNLOCK_POINTS;
       if (p.hints[d.date]) total -= HINT_COST;
@@ -184,12 +184,16 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     const sched = scheduleFor(d.date, win.start, season.profile.timezone);
     const dayOpen = preview || now >= sched.place;
     const solved = !!p.unlocked[d.date];
-    const unlocked = solved && dayOpen; // solving early banks points; the place still waits for the day
+    // Safety net: a couple who never cracks it still gets the place in time to leave.
+    const autoAt = new Date(sched.start.getTime() - AUTO_REVEAL_MIN * 6e4);
+    const auto = !preview && now >= autoAt;
+    const unlocked = (solved || auto) && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
       date: d.date, start: win.start, end: win.end, sequence: seq, stage,
       opensAt: sched.riddle.toISOString(), placeAt: sched.place.toISOString(), morning: sched.morning,
       ...(seq ? {} : { times: { cryptic: sched.riddle.toISOString() } }),
       teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
+      autoAt: autoAt.toISOString(), canGiveUp: !preview && !solved && !auto && dayOpen && canGiveUpAt(seq, stage),
       solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
       ...(wear ? { weather: wear } : {}),
     };
@@ -199,7 +203,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       view.stagePoints = STAGE_POINTS;
       if (open) view.cipher = cipherFor(d.keyword, d.date);
       if (open) view.answerLength = norm(d.keyword).length;
-      if (['cryptic', 'easy'].includes(stage) || solved && dayOpen) view.clue = d.clue;
+      if (['cryptic', 'easy'].includes(stage) || unlocked) view.clue = d.clue;
       if (stage === 'easy') view.hint = d.hint;
     } else {
       if (open) { view.clue = d.clue; view.answerLength = norm(d.keyword).length; }
@@ -207,7 +211,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       if (preview && season.profile.mode !== 'B' && !p.hints[d.date]) view.previewHint = d.hint;
     }
     // The riddle can come as a word search or mini crossword instead (the riddle text stays as a fallback).
-    if (view.clue && !(solved && dayOpen)) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date); if (pz) view.puzzle = pz; }
+    if (view.clue && !unlocked) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date); if (pz) view.puzzle = pz; }
     if (unlocked) {
       const r = resultFor(season, d.date);
       view.stops = r.stops.map((s) => ({
@@ -301,6 +305,22 @@ function allowGuess(season, now = Date.now()) {
   if (season.progress.guesses.length >= MAX_GUESSES_PER_HOUR) return false;
   season.progress.guesses.push(now);
   return true;
+}
+
+// "We're stuck": open the place for no points, but only on the day once the last clue is out.
+const AUTO_REVEAL_MIN = 90;
+const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
+export async function giveUp(season, date, now = new Date()) {
+  if (season.status !== 'live') return { ok: false, reason: 'not-live' };
+  const d = liveDates(season).find((x) => x.date === date);
+  if (!d) return { ok: false, reason: 'no-such-date' };
+  if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
+  const sched = scheduleFor(d.date, windowFor(season, d.date).start, season.profile.timezone);
+  if (now < sched.place || !canGiveUpAt(isSequence(season), stageOf(season, d, now))) return { ok: false, reason: 'not-yet' };
+  season.progress.unlocked[d.date] = now.toISOString();
+  (season.progress.stage ??= {})[d.date] = 'revealed';
+  await store.put(season);
+  return { ok: true, reason: null, revealed: true };
 }
 
 export async function tryUnlock(season, which, guess, now = new Date()) {

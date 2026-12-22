@@ -31,10 +31,20 @@ export function normalizeTimes(text) {
   return { text: out, minutes: first };
 }
 
-export function planTasks({ bookingTasks = [], prepTasks = [], stops = [] } = {}) {
-  const reserve = [], prep = prepTasks.map((t) => normalizeTimes(t).text);
+// Tasks are written when a date is planned; if the date moves later, any day they name is stale.
+// Every task belongs to one date, so a named day (with or without a weekday) is rewritten to it.
+const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec';
+const NAMED_DAY = new RegExp(`\\b(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,?\\s+)?(?:${MONTHS})\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?\\b`, 'g');
+export function fixDates(text, iso) {
+  if (!iso || typeof text !== 'string') return text;
+  const day = new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  return text.replace(NAMED_DAY, (m) => (/day\b/.test(m) ? day : day.replace(/^\w+, /, '')));
+}
+
+export function planTasks({ bookingTasks = [], prepTasks = [], stops = [], date = null } = {}) {
+  const reserve = [], prep = prepTasks.map((t) => normalizeTimes(fixDates(t, date)).text);
   for (const raw of bookingTasks) {
-    const { text, minutes } = normalizeTimes(raw);
+    const { text, minutes } = normalizeTimes(fixDates(raw, date));
     if (PREP.test(text) && !/\b(reserve|ticket|book)\b/i.test(text)) { prep.push(text); continue; }
     const label = ACTIONS.find(([re]) => re.test(text))?.[1] ?? 'Book ahead';
     const stop = stops.find((s) => s.name && text.toLowerCase().includes(s.name.toLowerCase().split(/[\s&,-]+/).filter((w) => w.length > 3)[0] ?? '\u0000'));

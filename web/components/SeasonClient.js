@@ -88,7 +88,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     <main id="main" className="wrap">
       {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
-      {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} />}
+      {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} dates={v.dates} tz={v.timezone} />}
 
       <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
       <header>
@@ -126,6 +126,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <DateCard d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onReveal={preview && plannerToken ? () => previewTry(d.date, '', true) : null}
+              onStuck={preview ? null : async () => { const j = await call('unlock', { which: d.date, stuck: true }); if (j?.ok) react('love', 'No shame. Here’s where you’re going!', 2600); else if (j) react('oops', 'Not yet: the last clue comes first.'); }}
               onHint={async () => { if (preview) { setV((x) => ({ ...x, dates: x.dates.map((y) => y.date === d.date ? { ...y, hint: y.hint ?? y.previewHint ?? 'Hints stay hidden while you’re being surprised too.' } : y) })); return; } const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
               onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }}
@@ -174,7 +175,7 @@ const whenLabel = (iso, now, tz) => {
 // Hard to easy: the three steps of a date's puzzle, with what each is worth.
 function Ladder({ d, now, tz }) {
   const steps = ['cipher', 'cryptic', 'easy'];
-  const at = steps.indexOf(d.solved ? d.solvedStage : d.stage);
+  const at = steps.indexOf(d.solved && d.solvedStage !== 'revealed' ? d.solvedStage : d.stage);
   return (
     <ol className="ladder" aria-label="Clue steps, hardest first">
       {steps.map((k, i) => (
@@ -207,12 +208,27 @@ function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onRevea
         {res && <span>{res.text}</span>}
         {res?.kind === 'wrong' && onHint && <button type="button" className="linkish small" onClick={() => { onHint(); setRes({ kind: 'wrong', text: 'Hint added above. Try again!' }); }}>{hintLabel}</button>}
       </div>
-      {onReveal && <button type="button" className="linkish small" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => run(onReveal)}>Reveal anyway (preview only)</button>}
+      {onReveal && <button type="button" className="linkish small" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => run(onReveal)}>Skip to the plan (preview only)</button>}
     </form>
   );
 }
 
-function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
+// Nobody misses their own date over a riddle: a give-up button on the day, and the place opens
+// by itself 90 minutes before the start either way.
+function Stuck({ d, tz, onStuck }) {
+  const [sure, setSure] = useState(false);
+  if (!d.autoAt) return null;
+  return (
+    <div className="stuck small">
+      {d.canGiveUp && onStuck && (sure
+        ? <span className="row" style={{ gap: 10 }}>No points for this one. <button type="button" className="btn small" onClick={onStuck}>Yes, show us</button><button type="button" className="linkish small" onClick={() => setSure(false)}>Keep trying</button></span>
+        : <button type="button" className="linkish small" onClick={() => setSure(true)}>We’re stuck. Just tell us where we’re going</button>)}
+      <p className="muted" style={{ margin: '4px 0 0' }}>Still stuck by {when(d.autoAt, tz)}? The place opens on its own, in time to leave.</p>
+    </div>
+  );
+}
+
+function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
@@ -234,7 +250,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChal
       {d.sequence && d.solved && !d.unlocked && (
         <p className="note" style={{ margin: 0 }}>Solved at the {LADDER_NAMES[d.solvedStage]} stage, +{d.stagePoints[d.solvedStage]} points. Where you’re going unlocks {when(d.placeAt, tz)}. Keep {t12(d.start)} to {t12(d.end)} free.</p>
       )}
-      {d.open && !d.solved && <>
+      {d.open && !d.solved && !d.unlocked && <>
         {d.sequence && d.cipher && d.stage === 'cipher' && (
           <div className="cipher">
             <p className="eyebrow" style={{ margin: '0 0 6px' }}>Coded message · {d.cipher.name}</p>
@@ -255,6 +271,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChal
         <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
           onHint={d.hint ? null : d.sequence ? (d.stage === 'cryptic' ? onHint : null) : onHint}
           hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
+        <Stuck d={d} tz={tz} onStuck={onStuck} />
       </>}
       {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {releases(d).filter((r) => r.key !== 'place').map((r) => `${r.label}: ${when(r.at, tz)}`).join(' · ')}.</p>}
 
@@ -307,13 +324,17 @@ function Rank({ points, max }) {
 }
 
 // Preview banner: stays pinned so Back to planning is always one tap away, and says plainly which link to send.
-function PreviewBar({ backHref, shareUrl, surprised }) {
+function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz }) {
+  const all = dates.flatMap((d) => releases(d).filter((r) => r.key !== 'place')).map((r) => r.at).filter(Boolean).sort();
+  const upcoming = all.filter((t) => new Date(t) > new Date());
+  const firstAt = upcoming[0] ?? null;
+  const which = upcoming.length === all.length ? 'first' : 'next';
   const [copied, setCopied] = useState(false);
   const full = shareUrl && typeof window !== 'undefined' ? `${window.location.origin}${shareUrl}` : shareUrl;
   return (
     <div className="preview-bar" role="region" aria-label="Preview controls">
       <a className="btn ghost small" href={backHref}>← Back to planning</a>
-      <span className="small"><strong>Preview</strong> · exactly what they’ll see. {shareUrl
+      <span className="small"><strong>Previewing date day.</strong> {firstAt ? <>Your partner’s {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
         ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(true); } catch {} }}>{copied ? 'Copied!' : 'Copy their link'}</button></>
         : surprised ? 'Their link appears on your planning page once the plan is approved.' : 'Their link appears on your planning page once you approve the plan. Don’t send this preview page: it can reveal answers.'}</span>
     </div>

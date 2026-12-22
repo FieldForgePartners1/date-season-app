@@ -57,7 +57,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
   const len = d.start && d.end ? mins(d.end) - mins(d.start) : 240;
   const startTimes = [];
   for (let m = 7 * 60; m + len <= 23 * 60 + 30; m += 30) startTimes.push(hhmm(m));
-  const todo = planTasks({ bookingTasks: d.bookingTasks ?? [], prepTasks: d.prepTasks ?? [], stops: d.stops ?? [] });
+  const todo = planTasks({ bookingTasks: d.bookingTasks ?? [], prepTasks: d.prepTasks ?? [], stops: d.stops ?? [], date: d.date });
   const tasks = todo.reserve.length + todo.prep.length;
 
   const Actions = ({ children }) => <div className="row" style={{ gap: 8, marginTop: 10 }}>{children}</div>;
@@ -110,7 +110,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
           <section className="psec box when">
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
-            {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Estimated spend for two: <strong>{budgetLabel(budget)}</strong> at the places (Mallow’s price is separate).</p>}
+            {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Your budget: <strong>{budgetLabel(budget)}</strong> for two, at the places.</p>}
             {d.times && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (

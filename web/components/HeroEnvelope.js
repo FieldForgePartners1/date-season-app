@@ -1,7 +1,7 @@
 'use client';
 // An example, playable date on the home page (any town would do; real plans use yours).
 // It opens like a real envelope, in 3D: the flap swings back, the card rises out, the envelope
-// drops away, and the card flips over to show where you're going. It waits, sealed, saying "Press here", and opens on a press or the first scroll.
+// drops away, and the card flips over to show where you're going. It waits, sealed, saying "Try a sample clue", and opens on a press or the first scroll.
 // Reduced motion skips straight to the card. Nothing is sent anywhere.
 import { useEffect, useRef, useState } from 'react';
 
@@ -82,7 +82,10 @@ export default function HeroEnvelope() {
             <div className="stop" key={n}><strong>{t} · {n}</strong><div className="small">{d}</div></div>
           ))}</div>
           <p className="small muted" style={{ margin: '10px 0 0' }}>Prep at home: two candles and a cloth for the table. Spend for two: up to $50.</p>
-          <button type="button" className="linkish small" style={{ marginTop: 8 }} onClick={reseal} tabIndex={flipped ? 0 : -1}>Seal it again</button>
+          <div className="row" style={{ gap: 14, marginTop: 12, alignItems: 'center' }}>
+            <a className="btn small" href="/start" tabIndex={flipped ? 0 : -1}>Plan our date <span aria-hidden="true">→</span></a>
+            <button type="button" className="linkish small" onClick={reseal} tabIndex={flipped ? 0 : -1}>Try it again</button>
+          </div>
         </div>
       </div>
       <div className="env3d-env" aria-hidden="true">
@@ -91,8 +94,8 @@ export default function HeroEnvelope() {
         <div className="env3d-flap" />
       </div>
       {phase === 'closed' && (
-        <button type="button" className="env3d-seal" onClick={open} aria-label="Open the example date">
-          <span className="wax">M</span><span className="env3d-tap">Press here</span>
+        <button type="button" className="env3d-seal" onClick={open} aria-label="Try a sample clue">
+          <span className="wax">M</span><span className="env3d-tap">Try a sample clue</span>
         </button>
       )}
     </div>

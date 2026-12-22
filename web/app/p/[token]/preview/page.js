@@ -11,5 +11,5 @@ export default async function Preview({ params }) {
   const s = await byPlannerToken(token);
   if (!s || !['ready', 'live'].includes(s.status)) notFound();
   const view = coupleView(s, { preview: true });
-  return <><ThemeVars palette={view.theme.palette} /><SeasonClient initial={view} preview backHref={`/p/${token}`} shareUrl={s.status === 'live' ? `/s/${s.coupleToken}` : null} plannerToken={s.profile.mode === 'B' ? null : token} /></>;
+  return <><ThemeVars palette={view.theme.palette} surface="partner" /><SeasonClient initial={view} preview backHref={`/p/${token}`} shareUrl={s.status === 'live' ? `/s/${s.coupleToken}` : null} plannerToken={s.profile.mode === 'B' ? null : token} /></>;
 }

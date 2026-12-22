@@ -32,7 +32,7 @@ const STEPS = [
 ];
 
 const USUAL = ['The same three restaurants', 'An evening lost to reviews', 'Showing up to find it closed', '“What do you want to do?”'];
-const MALLOW = ['A different date every time', 'Only places that are open', 'On both your calendars', 'A clue to solve on the day'];
+const MALLOW = ['A different date every time', 'We check published opening hours', 'On both your calendars', 'A clue to solve on the day'];
 
 function Tick({ off }) {
   return (

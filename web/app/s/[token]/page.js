@@ -24,5 +24,5 @@ export default async function SeasonPage({ params }) {
   await autoClaim(s, 'couple');
   await refreshWeather(s);
   const view = coupleView(s);
-  return <><ThemeVars palette={view.theme.palette} /><SeasonClient token={token} initial={view} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} mailOn={mailConfigured()} /></>;
+  return <><ThemeVars palette={view.theme.palette} surface="partner" /><SeasonClient token={token} initial={view} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} mailOn={mailConfigured()} /></>;
 }

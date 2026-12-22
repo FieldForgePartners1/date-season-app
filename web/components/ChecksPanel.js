@@ -15,6 +15,18 @@ const CHECKED = [
 const NOT_CHECKED = 'Not checked: whether tables or tickets are still available, live closures, or prices on the night.';
 
 // Warnings from the checker, in plain words, that the planner should act on.
+// A show we can't prove from listing hours: the planner checks showtimes, so link straight to them.
+const SHOW = /^(.*): needs a confirmed show that night/;
+const showtimes = (venue, iso) => `https://www.google.com/search?q=${encodeURIComponent(`${venue} showtimes ${new Date(`${iso}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`)}`;
+const NUM = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+function headline(items) {
+  if (!items.length) return null;
+  const shows = items.filter((c) => c.show).length;
+  const n = (k) => NUM[k] ?? String(k);
+  if (shows === items.length) return `${n(shows)} showtime${shows > 1 ? 's' : ''} to confirm.`;
+  return `${n(items.length)} thing${items.length > 1 ? 's' : ''} to confirm.`;
+}
+
 const plainWarning = (w) => w
   .replace(/: no hours listed \(outdoor, assumed open\); recheck 48h before/, ': no hours published (outdoors). Check it’s open 2 days before.')
   .replace(/: needs a confirmed show that night \(listing hours can't prove one\)/, ': confirm there’s a show that night (the listing can’t prove it).')
@@ -26,19 +38,21 @@ export default function ChecksPanel({ dates, surprised }) {
   const fmt = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const confirm = [];
   for (const d of passed) {
-    for (const w of d.warnings ?? []) if (!/keywords were used|bonus spots without|no easier hint|^far trip/.test(w)) confirm.push({ date: d.date, text: plainWarning(w) });
-    if (!surprised) for (const t of planTasks({ bookingTasks: d.bookingTasks ?? [], stops: d.stops ?? [] }).reserve) confirm.push({ date: d.date, text: `${t.label}: ${t.text}`, task: true });
+    for (const w of d.warnings ?? []) if (!/keywords were used|bonus spots without|no easier hint|^far trip/.test(w)) { const m = w.match(SHOW); confirm.push({ date: d.date, text: plainWarning(w), show: !!m, link: m ? showtimes(m[1], d.date) : null }); }
+    if (!surprised) for (const t of planTasks({ bookingTasks: d.bookingTasks ?? [], stops: d.stops ?? [], date: d.date }).reserve) confirm.push({ date: d.date, text: `${t.label}: ${t.text}`, task: true });
   }
   return (
     <div className="checks">
       <details>
-        <summary><strong>{passed.length} of {dates.length} dates passed every check.</strong> <span className="muted small">What we checked</span></summary>
+        <summary>{passed.length === dates.length
+          ? <strong>{confirm.length ? `Your plan is ready. ${headline(confirm)}` : 'Your plan is ready. Every stop checked.'}</strong>
+          : <strong>{passed.length} of {dates.length} dates are ready.{confirm.length ? ` ${headline(confirm)}` : ''}</strong>} <span className="muted small">What we checked</span></summary>
         <ul className="small">{CHECKED.map((c) => <li key={c}>✓ {c}</li>)}</ul>
         <p className="small muted" style={{ margin: 0 }}>{NOT_CHECKED}</p>
       </details>
       {confirm.length > 0 && <div className="confirm">
-        <p className="small" style={{ margin: '0 0 6px' }}><strong>Before you approve, you still need to:</strong></p>
-        <ul className="small">{confirm.map((c, i) => <li key={i}><span className="muted">{fmt(c.date)}</span> · {c.text}</li>)}</ul>
+        <p className="small" style={{ margin: '0 0 6px' }}><strong>Before you approve:</strong></p>
+        <ul className="small">{confirm.map((c, i) => <li key={i}><span className="muted">{fmt(c.date)}</span> · {c.text}{c.link && <> <a className="mini" href={c.link} target="_blank" rel="noreferrer">Check showtimes ↗</a></>}</li>)}</ul>
       </div>}
     </div>
   );
