@@ -19,7 +19,7 @@ function useMeet(token, initial) {
     if (j.error) setErr(j.error);
     return j;
   };
-  const waiting = v.stage === 'invite' || (v.stage === 'time' && v.time.mine) || (v.stage === 'pick' && v.accept.me && !v.accept.them);
+  const waiting = v.stage === 'invite' || (v.stage === 'time' && v.time.mine) || (v.stage === 'pick' && v.accept.me && !v.accept.them) || v.stage === 'confirmed';
   useEffect(() => {
     if (!waiting) return;
     const t = setInterval(async () => {
@@ -135,7 +135,7 @@ function Card({ v, children }) {
         <p className="small muted" style={{ margin: '4px 0 0' }}>{p.venue.address}</p>
       </div>
       <dl className="meet-facts">
-        <dt>When</dt><dd>{whenText(v.time.date, v.time.time)}</dd>
+        <dt>When</dt><dd>{whenText(v.time.date, v.time.time)} · until about {v.ends}</dd>
         <dt>Spend</dt><dd>About {money(p.est)} per person</dd>
         <dt>Your trip</dt><dd>About {p.minutes} min by car</dd>
         <dt>Hours</dt><dd>{p.venue.hoursThatDay}</dd>
@@ -210,6 +210,47 @@ function Survey({ act, busy }) {
   );
 }
 
+// The $19 add-on: up to two more stops after the first. Either person asks; the other says yes.
+function Longer({ v, act, busy }) {
+  const L = v.longer;
+  const them = v.them.name || 'They';
+  const list = L && (
+    <ol className="meet-stops">
+      <li><b>{v.starts}</b> {v.pick.venue.name}</li>
+      {L.stops.map((s) => (
+        <li key={s.venue.id}><b>{s.at}</b> {s.venue.name} <span className="small muted">· {s.kindLabel.toLowerCase()}, {s.hop}, about ${s.est[0]}–{s.est[1]} each</span>
+          {s.venue.mapsUrl && <> <a className="small" href={s.venue.mapsUrl} target="_blank" rel="noopener">Map</a></>}</li>
+      ))}
+    </ol>
+  );
+  if (!L) return (
+    <div className="meet-longer stack">
+      <p style={{ margin: 0 }}><strong>Going well? Make it a longer date.</strong> <span className="pill">+${v.prices.longer} · free in the pilot</span></p>
+      <p className="small muted" style={{ margin: 0 }}>Mallow adds up to two more stops near {v.pick.venue.name}, each open after you finish, inside both budgets. {them === 'They' ? 'They' : them} has to say yes too.</p>
+      <button type="button" className="btn small ghost" disabled={busy} onClick={() => act({ action: 'longer' })}>Plan more stops</button>
+    </div>
+  );
+  if (L.agreed) return (
+    <div className="meet-longer stack">
+      <p style={{ margin: 0 }}><strong>It’s a longer date.</strong> Until about {v.ends}.</p>
+      {list}
+      <button type="button" className="linkish small" disabled={busy} onClick={() => act({ action: 'longerNo' })}>Back to just the first spot</button>
+    </div>
+  );
+  return (
+    <div className="meet-longer stack">
+      <p style={{ margin: 0 }}><strong>{L.askedBy === 'me' ? `Waiting on ${v.them.name || 'them'} to say yes to more stops.` : `${v.them.name || 'They'} would like to make it longer.`}</strong></p>
+      {list}
+      {L.askedBy === 'me'
+        ? <button type="button" className="linkish small" disabled={busy} onClick={() => act({ action: 'longerNo' })}>Cancel</button>
+        : <div className="meet-actions">
+            <button type="button" className="btn small" disabled={busy} onClick={() => act({ action: 'longerYes' })}>Yes, make it longer</button>
+            <button type="button" className="btn small ghost" disabled={busy} onClick={() => act({ action: 'longerNo' })}>Keep it short</button>
+          </div>}
+    </div>
+  );
+}
+
 function Done({ v, act, busy, token, mailOn }) {
   const p = v.pick;
   const after = v.stage === 'after';
@@ -221,6 +262,7 @@ function Done({ v, act, busy, token, mailOn }) {
         <a className="btn ghost" href={p.directions} target="_blank" rel="noopener">Get directions</a>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Meeting someone new? Tell a friend where you’ll be.</p>
+      {!after && <Longer v={v} act={act} busy={busy} />}
       {!after && mailOn && <Remind v={v} act={act} busy={busy} />}
       {after && (
         <div className="stack" style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>

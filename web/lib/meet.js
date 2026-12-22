@@ -24,7 +24,11 @@ const OPEN_TO_ANYTHING = ['coffee', 'sweet', 'food'];
 const PRICE = { inexpensive: [8, 15], moderate: [15, 25], expensive: [30, 50], very_expensive: [50, 100] };
 export const TRAVEL = [10, 15, 20, 30, 45];
 export const BUDGETS = [10, 15, 25, 40, 60, 100];
-export const MEET_MINUTES = 90;
+export const MEET_MINUTES = 60; // the $10 first try: one spot, about an hour
+// The $19 "make it longer" add-on: up to two more stops after the first, each a short hop away.
+export const STOP_MINUTES = 60, HOP_MINUTES = 10, MAX_EXTRA = 2, HOP_KM = 2.5;
+export const PRICES = { meet: 10, longer: 19 }; // after the pilot; nothing is charged during it
+export const endMinutes = (m) => MEET_MINUTES + (m.extend?.agreed ? m.extend.stops.length * (HOP_MINUTES + STOP_MINUTES) : 0);
 export const MAX_PICKS = 6;
 const DAILY_SEARCHES = 300; // a free, no-account link: cap the paid venue searches per day
 
@@ -137,6 +141,70 @@ export function choose(pool, a, b, time, { exclude = [], now = new Date() } = {}
   };
 }
 
+// Pure: the stops after the first one. Each is a different kind of place from the stops before it,
+// within HOP_KM of the previous stop, open for the whole STOP_MINUTES, well reviewed and inside both budgets.
+export function chooseMore(pool, first, a, b, time, { now = new Date() } = {}) {
+  const drinksOk = !a.noBars && !b.noBars;
+  const ceiling = Math.min(a.budget, b.budget);
+  const minVotes = a.areaType === 'small-town' || b.areaType === 'small-town' ? 15 : 30;
+  const stops = [];
+  let prev = { lat: first.venue.lat, lng: first.venue.lng }, used = [first.kind], ids = [first.venue.id];
+  let at = parseHHMM(time.time) + MEET_MINUTES;
+  for (let i = 0; i < MAX_EXTRA; i++) {
+    const start = at + HOP_MINUTES, end = start + STOP_MINUTES;
+    if (end > 23 * 60 + 30) break;
+    let best = null;
+    for (const v of pool) {
+      if (ids.includes(v.id) || used.includes(v.kind)) continue;
+      if (KINDS[v.kind].drinks && !drinksOk) continue;
+      if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
+      if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes) continue;
+      if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) continue;
+      const km = haversineKm(prev, v);
+      if (km > HOP_KM) continue;
+      const est = estimate(v.kind, v.priceLevel);
+      if (est[1] > ceiling) continue;
+      const overlap = openOverlap(v.timetable, time.date, start, end);
+      if (overlap === null || overlap < STOP_MINUTES) continue;
+      const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.4 * km;
+      if (!best || score > best.score) best = { v, km, est, score };
+    }
+    if (!best) break;
+    const { v, km, est } = best;
+    stops.push({
+      at: fmtMin(start), start, kind: v.kind, kindLabel: KINDS[v.kind].label, est,
+      hop: km <= 1 ? 'a short walk' : `about ${Math.max(5, Math.round(km * 3))} minutes away`,
+      venue: { id: v.id, name: v.name, category: v.category, address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, mapsUrl: v.mapsUrl, hoursThatDay: hoursSummary(v.timetable, time.date) },
+    });
+    prev = v; used.push(v.kind); ids.push(v.id); at = end;
+  }
+  return stops;
+}
+
+// The add-on searches every kind of place around the first spot, once per first spot.
+async function morePoolFor(m, { search = searchListings } = {}) {
+  const v = m.pick.venue;
+  if (m.morePool?.key === v.id) return { pool: m.morePool.venues };
+  const day = new Date().toISOString().slice(0, 10);
+  const used = await store.flagged(`meet-search-${day}`).catch(() => []);
+  if (used.length >= DAILY_SEARCHES) return { busy: true };
+  const venues = [...(m.pool?.venues ?? [])];
+  const have = new Set(venues.map((x) => x.kind));
+  for (const kind of Object.keys(KINDS)) {
+    if (have.has(kind)) continue;
+    for (const category of KINDS[kind].ids) {
+      const items = await search({ category, lat: v.lat, lng: v.lng, radiusKm: 3, limit: 30 });
+      await store.flag(`meet-search-${day}`, `${m.id}-more-${category}`).catch(() => {});
+      for (const x of items) {
+        if (!x.id || x.lat == null || venues.some((y) => y.id === x.id) || !KINDS[kind].ids.includes(x.categoryIds?.[0])) continue;
+        venues.push({ id: x.id, kind, name: x.name, category: x.category, categoryIds: x.categoryIds, address: x.address, lat: x.lat, lng: x.lng, rating: x.rating, votes: x.votes, priceLevel: x.priceLevel, timetable: x.timetable, lastUpdated: x.lastUpdated, mapsUrl: x.mapsUrl });
+      }
+    }
+  }
+  m.morePool = { key: v.id, venues };
+  return { pool: venues };
+}
+
 // Search once per area pair and keep the pool on the link, so "Pick another spot" costs nothing.
 async function poolFor(m, { search = searchListings } = {}) {
   const { a, b } = m.people;
@@ -168,7 +236,7 @@ async function poolFor(m, { search = searchListings } = {}) {
 }
 
 async function runPick(m, deps) {
-  m.pick = null; m.none = null; m.accept = { a: false, b: false };
+  m.pick = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
   const res = await poolFor(m, deps);
   if (res.busy) { m.none = 'busy'; return; }
   if (res.none) { m.none = res.none; return; }
@@ -184,7 +252,7 @@ const ready = (m) => m.people.b && m.time.agreed;
 
 // ---------- tracking ----------
 // Each funnel step is a flag per link, so the team page can count links that reached it.
-export const STEPS = ['created', 'prefs', 'shown', 'replaced', 'both', 'remind', 'reminded', 'met', 'survey', 'next'];
+export const STEPS = ['created', 'prefs', 'shown', 'replaced', 'both', 'longer-asked', 'longer', 'remind', 'reminded', 'met', 'survey', 'next'];
 async function track(m, step) {
   m.events[step] ??= new Date().toISOString();
   await store.flag(`meet-${step}`, m.id).catch(() => {});
@@ -232,7 +300,7 @@ export const roleOf = (m, tok) => (m.tokens.a === tok ? 'a' : m.tokens.b === tok
 export function stage(m, now = new Date()) {
   if (!m.people.b) return 'invite';
   if (!m.time.agreed) return 'time';
-  if (m.pick && m.accept.a && m.accept.b) return localAt(m.time.date, m.time.time, m.tz).getTime() + MEET_MINUTES * 6e4 < now.getTime() ? 'after' : 'confirmed';
+  if (m.pick && m.accept.a && m.accept.b) return localAt(m.time.date, m.time.time, m.tz).getTime() + endMinutes(m) * 6e4 < now.getTime() ? 'after' : 'confirmed';
   if (m.pick) return 'pick';
   return 'none';
 }
@@ -254,6 +322,8 @@ export function meetView(m, role, now = new Date()) {
       directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${p.venue.name}, ${p.venue.address ?? ''}`)}`,
     },
     accept: { me: m.accept[role], them: m.accept[them] },
+    longer: m.extend && { stops: m.extend.stops, agreed: m.extend.agreed, askedBy: m.extend.by === role ? 'me' : 'them' },
+    starts: fmtMin(parseHHMM(m.time.time)), ends: fmtMin((parseHHMM(m.time.time) + endMinutes(m)) % 1440), prices: PRICES, meetMinutes: MEET_MINUTES,
     none: m.none, picksLeft: MAX_PICKS - m.round,
     met: { me: m.met[role], them: m.met[them] },
     remind: m.remind?.[role] ? { to: mask(m.remind[role].email), sent: !!m.remind[role].sentAt } : null,
@@ -294,7 +364,7 @@ export async function meetAction(m, role, input, deps = {}) {
       const t = readTime(input, m.tz);
       if (t.error) return { error: t.error };
       m.time = { ...t, by: me, agreed: false };
-      m.pick = null; m.none = null; m.accept = { a: false, b: false };
+      m.pick = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
       return save();
     }
     if (ready(m)) await runPick(m, deps);
@@ -320,6 +390,30 @@ export async function meetAction(m, role, input, deps = {}) {
     if (!ready(m) || m.pick) return { error: 'Nothing to retry.' };
     m.seen = m.none === 'seen' ? [] : m.seen;
     await runPick(m, deps);
+    return save();
+  }
+  if (act === 'longer') {
+    if (stage(m) !== 'confirmed') return { error: 'Once you’re both set on the first spot, you can make it longer.' };
+    if (m.extend) return { error: m.extend.agreed ? 'It’s already a longer date.' : 'There’s already a longer plan waiting for a yes.' };
+    const res = await morePoolFor(m, deps);
+    if (res.busy) return { error: 'Mallow is busy right now. Try again in a bit.' };
+    const stops = chooseMore(res.pool, m.pick, m.people.a, m.people.b, m.time);
+    if (!stops.length) return { error: `Nothing good near ${m.pick.venue.name} is open after you finish. The first spot is still on.` };
+    m.extend = { by: me, stops, agreed: false, at: new Date().toISOString() };
+    await track(m, 'longer-asked');
+    return save();
+  }
+  if (act === 'longerYes') {
+    if (!m.extend || m.extend.agreed) return { error: 'Nothing waiting for a yes.' };
+    if (m.extend.by === me) return { error: 'Waiting on them for this one.' };
+    m.extend.agreed = true;
+    await track(m, 'longer');
+    return save();
+  }
+  if (act === 'longerNo') {
+    if (!m.extend) return { error: 'Nothing to cancel.' };
+    if (stage(m) === 'after') return { error: 'That date has already happened.' };
+    m.extend = null;
     return save();
   }
   if (act === 'remind') {
@@ -368,7 +462,7 @@ const mask = (e) => (e ? e.replace(/^(.)[^@]*(@.*)$/, '$1•••$2') : null);
 // where they are, it waits for 10 AM. The address is deleted once it's sent (or no longer needed).
 export const REMIND_AFTER_H = 3;
 export function remindAt(m) {
-  const due = new Date(localAt(m.time.date, m.time.time, m.tz).getTime() + MEET_MINUTES * 6e4 + REMIND_AFTER_H * 36e5);
+  const due = new Date(localAt(m.time.date, m.time.time, m.tz).getTime() + endMinutes(m) * 6e4 + REMIND_AFTER_H * 36e5);
   const hour = Number(due.toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: m.tz }));
   const day = due.toLocaleDateString('en-CA', { timeZone: m.tz });
   if (hour < 9) return localAt(day, '10:00', m.tz);
@@ -418,7 +512,8 @@ export async function deliverMeetReminders({ send, origin, now = new Date() }) {
 export function meetIcs(m, role, origin) {
   const p = m.pick;
   const start = localAt(m.time.date, m.time.time, m.tz);
-  const end = new Date(start.getTime() + MEET_MINUTES * 6e4);
+  const end = new Date(start.getTime() + endMinutes(m) * 6e4);
+  const stops = m.extend?.agreed ? m.extend.stops : [];
   const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const themName = m.people[other(role)]?.name;
@@ -426,6 +521,6 @@ export function meetIcs(m, role, origin) {
     `UID:${m.id}-${p.round}@mallowdates.com`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
     `SUMMARY:${esc(`${themName ? `Meet ${themName}` : 'Meet up'} at ${p.venue.name}`)}`,
     `LOCATION:${esc([p.venue.name, p.venue.address].filter(Boolean).join(', '))}`,
-    `DESCRIPTION:${esc(`Picked by Mallow. Your page: ${origin}/m/${m.tokens[role]}`)}`,
+    `DESCRIPTION:${esc(`Picked by Mallow.${stops.length ? ` Then: ${stops.map((s) => `${s.at} ${s.venue.name}`).join(', then ')}.` : ''} Your page: ${origin}/m/${m.tokens[role]}`)}`,
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }

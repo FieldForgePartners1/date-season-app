@@ -34,6 +34,7 @@ export default function Pricing() {
           </section>
         ))}
       </div>
+      <p className="small muted" style={{ margin: 0 }}><strong>Meeting someone?</strong> <Link href="/meet">Pick a spot for us</Link> is $10: you each share a few preferences and Mallow picks one place for about an hour. Make it a longer date for $19 more, with up to two more stops after. That’s $29 in all, the same as one date.</p>
       <p className="small muted" style={{ margin: 0 }}>Want more than {DATES_PER_MONTH}? On Monthly or Yearly, add a date any month for ${EXTRA_DATE}.</p>
 
       <section className="stack prose" aria-labelledby="faq-h" style={{ maxWidth: 680 }}>

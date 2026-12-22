@@ -34,7 +34,7 @@ test('kinds: shared picks win, drinks only if nobody ruled out bars', () => {
   assert.equal(kindsFor({ likes: ['coffee'] }, { likes: ['sweet'] }).shared, false);
 });
 
-test('choose: lower budget, both travel limits, open the whole hour and a half', () => {
+test('choose: lower budget, both travel limits, open the whole hour', () => {
   const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 40, likes: [], areaType: 'suburb' };
   const b = { area: PLACES['Spring, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
   const pool = Object.values(VENUES).flat().map((v) => ({ ...v, kind: v.categoryIds[0] === 'coffee_shop' ? 'coffee' : v.categoryIds[0] === 'dessert_shop' ? 'sweet' : 'food' }));
@@ -138,4 +138,41 @@ test('reminder: one email at a polite hour, then the address is gone; survey aft
   await meetAction(later, 'b', { action: 'survey', rating: 4, text: 'Great spot, a bit far' }, deps);
   assert.equal(meetView(later, 'b').survey.rating, 4);
   assert.equal(meetView(later, 'a').survey, null);
+});
+
+test('longer date: up to two more stops nearby, different kinds, needs the other yes, calendar runs longer', async () => {
+  const near = { lat: 30.121, lng: -95.451 };
+  const more = {
+    ...VENUES,
+    dessert_shop: [venue('Near Sweets', 'dessert_shop', near), venue('Far Sweets', 'dessert_shop', { lat: 30.4, lng: -95.7 })],
+    wine_bar: [venue('Wine Here', 'wine_bar', { ...near, timetable: week(16, 23) })],
+    bakery: [], tea_house: [], cocktail_bar: [], mexican_restaurant: [], american_restaurant: [],
+  };
+  const s2 = async ({ category }) => more[category] ?? [];
+  const d2 = { geocodeImpl, search: s2 };
+  const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: ['coffee'], date: day, time: '18:00' }, d2);
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 40, likes: ['coffee'], timeOk: true }, d2);
+  assert.match((await meetAction(m, 'a', { action: 'longer' }, d2)).error, /both set/);
+  await meetAction(m, 'a', { action: 'yes', round: 1 }, d2); await meetAction(m, 'b', { action: 'yes', round: 1 }, d2);
+  assert.equal(m.pick.venue.name, 'Late Coffee');
+  await meetAction(m, 'a', { action: 'longer' }, d2);
+  const L = meetView(m, 'b').longer;
+  assert.equal(L.askedBy, 'them');
+  assert.equal(L.stops.length, 2);
+  assert.ok(!L.stops.some((s) => s.venue.name === 'Far Sweets'), 'only places near the first spot');
+  assert.equal(new Set(['coffee', ...L.stops.map((s) => s.kind)]).size, 3, 'each stop a different kind of place');
+  assert.deepEqual(L.stops.map((s) => s.at), ['7:10 PM', '8:20 PM']);
+  assert.equal(meetView(m, 'a').ends, '7:00 PM', 'not longer until they say yes');
+  assert.match((await meetAction(m, 'a', { action: 'longerYes' }, d2)).error, /Waiting on them/);
+  await meetAction(m, 'b', { action: 'longerYes' }, d2);
+  assert.equal(meetView(m, 'a').ends, '9:20 PM');
+  const { meetIcs } = await import('../lib/meet.js');
+  assert.match(meetIcs(m, 'a', 'https://mallowdates.com'), /Then: 7:10 PM .+, then 8:20 PM /);
+  // Someone who ruled out bars never gets one.
+  m.extend = null; m.people.b.noBars = true; m.morePool = { key: m.pick.venue.id, venues: m.morePool.venues.filter((v) => v.kind !== 'food') };
+  await meetAction(m, 'b', { action: 'longer' }, d2);
+  assert.ok(!m.extend.stops.some((s) => s.kind === 'drinks'));
+  // A new pick clears the add-on.
+  await meetAction(m, 'a', { action: 'another', round: 1 }, d2);
+  assert.equal(m.extend, null);
 });
