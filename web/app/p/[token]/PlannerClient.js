@@ -7,6 +7,7 @@ import AboutUs from '../../../components/AboutUs';
 import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
 import Nudges from '../../../components/Nudges';
+import EmailLink from '../../../components/EmailLink';
 import { RememberMe, forget } from '../../../components/Remember';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
@@ -18,7 +19,7 @@ const STATUS = {
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
-export default function PlannerClient({ token, initial, theme, devDraft, pushKey }) {
+export default function PlannerClient({ token, initial, theme, devDraft, pushKey, mailOn }) {
   const [v, setV] = useState(initial);
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState('');
@@ -127,6 +128,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 
       {err && <div className="error" role="alert" style={{ margin: '12px 0' }}>{err}</div>}
 
+      <div className="card" style={{ marginBottom: 20 }}><EmailLink api={`/api/p/${token}/email`} compact title="Save my place" blurb="Your email and a 4-digit code let you get back to this page from any phone or computer. Keep the code from your partner." /></div>
       {['ready', 'live'].includes(v.status) && (
         <>
           {v.status === 'live' ? (

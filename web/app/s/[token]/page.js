@@ -3,6 +3,7 @@ import { byCoupleToken, coupleView } from '../../../lib/seasons.js';
 import SeasonClient from '../../../components/SeasonClient';
 import ThemeVars from '../../../components/ThemeVars';
 import { refreshWeather } from '../../../lib/weather.js';
+import { mailConfigured } from '../../../lib/mail.js';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
@@ -21,5 +22,5 @@ export default async function SeasonPage({ params }) {
   if (!s || s.status !== 'live') notFound();
   await refreshWeather(s);
   const view = coupleView(s);
-  return <><ThemeVars palette={view.theme.palette} /><SeasonClient token={token} initial={view} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} /></>;
+  return <><ThemeVars palette={view.theme.palette} /><SeasonClient token={token} initial={view} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} mailOn={mailConfigured()} /></>;
 }

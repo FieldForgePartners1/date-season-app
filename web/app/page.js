@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import WelcomeBack from '../components/Remember';
+import EmailLink from '../components/EmailLink';
 
 const STEPS = [
   ['Tell us when you’re free', 'A morning, a whole day or an evening: whichever works, how far you’ll go, what you both love and what you’ll spend. About four minutes, and you can just talk instead of typing.'],
@@ -38,6 +39,7 @@ export default async function Home({ searchParams }) {
       </header>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
       {!deleted && <WelcomeBack />}
+      {!deleted && <div className="lost-link"><EmailLink api="/api/links" find compact title="Already planning? Find my dates" blurb="Use the email and code you saved." /></div>}
 
       <section className="hero">
         <div>

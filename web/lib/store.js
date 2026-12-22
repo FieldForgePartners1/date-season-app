@@ -32,6 +32,7 @@ const fileStore = {
   async flagged(name) {
     try { return await readdir(path.join(FLAGS, name)); } catch { return []; }
   },
+  async unflag(name, id) { await rm(path.join(FLAGS, name, id), { force: true }); },
   // Delete a season for good: its record, its flags and any uploaded files.
   async remove(s) {
     await rm(path.join(DIR, `${s.id}.json`), { force: true });
@@ -61,6 +62,7 @@ function supabaseStore(url, key) {
     get: (id) => one(`id=eq.${encodeURIComponent(id)}`),
     byToken: (field, token) => one(`${field === 'plannerToken' ? 'planner_token' : 'couple_token'}=eq.${encodeURIComponent(token)}`),
     async flag() {}, // the doc itself is the index here
+    async unflag() {},
     async remove(s) {
       const res = await fetch(`${base}?id=eq.${encodeURIComponent(s.id)}`, { method: 'DELETE', headers });
       if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
@@ -110,6 +112,7 @@ function blobStore() {
       return ref ? read(`seasons/${ref.id}.json`) : null;
     },
     async flag(name, id) { await write(`flags/${name}/${id}.json`, { id }); },
+    async unflag(name, id) { const { del } = await blob(); await del([`flags/${name}/${id}.json`]).catch(() => {}); },
     async flagged(name) {
       const { list } = await blob();
       const ids = []; let cursor;
@@ -122,7 +125,8 @@ function blobStore() {
     },
     async remove(s) {
       const { list, del } = await blob();
-      const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`];
+      const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`, `flags/signups/${s.id}.json`,
+        ...(s.emailLinks ?? []).map((e) => `flags/email-${e.hash}/${s.id}.json`)];
       let cursor;
       do {
         const page = await list({ prefix: `memories/${s.id}/`, cursor, limit: 1000 });

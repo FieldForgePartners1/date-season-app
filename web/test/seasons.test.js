@@ -449,3 +449,19 @@ test('bonus spots: near the route, planner picks first, and they become photo ch
   const out = await addBonusSpots({ ...s.profile, home: s.profile.home ?? { lat: firstVenue.lat, lng: firstVenue.lng } }, sl, 5);
   assert.equal(out, sl);
 });
+
+test('save my place: email + code finds the link; wrong code or partner email does not', async () => {
+  const { emailLink, recoverLinks } = await import('../lib/links.js');
+  const s = editable(); s.id = 'mail1'; s.status = 'live';
+  await store.put(s);
+  assert.equal((await emailLink(s, 'planner', 'Plan@Example.com', '4821', 'http://x')).ok, true);
+  assert.equal((await emailLink(s, 'couple', 'partner@example.com', '1111', 'http://x')).ok, true);
+  assert.ok(!JSON.stringify(await store.get('mail1')).includes('example.com'), 'the address itself is never stored');
+  assert.equal((await recoverLinks('plan@example.com', '0000', 't1')).ok, false);
+  const r = await recoverLinks(' plan@example.com', '4821', 't1');
+  assert.deepEqual(r.items.map((x) => x.kind), ['planner']);
+  const p = await recoverLinks('partner@example.com', '1111', 't1');
+  assert.deepEqual(p.items.map((x) => x.kind), ['couple']);
+  assert.equal((await emailLink(s, 'planner', 'not-an-email', '4821', 'http://x')).ok, false);
+  assert.equal((await emailLink(s, 'planner', 'a@b.co', '12', 'http://x')).ok, false);
+});

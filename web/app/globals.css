@@ -417,3 +417,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .tweak { border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: none; }
 .check.bonus { background: color-mix(in srgb, var(--soft) 35%, #fff); border-radius: var(--radius-sm); padding: 10px 12px; }
 .bonus-pill { background: var(--accent); color: #fff; }
+.email-link { display: grid; gap: 8px; }
+.lost-link { max-width: 560px; margin: 0 auto 16px; text-align: center; }
+.lost-link .email-link { text-align: left; background: var(--card); padding: 14px; border-radius: var(--radius-sm); }
+.email-row { display: grid; grid-template-columns: 1fr 5.5rem auto; gap: 8px; }
+.email-row .code { text-align: center; letter-spacing: .2em; }
+.found-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.found-links a { font-weight: 600; }

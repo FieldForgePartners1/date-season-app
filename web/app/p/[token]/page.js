@@ -5,6 +5,7 @@ import PlannerClient from './PlannerClient';
 import ThemeVars from '../../../components/ThemeVars';
 import { aiConfigured } from '../../../lib/ai.js';
 import { refreshWeather } from '../../../lib/weather.js';
+import { mailConfigured } from '../../../lib/mail.js';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
@@ -27,7 +28,7 @@ export default async function PlannerPage({ params }) {
     <>
       <ThemeVars palette={theme.palette} />
       <PlannerClient token={token} initial={plannerView(s)} theme={{ id: s.profile.theme, name: theme.name, palette: theme.palette }}
-        devDraft={!aiConfigured() && process.env.NODE_ENV !== 'production'} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+        devDraft={!aiConfigured() && process.env.NODE_ENV !== 'production'} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} mailOn={mailConfigured()} />
     </>
   );
 }

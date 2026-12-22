@@ -8,6 +8,7 @@ import { useHold } from './AskMallow';
 import Nudges from './Nudges';
 import { RememberMe } from './Remember';
 import ClueTweak from './ClueTweak';
+import EmailLink from './EmailLink';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -22,7 +23,7 @@ function countdown(iso, now) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken }) {
+export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken, mailOn }) {
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
   const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
@@ -90,6 +91,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       ) : (
         <div className="stack">
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
+          {!preview && token && <div className="card"><EmailLink api={`/api/s/${token}/email`} compact title="Save my place" blurb="Your email and a 4-digit code get you back here from any phone or computer." /></div>}
           {preview && plannerToken && v.dates.length > 1 && <ClueTweak plannerToken={plannerToken} all onView={setV} />}
           {v.dates.map((d) => (
             <div key={d.date} className="stack" style={{ gap: 8 }}>
