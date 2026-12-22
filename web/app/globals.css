@@ -601,32 +601,43 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .roamer-shadow { display: block; width: 46px; height: 8px; margin: -4px auto 0; border-radius: 50%; background: color-mix(in srgb, var(--ink) 14%, transparent); }
 @media (prefers-reduced-motion: reduce) { .roamer { transition: none; } .roamer-face.hop { animation: none; } }
 
-/* Dates carousel: one photo at a time, crossfade */
-.fade-car { margin-top: 16px; border-radius: 22px; outline-offset: 4px; }
-.fade-car:focus-visible { outline: 3px solid var(--accent); }
-.fade-stage { position: relative; aspect-ratio: 16 / 9; border-radius: 22px; overflow: hidden; background: var(--soft); box-shadow: var(--lift-2); }
-@media (max-width: 640px) { .fade-stage { aspect-ratio: 4 / 3; border-radius: 18px; } }
-.fade-slide { position: absolute; inset: 0; margin: 0; opacity: 0; visibility: hidden; transition: opacity .8s ease, visibility 0s linear .8s; }
-.fade-slide.on { opacity: 1; visibility: visible; transition: opacity .8s ease; }
-.fade-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.fade-slide figcaption { position: absolute; inset: auto 0 0 0; display: grid; gap: 2px; padding: 48px 20px 56px; color: #fff;
-  background: linear-gradient(to top, rgba(20,8,14,.72), rgba(20,8,14,.35) 55%, transparent); text-shadow: 0 1px 2px rgba(0,0,0,.4); }
-.fade-slide figcaption strong { font-family: var(--serif); font-size: clamp(1.15rem, 2.4vw, 1.6rem); font-weight: 600; }
-.fade-slide .credit { color: rgba(255,255,255,.82); font-size: .72rem; text-decoration: none; justify-self: start; }
-.fade-slide .credit:hover { text-decoration: underline; }
+/* Dates carousel: sliding strip */
 .fade-btn { position: absolute; top: 50%; translate: 0 -50%; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
   background: rgba(255,255,255,.92); color: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
 .fade-btn svg, .fade-play svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .fade-play svg path { fill: currentColor; stroke: none; }
 .fade-btn.prev { left: 12px; } .fade-btn.next { right: 12px; }
 .fade-btn:focus-visible, .fade-play:focus-visible, .fade-dots button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(20,8,14,.55); }
-.fade-bar { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 99px; background: rgba(20,8,14,.55); backdrop-filter: blur(6px); }
 .fade-play { width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255,255,255,.95); color: #2B1A22; cursor: pointer; }
 .fade-play svg { width: 16px; height: 16px; }
 .fade-dots { display: flex; gap: 8px; }
 .fade-dots button { position: relative; width: 10px; height: 10px; padding: 0; border-radius: 99px; border: 2px solid #fff; background: transparent; cursor: pointer; transition: width .25s, background .25s; }
 .fade-dots button[aria-current="true"] { width: 26px; background: #fff; }
 .fade-dots button::before { content: ''; position: absolute; inset: -10px -5px; } /* bigger tap target */
-@media (max-width: 640px) { .fade-btn { width: 38px; height: 38px; } .fade-slide figcaption { padding: 40px 16px 54px; } }
-@media (prefers-reduced-motion: reduce) { .fade-slide, .fade-slide.on { transition: none; } .fade-dots button { transition: none; } }
-.fade-slide:not(.on) figcaption { opacity: 0; transition: opacity .15s; }
+@media (max-width: 640px) { .fade-btn { width: 38px; height: 38px; } }
+@media (prefers-reduced-motion: reduce) { .slide-track { transition: none; } .fade-dots button { transition: none; } }
+
+.slide-car { --gap: 14px; margin-top: 16px; border-radius: 20px; outline-offset: 4px; }
+.slide-car:focus-visible { outline: 3px solid var(--accent); }
+.slide-window { position: relative; overflow: hidden; border-radius: 20px; padding: 2px 0 10px; }
+.slide-track { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--gap);
+  transform: translateX(calc(var(--at) * -1 * (100% + var(--gap)) / var(--per))); transition: transform .7s cubic-bezier(.65,0,.35,1); }
+.slide-card { position: relative; flex: 0 0 calc((100% - (var(--per) - 1) * var(--gap)) / var(--per)); aspect-ratio: 4 / 5; border-radius: 18px; overflow: hidden; background: var(--soft); box-shadow: var(--lift-1); }
+@media (max-width: 639px) { .slide-car { --gap: 10px; } .slide-cap { padding: 30px 10px 10px; } .slide-cap strong { font-size: .95rem; line-height: 1.2; } .slide-cap .credit { font-size: .62rem; } }
+.slide-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slide-cap { position: absolute; inset: auto 0 0 0; display: grid; gap: 2px; padding: 40px 16px 14px; color: #fff;
+  background: linear-gradient(to top, rgba(20,8,14,.75), rgba(20,8,14,.3) 60%, transparent); text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.slide-cap strong { font-family: var(--serif); font-size: 1.12rem; font-weight: 600; }
+.slide-cap .credit { color: rgba(255,255,255,.82); font-size: .7rem; text-decoration: none; justify-self: start; }
+.slide-bar { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 6px auto 0; width: max-content; padding: 6px 12px 6px 6px; border-radius: 99px; background: rgba(20,8,14,.78); }
+
+.bar-arrow { display: none; width: 30px; height: 30px; border-radius: 50%; border: 0; place-items: center; background: transparent; color: #fff; cursor: pointer; }
+.bar-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.bar-arrow:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+@media (max-width: 639px) {
+  .slide-window .fade-btn { display: none; }
+  .bar-arrow { display: grid; }
+  .slide-bar { padding: 4px 6px; gap: 6px; }
+  .fade-dots { gap: 6px; }
+  .slide-cap .credit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
