@@ -159,7 +159,7 @@ export default function StartWizard({ themes }) {
   ];
 
   return (
-    <main className="wrap">
+    <main id="main" className="wrap">
       <ThemeVars palette={S === 'Review' ? theme.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
         <Brand theme={f.theme} palette={S === 'Review' ? theme.palette : undefined} />
@@ -191,7 +191,7 @@ export default function StartWizard({ themes }) {
           <h3>Who is this for?</h3>
           <div className="grid2 tight">
             <Choice on={f.mode === 'A'} onClick={() => set('mode', 'A')} title="I'm planning">You see the plan. They get the clues.</Choice>
-            <Choice on={f.mode === 'B'} onClick={() => set('mode', 'B')} title="Surprise us both">Nobody sees the plan. Free dates.</Choice>
+            <Choice on={f.mode === 'B'} onClick={() => set('mode', 'B')} title="Surprise us both">Neither of you sees the plan ahead. Free places only, so there’s nothing to book.</Choice>
           </div>
           <div className="grid2">
             <div><label htmlFor="pn">Your name <span className="muted">(optional)</span></label><input id="pn" value={f.plannerName} maxLength={40} onChange={(e) => set('plannerName', e.target.value)} /></div>

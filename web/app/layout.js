@@ -9,14 +9,15 @@ export const metadata = {
   manifest: '/manifest.webmanifest',
   icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/favicon-32.png', type: 'image/png', sizes: '32x32' }], apple: '/apple-touch-icon.png' },
   openGraph: { title: 'Mallow Dates', description: 'A month of dates, planned for you.', images: [{ url: '/og.png?v=3', width: 1200, height: 630 }] },
-  robots: { index: false }, // private pilot
+  // Only the marketing pages are indexable (they opt in); private plan pages also send X-Robots-Tag.
+  robots: { index: false, follow: false },
 };
 export const viewport = { themeColor: '#D9466F', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><a className="skip-link" href="#main">Skip to content</a>{children}</body>
     </html>
   );
 }

@@ -79,7 +79,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const busy = BUSY.includes(v.status);
 
   return (
-    <main className="wrap wide">
+    <main id="main" className="wrap wide">
       <RememberMe kind="planner" token={token} title={v.title || theme.name} label={v.names?.partner ? `with ${v.names.partner}` : ''} />
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>

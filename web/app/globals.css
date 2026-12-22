@@ -509,8 +509,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .speech.chat::after { content: ''; position: absolute; left: -7px; bottom: 10px; width: 16px; height: 16px; background: var(--card); transform: rotate(45deg); border-radius: 3px; box-shadow: -1px 1px 0 color-mix(in srgb, var(--ink) 6%, transparent); }
 /* Stamped photo illustrations */
 .stamped { margin-top: 72px; }
-.moments { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
-@media (max-width: 860px) { .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; max-width: 760px; margin-inline: auto; }
+@media (max-width: 520px) { .moments { grid-template-columns: 1fr; max-width: 360px; } }
 .moment { margin: 0; background: #fff; padding: 8px 8px 12px; border-radius: 14px; box-shadow: var(--lift-1); transform: rotate(-1.2deg); }
 .moment:nth-child(even) { transform: rotate(1.4deg); }
 .moment-photo { position: relative; aspect-ratio: 4 / 5; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
@@ -590,12 +590,12 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 520px) { .brand-logo { height: 48px; } }
 /* Mallow roaming the "A month with Mallow" card */
 .with-mallow { position: relative; overflow: hidden; }
-.roam { position: relative; height: 104px; margin: 8px -6px -6px; }
+.roam { position: relative; height: 104px; margin: 8px 0 0; }
 @media (min-width: 760px) {
   .with-mallow { padding-right: 44%; min-height: 250px; }
   .roam { position: absolute; right: 10px; bottom: 14px; width: 40%; height: 150px; margin: 0; }
 }
-.roamer { position: absolute; bottom: 6px; width: 70px; transform: translateX(-50%); transition: left 1.25s cubic-bezier(.45,.05,.4,1); }
+.roamer { position: absolute; bottom: 6px; width: 70px; transition: left 1.25s cubic-bezier(.45,.05,.4,1); }
 .roamer-face { width: 70px; height: 82px; transition: transform .25s; }
 .roamer-face .mascot { width: 70px !important; height: 82px !important; }
 .roamer-face .mascot .shadow { display: none; }
@@ -679,3 +679,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .cal-day[data-holiday]::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #C2410C; }
 .holiday-note { margin: 0 0 8px; color: #9A3412; }
 .hol-tag { margin-left: 6px; font-size: .7rem; font-weight: 700; color: #9A3412; background: #FFEDD5; padding: 1px 6px; border-radius: 99px; }
+
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--ink, #2A1A1F); color: #fff; padding: 10px 14px; border-radius: 10px; font-weight: 700; }
+.skip-link:focus { top: 12px; }
+.foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
+.foot-links a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.prose h2 { font-size: 1.15rem; margin: 18px 0 0; }
+.prose p { margin: 6px 0 0; line-height: 1.6; }
+.pilot-offer { font-weight: 600; }
+.hero-env .letters { display: flex; gap: 6px; }
+.hero-env .letters span { width: 26px; height: 30px; border-bottom: 2px solid currentColor; opacity: .5; }
+.story { margin-top: 72px; max-width: 720px; }
+.story blockquote { margin: 12px 0 0; font-size: clamp(1.4rem, 3.4vw, 2rem); line-height: 1.3; }
+.story figcaption { margin-top: 10px; }

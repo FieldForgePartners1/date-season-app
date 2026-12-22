@@ -19,7 +19,8 @@ export default function LoginForm({ mailOn }) {
       const j = await r.json().catch(() => ({})); setState(j.ok ? 'sent' : j.error ?? 'Something went wrong.');
     }}>
       <p className="muted" style={{ margin: 0 }}>No password. We email you a link.</p>
-      <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" aria-label="Your email" />
+      <label htmlFor="login-email" style={{ margin: 0 }}>Your email</label>
+      <input id="login-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" />
       <button className="btn" disabled={state === 'sending'}>{state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}</button>
       {state && !['sending', 'sent'].includes(state) && <p className="small error" style={{ margin: 0 }}>{state}</p>}
     </form>

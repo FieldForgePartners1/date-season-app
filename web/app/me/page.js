@@ -12,7 +12,7 @@ export default async function Me({ searchParams }) {
   const { welcome } = await searchParams;
   const plans = await myPlans(user);
   return (
-    <main className="wrap narrow stack">
+    <main id="main" className="wrap narrow stack">
       <header className="topbar"><Brand /><span className="small muted">{user.masked}</span></header>
       {welcome && <p className="speech" style={{ margin: 0 }}>You’re signed in. Welcome back!</p>}
       <section className="card stack">

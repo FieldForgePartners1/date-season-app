@@ -16,7 +16,7 @@ export default async function Team({ searchParams }) {
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
-    <main className="wrap stack">
+    <main id="main" className="wrap stack">
       <h1>Team inbox</h1>
       <section className="card stack" aria-labelledby="who-h">
         <h2 id="who-h" style={{ margin: 0 }}>Signups: {stats.total}</h2>

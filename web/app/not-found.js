@@ -2,7 +2,7 @@ import Mascot from '../components/Mascot';
 
 export default function NotFound() {
   return (
-    <main className="wrap">
+    <main id="main" className="wrap">
       <div className="row" style={{ alignItems: 'flex-end', gap: 16, margin: '24px 0', flexWrap: 'nowrap' }}>
         <Mascot interactive theme="valentines" mood="oops" />
         <div className="speech">Hmm. I can't find that one.</div>

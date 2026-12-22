@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Mascot from './Mascot';
 
-const SPOTS = [8, 30, 52, 74, 92]; // % across his strip
+const SPOTS = [0, 25, 50, 75, 100]; // % across his strip (he always stays fully inside it)
 const LANDING = ['cheer', 'love', 'wow', 'cheer', 'idle', 'five'];
 
 export default function Roamer({ theme = 'valentines' }) {
@@ -34,7 +34,7 @@ export default function Roamer({ theme = 'valentines' }) {
 
   return (
     <div className="roam" ref={box} aria-hidden="true">
-      <div className="roamer" style={{ left: `${x}%` }}>
+      <div className="roamer" style={{ left: `calc(${x / 100} * (100% - 70px))` }}>
         <div className={`roamer-face${left ? ' flip' : ''}${hopping ? ' hop' : ''}`}><Mascot theme={theme} mood={mood} label="" /></div>
         <span className="roamer-shadow" />
       </div>

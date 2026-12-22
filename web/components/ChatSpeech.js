@@ -3,6 +3,7 @@
 // Respects reduced motion (shows each line whole) and pauses on hover so people can read.
 import { useEffect, useRef, useState } from 'react';
 
+// Decorative: the headline beneath says the same thing, so screen readers skip this rotating text.
 export default function ChatSpeech({ lines, typeMs = 28, holdMs = 3200 }) {
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
@@ -19,9 +20,8 @@ export default function ChatSpeech({ lines, typeMs = 28, holdMs = 3200 }) {
     return () => clearTimeout(t);
   }, [typing, shown, line, typeMs, holdMs]);
   return (
-    <div className="speech chat" onMouseEnter={() => (paused.current = true)} onMouseLeave={() => (paused.current = false)}>
-      <span className="sr-only" aria-live="polite">{typing ? '' : line}</span>
-      <span aria-hidden="true">
+    <div className="speech chat" aria-hidden="true" onMouseEnter={() => (paused.current = true)} onMouseLeave={() => (paused.current = false)}>
+      <span>
         {typing ? <span className="typing"><i /><i /><i /></span> : <>{line.slice(0, shown)}<span className="ghost">{line.slice(shown)}</span></>}
       </span>
     </div>

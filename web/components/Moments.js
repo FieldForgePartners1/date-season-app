@@ -1,5 +1,5 @@
-// Four themed dates, illustrated (not customer photos), each stamped with Mallow's badge.
-// H.'s real words from the Christmas hunt sit on three; the fourth is waiting for a pilot couple's.
+// Four themed dates, illustrated (not customer photos), each stamped with Mallow's badge in that
+// month's costume. No quotes on these: real words go in the story section, one per real person.
 import Mascot from './Mascot';
 
 const SCENES = {
@@ -18,12 +18,9 @@ export default function Moments({ themes }) {
           <figure key={t.id} className="moment" style={{ '--m-bg': t.palette.soft, '--m-accent': t.palette.accent, '--m-ink': t.palette.ink }}>
             <div className="moment-photo">
               <img src={`/moments/${t.id}.webp`} alt={`Illustration: a couple on a ${t.name} date. ${s.task}`} loading="lazy" width="320" height="480" />
-              {s.quote
-                ? <blockquote className="moment-quote"><span>“{s.quote}”</span><cite>H., on a hand-planned date</cite></blockquote>
-                : <blockquote className="moment-quote open"><span>Your words here?</span><cite>Try a month. Tell us how it went.</cite></blockquote>}
               <span className="moment-badge" aria-hidden="true"><span className="moment-mallow"><Mascot theme={t.id} palette={t.palette} mood="cheer" label="" /></span></span>
             </div>
-            <figcaption><span className="moment-theme">{t.name}</span><span>{s.task} <b>+{s.pts}</b></span></figcaption>
+            <figcaption><span className="moment-theme">{t.name}</span><span>{s.task}</span></figcaption>
           </figure>
         );
       })}

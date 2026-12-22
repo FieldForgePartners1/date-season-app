@@ -84,7 +84,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const mem = useMemories(token, !preview && !!token && v.opened, { theme: v.themeId, palette });
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
-    <main className="wrap">
+    <main id="main" className="wrap">
       {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
       {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} />}
