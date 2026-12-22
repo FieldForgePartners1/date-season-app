@@ -4,7 +4,7 @@ import SeasonClient from '../../../../components/SeasonClient';
 import ThemeVars from '../../../../components/ThemeVars';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Preview · Date Season', robots: { index: false } };
+export const metadata = { title: 'Preview · EverDate', robots: { index: false } };
 
 export default async function Preview({ params }) {
   const { token } = await params;

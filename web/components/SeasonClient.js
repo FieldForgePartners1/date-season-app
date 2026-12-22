@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Mascot from './Mascot';
 import Confetti from './Confetti';
+import Memories, { useMemories, PickFile, Feedback } from './Memories';
 import Nudges from './Nudges';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -50,6 +51,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
   }
 
+  const mem = useMemories(token, !preview && !!token && v.opened);
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
     <main className="wrap">
@@ -66,7 +68,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       </header>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', margin: '12px 0 24px' }}>
-        <button type="button" onClick={() => { const [m, l] = POKES[Math.floor(Math.random() * POKES.length)]; react(m, l, 1400); }} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five the mascot">
+        <button type="button" onClick={() => { const [m, l] = POKES[Math.floor(Math.random() * POKES.length)]; react(m, l, 1400); }} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five Mallow">
           <Mascot theme={v.themeId} palette={palette} mood={mood} />
         </button>
         <div className="speech" key={say} role="status">{say}</div>
@@ -86,7 +88,10 @@ export default function SeasonClient({ token, initial, preview = false, backHref
               onGuess={(w) => guess(d.date, w)}
               onHint={async () => { const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
-              onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }} />
+              onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }}
+              onProof={async (i, file) => { react('think', 'Ooh, let me see...', 4000); const m = await mem.add(file, { date: d.date, challenge: i }); if (m) { react('wow', 'Proof accepted! Points!', 2200); setBurst((b) => b + 1); const r = await fetch(`/api/s/${token}`); if (r.ok) setV(await r.json()); } else react('oops', 'That upload didn’t go through.'); }}
+              proofBusy={!!mem.busy} canProof={!preview && !!token}
+              onVerdict={async (verdict) => { const j = await call('verdict', { date: d.date, verdict }); if (j?.ok) react(verdict === 'more' ? 'love' : 'think', verdict === 'more' ? 'Noted! More of that coming up.' : 'Got it. I’ll steer away from that.', 2400); }} />
           ))}
           {v.finale && <section className="card reveal" style={{ textAlign: 'center' }}>
             <p className="eyebrow">The last letter</p>
@@ -94,6 +99,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="muted">{v.finale.nextSeasonTeaser}</p>
             <p className="score">{v.points} points</p>
           </section>}
+          {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} />}
+          {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who="you two" />}
           {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
         </div>
       )}
@@ -145,8 +152,8 @@ function GuessForm({ onGuess, onFocus, label, length }) {
   );
 }
 
-function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onThink }) {
-  const wait = !d.open ? countdown(d.opensAt, now) : null;
+function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict }) {
+  const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -188,8 +195,23 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onT
         ))}</div>
         {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
           <div className="stack">{d.challenges.map((c, i) => (
-            <label className="check" key={i}><input type="checkbox" checked={c.done} onChange={() => onChallenge(i)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
+            c.capture ? (
+              <div className="check capture" key={i}>
+                <span>{c.text} <span className="pill">{c.points} pts</span></span>
+                {c.done ? <span className="pill ok">Proof in</span>
+                  : canProof && <PickFile accept={c.capture === 'video' ? 'video/*' : 'image/*'} onFile={(f) => onProof(i, f)} disabled={proofBusy}>{proofBusy ? 'Uploading…' : c.capture === 'video' ? 'Add the video' : 'Add the photo'}</PickFile>}
+              </div>
+            ) : <label className="check" key={i}><input type="checkbox" checked={c.done} onChange={() => onChallenge(i)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
           ))}</div></div>}
+        {d.over && (
+          <div className="verdict">
+            <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : 'Shall Mallow plan more dates like this one?'}</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="chip" aria-pressed={d.verdict === 'more'} onClick={() => onVerdict(d.verdict === 'more' ? null : 'more')}>More of this</button>
+              <button type="button" className="chip" aria-pressed={d.verdict === 'less'} onClick={() => onVerdict(d.verdict === 'less' ? null : 'less')}>Less of this</button>
+            </div>
+          </div>
+        )}
       </>}
     </section>
   );

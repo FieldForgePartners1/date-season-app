@@ -1,6 +1,8 @@
-// Theme packs. One mascot, a new costume per theme. The engine uses `voice` and `motifs` to write
+// Theme packs. One mascot, Mallow, in a new costume per theme. The engine uses `voice` and `motifs` to write
 // copy that fits; the app uses the rest to change how the whole experience looks and behaves.
 // Every field the app reads is plain data, so a new theme is a new entry here, not new code.
+
+export const MASCOT_NAME = 'Mallow';
 
 export const THEMES = {
   valentines: {

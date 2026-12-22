@@ -267,3 +267,42 @@ test('sequence: a date whose code has gone out is locked for editing', async () 
   const r = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'hint', value: 'x' }, { now: new Date('2027-01-01T15:00:00Z') });
   assert.equal(r.ok, false); assert.match(r.errors[0], /coded message/);
 });
+
+// ---------- memories, feedback, verdicts ----------
+const { addMemory, addFeedback, teamInbox } = await import('../lib/memories.js');
+const { setVerdict } = await import('../lib/seasons.js');
+
+test('memories: only this season’s folder, photos and videos, and a challenge photo ticks the challenge', async () => {
+  const s = season(); s.progress.opened = true; s.progress.unlocked['2027-01-02'] = 'x';
+  s.draft.dates[0].challenges.push({ text: 'Photo of the steam', points: 4, capture: 'photo' });
+  assert.equal((await addMemory(s, { pathname: 'memories/other/x.jpg', contentType: 'image/jpeg', size: 10 })).ok, false);
+  assert.equal((await addMemory(s, { pathname: 'memories/t1/x.pdf', contentType: 'application/pdf', size: 10 })).ok, false);
+  assert.equal((await addMemory(s, { pathname: 'memories/t1/big.jpg', contentType: 'image/jpeg', size: 30e6 })).ok, false);
+  const r = await addMemory(s, { pathname: 'memories/t1/a.jpg', contentType: 'image/jpeg', size: 1000 }, { date: '2027-01-02', challenge: 1 });
+  assert.equal(r.ok, true);
+  assert.equal(s.progress.challenges['2027-01-02:1'], true);
+  assert.equal(points(s), 10 + 4);
+  s.status = 'ready';
+  assert.equal((await addMemory(s, { pathname: 'memories/t1/b.jpg', contentType: 'image/jpeg', size: 1 })).ok, false);
+});
+
+test('feedback reaches the team inbox; private memories do not', async () => {
+  const s = season(); s.id = 'fb1';
+  await addMemory(s, { pathname: 'memories/fb1/p.jpg', contentType: 'image/jpeg', size: 1 });
+  assert.equal((await addFeedback(s, 'couple', {})).ok, false);
+  assert.equal((await addFeedback(s, 'couple', { rating: 5, text: 'Loved it' })).ok, true);
+  const inbox = await teamInbox();
+  const mine = inbox.find((x) => x.id === 'fb1');
+  assert.equal(mine.feedback[0].text, 'Loved it');
+  assert.equal(mine.shared.length, 0);
+});
+
+test('more of / less of feeds the profile, by date type', async () => {
+  const s = season(); s.progress.opened = true;
+  assert.equal(await setVerdict(s, '2027-01-02', 'more'), false); // not done yet
+  s.progress.unlocked['2027-01-02'] = 'x';
+  assert.equal(await setVerdict(s, '2027-01-02', 'more'), true);
+  assert.deepEqual(s.profile.moreOf, ['T']);
+  await setVerdict(s, '2027-01-02', 'less');
+  assert.deepEqual(s.profile.moreOf, []); assert.deepEqual(s.profile.lessOf, ['T']);
+});

@@ -4,6 +4,7 @@ import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
 import PlannerDate from '../../../components/PlannerDate';
 import AboutUs from '../../../components/AboutUs';
+import { Feedback } from '../../../components/Memories';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
@@ -66,7 +67,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
     <main className="wrap wide">
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-        <a href="/" style={{ fontFamily: 'var(--serif)', fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }}>Date Season</a>
+        <a href="/" style={{ fontFamily: 'var(--serif)', fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }}>EverDate</a>
         <span className="muted small">Keep this page's link private. It shows {v.surprised ? 'your season status' : 'every answer'}.</span>
       </div>
 
@@ -161,6 +162,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
               ))}
             </div>
           )}
+          {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           {toast && <div className="toast" role="status">{toast}</div>}
         </>
       )}

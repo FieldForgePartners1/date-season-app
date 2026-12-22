@@ -52,7 +52,7 @@ const TAPS = ['giggle', 'wow', 'love'];
 const heartAt = (x, y, fill) => <path key={x} d={`M${x} ${y + 4}c-5-3-6-8-2.6-8.4 1.4-.2 2.2.8 2.6 1.8.4-1 1.2-2 2.6-1.8 3.4.4 2.4 5.4-2.6 8.4z`} fill={fill} />;
 const arc = (x, y, stroke) => <path key={x} d={`M${x - 5} ${y + 1}q5-6 10 0`} stroke={stroke} strokeWidth="2.6" fill="none" strokeLinecap="round" />;
 
-export default function Mascot({ theme = 'valentines', palette, mood = 'idle', label = 'Mascot', interactive = false }) {
+export default function Mascot({ theme = 'valentines', palette, mood = 'idle', label = 'Mallow', interactive = false }) {
   const c = palette ?? { ink: '#2B1A22', accent: '#D9466F', soft: '#FFD9E0', bg: '#fff' };
   const ref = useRef(null);
   const timers = useRef([]);

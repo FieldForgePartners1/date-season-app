@@ -8,7 +8,7 @@ export async function GET(_req, { params }) {
   if (!s || s.status !== 'live') return new Response('Not found', { status: 404 });
   const p = THEMES[s.profile.theme]?.palette ?? {};
   return new Response(JSON.stringify({
-    name: s.draft?.title ?? 'Date Season', short_name: 'Date Season',
+    name: s.draft?.title ?? 'EverDate', short_name: 'EverDate',
     start_url: `/s/${token}`, scope: '/', display: 'standalone',
     background_color: p.bg ?? '#FFF8F3', theme_color: p.accent ?? '#D9466F',
     icons: [

@@ -24,7 +24,7 @@ HARD RULES (a validator rejects any violation):
 15. If the couple's age ranges are given, pitch the activities, humour, pace and challenges to them. If moreOf or lessOf lists are given, they are what this couple told us after past dates: lean into moreOf, steer away from lessOf.
 11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
 12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the season, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
-13. Write all copy in the theme's voice and lean on its motifs. The mascot can appear in teasers as a character (it is the one leaving clues).
+13. Write all copy in the theme's voice and lean on its motifs. The mascot is called Mallow and can appear in teasers by name as a character (Mallow is the one leaving clues).
 14. If a date has a forecast, fit what to wear or bring into whatToDo (never into the teaser or clue).
 
 Reply with ONLY a JSON object, no prose, matching this shape:
@@ -50,7 +50,7 @@ Reply with ONLY a JSON object, no prose, matching this shape:
 
 export function userMessage(profile, shortlist) {
   const couple = {
-    theme: { name: themeFor(profile.theme).name, voice: themeFor(profile.theme).voice, motifs: themeFor(profile.theme).motifs, mascot: themeFor(profile.theme).mascot.costume },
+    theme: { name: themeFor(profile.theme).name, voice: themeFor(profile.theme).voice, motifs: themeFor(profile.theme).motifs, mascot: `Mallow, wearing ${themeFor(profile.theme).mascot.costume}` },
     mode: profile.mode,
     spice: profile.spice,
     budget: profile.budget,

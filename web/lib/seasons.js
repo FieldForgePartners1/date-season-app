@@ -174,7 +174,9 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
         slot: s.slot, name: s.name, address: s.address, arrive: s.arrive, leave: s.leave,
         whatToDo: s.whatToDo, optionalSpend: !!s.optionalSpend, mapsUrl: s.mapsUrl ?? null,
       }));
-      view.challenges = (d.challenges ?? []).map((c, i) => ({ text: c.text, points: c.points, done: !!p.challenges[`${d.date}:${i}`] }));
+      view.challenges = (d.challenges ?? []).map((c, i) => ({ text: c.text, points: c.points, capture: ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`] }));
+      view.verdict = p.verdicts?.[d.date] ?? null;
+      view.over = now >= new Date(opensAt(d.date, season.profile.timezone).getTime() + (Number(win.end.slice(0, 2)) - 7) * 36e5);
     }
     return view;
   });
@@ -279,6 +281,21 @@ export async function toggleChallenge(season, date, index) {
   if (!d || !season.progress.unlocked[date] || !d.challenges?.[index]) return false;
   const k = `${date}:${index}`;
   season.progress.challenges[k] = !season.progress.challenges[k];
+  await store.put(season);
+  return true;
+}
+
+// After a date: more of this, or less? Feeds the next plans (profile.moreOf / lessOf, by date type).
+export async function setVerdict(season, date, verdict) {
+  const d = liveDates(season).find((x) => x.date === date);
+  if (!d || !season.progress.unlocked[date] || !['more', 'less', null].includes(verdict)) return false;
+  (season.progress.verdicts ??= {})[date] = verdict;
+  const kind = windowFor(season, date)?.templateName ?? d.template;
+  const pr = season.profile;
+  pr.moreOf = (pr.moreOf ?? []).filter((k) => k !== kind);
+  pr.lessOf = (pr.lessOf ?? []).filter((k) => k !== kind);
+  if (verdict === 'more') pr.moreOf.push(kind);
+  if (verdict === 'less') pr.lessOf.push(kind);
   await store.put(season);
   return true;
 }

@@ -1,7 +1,7 @@
 export default function manifest() {
   return {
-    name: 'Date Season',
-    short_name: 'Date Season',
+    name: 'EverDate',
+    short_name: 'EverDate',
     start_url: '/',
     display: 'standalone',
     background_color: '#FFF8F3',

@@ -71,7 +71,7 @@ async function askJson(complete, season, win, d, instruction) {
   const theme = THEMES[season.profile.theme];
   const others = season.draft.dates.filter((x) => x.date !== d.date).map((x) => x.keyword);
   const ctx = {
-    theme: { name: theme.name, voice: theme.voice, motifs: theme.motifs, mascot: theme.mascot.costume },
+    theme: { name: theme.name, voice: theme.voice, motifs: theme.motifs, mascot: `Mallow, wearing ${theme.mascot.costume}` },
     spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),

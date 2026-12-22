@@ -107,7 +107,7 @@ export default function StartWizard({ themes }) {
     <main className="wrap">
       <ThemeVars palette={step >= 5 ? theme.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
-        <a href="/" style={{ fontFamily: 'var(--serif)', fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }}>Date Season</a>
+        <a href="/" style={{ fontFamily: 'var(--serif)', fontWeight: 700, color: 'var(--ink)', textDecoration: 'none' }}>EverDate</a>
         <span className="muted small">Step {step + 1} of {STEPS.length}: {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
@@ -194,7 +194,7 @@ export default function StartWizard({ themes }) {
           <p className="muted small" style={{ margin: 0 }}>The theme changes the whole season: colours, the clue writer's voice, and what our little friend wears.</p>
           <div className="grid2">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
-              <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`${t.name} mascot`} />
+              <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />
                 <div><strong style={{ color: t.palette.ink }}>{t.name}</strong><span className="small" style={{ color: t.palette.ink, opacity: .75 }}>{t.voice}</span></div></div>
             </button>
           ))}</div>

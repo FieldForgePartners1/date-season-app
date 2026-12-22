@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <main className="wrap wide">
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 40 }}>
-        <strong className="serif" style={{ fontSize: '1.25rem' }}>Date Season</strong>
+        <strong className="serif" style={{ fontSize: '1.25rem' }}>EverDate</strong>
         <span className="pill">Private pilot</span>
       </div>
 
@@ -19,7 +19,7 @@ export default function Home() {
         <section>
           <div className="row" style={{ alignItems: 'flex-end', gap: 16, marginBottom: 24, flexWrap: 'nowrap' }}>
             <Mascot interactive theme="valentines" />
-            <div className="speech">Psst. I hide the plans. You two just follow the clues.</div>
+            <div className="speech">Psst. I'm Mallow. I hide the plans. You two just follow the clues.</div>
           </div>
           <h1>A month of dates, hidden behind clues.</h1>
           <p className="muted" style={{ fontSize: '1.15rem', maxWidth: '50ch' }}>
