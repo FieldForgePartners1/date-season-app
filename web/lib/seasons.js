@@ -2,6 +2,8 @@
 // couple plays. Everything secret (answers, venues, booking tasks) stays server-side; the couple's
 // browser only ever receives what they have earned.
 import { randomBytes, randomUUID } from 'node:crypto';
+import { puzzleFor, PUZZLE_STYLES } from './puzzles.js';
+const PUZZLE_KEYS = Object.keys(PUZZLE_STYLES);
 import {
   geocode, profileFromSignup, shortlistFor, draftSeason,
   validateSeason, seasonIcs, THEMES, spendSoFar,
@@ -33,7 +35,7 @@ export async function createSeason(input) {
     createdAt: new Date().toISOString(),
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
-    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
+    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
@@ -173,7 +175,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     favors: favorView(season, guessScore(season).tally),
   };
   if (!base.live) return { ...base, dates: [] };
-  const dates = liveDates(season).map((d) => {
+  const dates = liveDates(season).map((d, idx) => {
     const win = windowFor(season, d.date);
     const wear = wearNote(forecastFor7(season, d.date, now));
     const seq = isSequence(season);
@@ -204,6 +206,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       if (open && p.hints[d.date]) view.hint = d.hint;
       if (preview && season.profile.mode !== 'B' && !p.hints[d.date]) view.previewHint = d.hint;
     }
+    // The riddle can come as a word search or mini crossword instead (the riddle text stays as a fallback).
+    if (view.clue && !(solved && dayOpen)) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date); if (pz) view.puzzle = pz; }
     if (unlocked) {
       const r = resultFor(season, d.date);
       view.stops = r.stops.map((s) => ({
@@ -411,6 +415,10 @@ export async function updateSettings(season, input = {}) {
   if ('clueStyle' in input) {
     if (!['single', 'sequence'].includes(input.clueStyle)) return { ok: false, error: 'Unknown clue style.' };
     season.profile.clueStyle = input.clueStyle; changed.push(`clues: ${input.clueStyle}`);
+  }
+  if ('puzzleStyle' in input) {
+    if (!PUZZLE_KEYS.includes(input.puzzleStyle)) return { ok: false, error: 'Unknown puzzle style.' };
+    season.profile.puzzleStyle = input.puzzleStyle; changed.push(`puzzles: ${input.puzzleStyle}`);
   }
   if ('vibe' in input) {
     if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };

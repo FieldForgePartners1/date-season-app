@@ -12,4 +12,5 @@ export const DIFFICULTY = { easy: 'Easy', cryptic: 'Cryptic', hard: 'Hard' };
 export const CLUE_STYLE = { sequence: 'Three clues', single: 'One clue' };
 export const VIBE = { romantic: 'Romantic', playful: 'Playful', friends: 'Friends' };
 export const TONE = { sweet: 'Sweet (PG)', flirty: 'Flirty (PG-13)' };
+export const PUZZLE = { riddle: 'Riddles', wordsearch: 'Word searches', crossword: 'Mini crosswords', mix: 'A mix of riddles, word searches and crosswords' };
 export const MODE = { A: 'You plan; they’re surprised', B: 'Surprise us both' };

@@ -560,3 +560,38 @@ test('holidays are flagged on the right days', async () => {
   assert.equal(holidayOn('2027-02-13'), null);
 });
 
+
+test('word search: every listed word is in the grid and the leftover letters spell the answer', async () => {
+  const { wordSearch } = await import('../lib/puzzles.js');
+  const DIRS = [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, 1], [1, -1], [-1, -1]];
+  for (const ans of ['POLAROID', 'PANCAKES', 'LANTERN', 'WHISK', 'JAZZ', 'MOONLIGHTWALK', 'OX']) {
+    for (const seed of ['2026-12-21', '2027-01-08']) {
+      const s = wordSearch(ans, seed);
+      assert.ok(s, `${ans} built`);
+      const n = s.size, g = s.grid, covered = new Set();
+      for (const w of s.words) {
+        const hits = [];
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const [dy, dx] of DIRS) {
+          const cells = [...w].map((_, i) => [y + dy * i, x + dx * i]);
+          if (cells.every(([a, b], i) => a >= 0 && b >= 0 && a < n && b < n && g[a][b] === w[i])) hits.push(cells);
+        }
+        assert.ok(hits.length >= 1, `${w} in grid for ${ans}`);
+        hits[0].forEach(([a, b]) => covered.add(a * n + b));
+      }
+      const left = [...Array(n * n).keys()].filter((k) => !covered.has(k)).map((k) => g[Math.floor(k / n)][k % n]).join('');
+      assert.equal(left, ans);
+    }
+  }
+});
+
+test('mini crossword: the shaded column spells the answer and no words are sent', async () => {
+  const { miniCrossword, crosswordSolution } = await import('../lib/puzzles.js');
+  const { wordCheck } = await import('../lib/puzzleCheck.js');
+  for (const ans of ['POLAROID', 'WHISK', 'JAZZ', 'QUIXOTIC', 'ZIGZAG']) {
+    const x = miniCrossword(ans, 'd1'); const words = crosswordSolution(ans, 'd1');
+    assert.equal(x.rows.length, ans.length);
+    x.rows.forEach((r, i) => { assert.equal(words[i][x.col - r.start], ans[i]); assert.equal(r.check, wordCheck('d1', words[i])); assert.equal(r.length, words[i].length); });
+    assert.ok(!JSON.stringify(x).includes(words[0]), 'no solution words in what the couple gets');
+  }
+  assert.equal(miniCrossword('MOONLIGHTWALK', 'd1'), null);
+});

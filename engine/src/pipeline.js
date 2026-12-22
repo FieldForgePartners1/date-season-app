@@ -33,7 +33,7 @@ export function profileFromSignup(input, place) {
   if (!(minutes >= 5 && minutes <= 60)) p.push('Everyday travel must be between 5 and 60 minutes.');
   const farMinutes = input.farMinutes ? Number(input.farMinutes) : minutes;
   if (farMinutes < minutes || farMinutes > 180) p.push('A day trip must be longer than everyday travel and under 3 hours.');
-  const keywords = (input.keywords ?? []).map((k) => String(k).trim()).filter(Boolean).slice(0, 8);
+  const keywords = (input.keywords ?? []).map((k) => String(k).trim()).filter(Boolean).slice(0, 20); // up to 20 inside jokes and special words
   // Places the planner wants worked in as bonus photo stops ("the You Are Loved bench").
   const bonusSpots = (input.bonusSpots ?? []).map((k) => String(k).trim().slice(0, 80)).filter(Boolean).slice(0, 6).map((name) => ({ name }));
   if (keywords.some((k) => k.length > 30)) p.push('Keep each keyword under 30 characters.');

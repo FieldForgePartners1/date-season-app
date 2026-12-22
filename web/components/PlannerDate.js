@@ -1,7 +1,7 @@
 'use client';
 // One date on the planner page: a one-line summary that opens into editable sections.
 // One editor at a time; every save goes through the server's checks and comes back with a reason if it fails.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fmtLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -15,6 +15,24 @@ const todayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); retur
 
 function linkify(text) {
   return text.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">link</a> : p));
+}
+
+// Long text cut to a few lines; "more" appears only when something is actually hidden.
+function Clamp({ children, lines = 2, className = '' }) {
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const check = () => setCut(el.scrollHeight > el.clientHeight + 2);
+    check(); const ro = new ResizeObserver(check); ro.observe(el); return () => ro.disconnect();
+  }, [children, open]);
+  return (
+    <div className={className}>
+      <p ref={ref} className="clamp" data-clamped={!open || undefined} style={open ? undefined : { WebkitLineClamp: lines }}>{children}</p>
+      {(cut || open) && <button type="button" className="clamp-more" onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Read more'}</button>}
+    </div>
+  );
 }
 
 export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
@@ -89,7 +107,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
           {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
 
           {/* When */}
-          <section className="psec">
+          <section className="psec box when">
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
             {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Estimated spend for two: <strong>{budgetLabel(budget)}</strong> at the places (Mallow’s price is separate).</p>}
@@ -117,7 +135,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
 
           {!surprised && d.teaser !== undefined && <>
             {/* Puzzle */}
-            <section className="psec">
+            <section className="psec box puzzle">
               <div className="psec-head"><h4>The puzzle</h4>
                 <span className="row" style={{ gap: 14 }}>
                   <Edit k="puzzle" init={{ teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword }}>Edit words</Edit>
@@ -142,33 +160,35 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
                 </div>
               ) : (
                 <>
-                  <p className="serif rich" style={{ fontSize: '1.1rem', margin: '0 0 10px' }}>{d.teaser}</p>
-                  <dl className="pdl">
-                    <dt>Clue</dt><dd className="rich">{d.clue}</dd>
-                    <dt>Hint</dt><dd className="rich muted">{d.hint}</dd>
-                    <dt>Answer</dt><dd><strong className="mono">{d.keyword}</strong></dd>
-                    {d.cipher && <><dt>Code</dt><dd><span className="mono">{d.cipher.text}</span> <span className="small muted">({d.cipher.name}, goes out 2 days before)</span></dd></>}
-                  </dl>
+                  <div className="pz-answer"><span>Answer</span><strong className="mono">{d.keyword}</strong></div>
+                  <Clamp className="pz-teaser serif" lines={2}>{d.teaser}</Clamp>
+                  <div className="pz-clue"><span className="pz-tag">Riddle</span><Clamp lines={3}>{d.clue}</Clamp></div>
+                  <details className="pz-more">
+                    <summary>Hint{d.cipher ? ' and code' : ''}</summary>
+                    <p className="small" style={{ margin: '6px 0 0' }}><strong>Hint:</strong> {d.hint}</p>
+                    {d.cipher && <p className="small" style={{ margin: '6px 0 0' }}><strong>Code</strong> <span className="muted">(goes out 2 days before)</span>: <span className="mono">{d.cipher.text}</span></p>}
+                  </details>
                 </>
               )}
             </section>
 
             {/* Stops */}
-            <section className="psec">
+            <section className="psec box stops">
               <div className="psec-head"><h4>Stops</h4></div>
               <ol className="pstops">
                 {d.stops.map((s, i) => (
-                  <li key={i}>
+                  <li key={i} className="pstop">
                     <div className="pstop-top">
                       <span className="pstop-time">{t12(s.arrive)}</span>
-                      <span className="pstop-name"><strong>{s.name}</strong>{s.mapsUrl && <a className="small" href={s.mapsUrl} target="_blank" rel="noreferrer">Map</a>}</span>
+                      {s.mapsUrl && <a className="pstop-map" href={s.mapsUrl} target="_blank" rel="noreferrer" aria-label={`Map for ${s.name}`}>Map ↗</a>}
+                      <strong className="pstop-name">{s.name}</strong>
                     </div>
                     {editing === `note:${i}` ? (
                       <div className="peditor">
                         <textarea rows={3} aria-label={`What to do at ${s.name}`} value={form.value ?? ''} onChange={(e) => setForm({ value: e.target.value })} />
                         <SaveCancel onSave={() => run({ kind: 'text', field: 'whatToDo', stop: i, value: form.value }, 'Saving…')} />
                       </div>
-                    ) : <p className="small" style={{ margin: '2px 0 0' }}>{s.whatToDo}</p>}
+                    ) : <Clamp className="small pstop-note" lines={2}>{s.whatToDo}</Clamp>}
                     {editing === `swap:${i}` && (
                       <div className="peditor">
                         <p className="small muted" style={{ margin: '0 0 8px' }}>{s.alternatives.some((a) => a.fits) ? 'These fit: open then, well reviewed, and close to your other stops.' : 'None of the other options fit this plan. Try changing the time, or re-plan the date.'}</p>
@@ -185,9 +205,9 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
                       </div>
                     )}
                     {!locked && !editing?.endsWith(`:${i}`) && (
-                      <div className="row" style={{ gap: 14, marginTop: 4 }}>
-                        {s.alternatives.length > 0 && <button type="button" className="linkish small" onClick={() => start(`swap:${i}`)}>Swap place{s.alternatives.some((a) => a.fits) ? ` (${s.alternatives.filter((a) => a.fits).length} ${s.alternatives.filter((a) => a.fits).length === 1 ? 'option' : 'options'})` : ''}</button>}
-                        <button type="button" className="linkish small" onClick={() => start(`note:${i}`, { value: s.whatToDo })}>Edit note</button>
+                      <div className="pstop-acts">
+                        {s.alternatives.some((a) => a.fits) && <button type="button" className="mini" onClick={() => start(`swap:${i}`)}>⇄ Swap <span className="muted">{s.alternatives.filter((a) => a.fits).length}</span></button>}
+                        <button type="button" className="mini" onClick={() => start(`note:${i}`, { value: s.whatToDo })}>✎ Edit</button>
                       </div>
                     )}
                   </li>
@@ -196,7 +216,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
             </section>
 
             {d.bonus?.length > 0 && (
-              <section className="psec">
+              <section className="psec box bonus">
                 <div className="psec-head"><h4>Bonus photo spots</h4></div>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {d.bonus.map((b, i) => <li key={i}><strong>{b.name}</strong>{b.fromYou ? ' (your pick)' : ''}: {b.text} <span className="muted">+{b.points} pts</span></li>)}
@@ -205,7 +225,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
             )}
             {/* Booking */}
             {(tasks > 0 || editing === 'book') && (
-              <section className="psec">
+              <section className="psec box todo">
                 <div className="psec-head"><h4>Before the date</h4><Edit k="book" init={{ value: (d.bookingTasks ?? []).join('\n'), prep: (d.prepTasks ?? []).join('\n') }} /></div>
                 {editing === 'book' ? (
                   <div className="peditor">

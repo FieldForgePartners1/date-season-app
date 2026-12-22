@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Puzzle from './Puzzle';
 import Mascot from './Mascot';
 import Confetti from './Confetti';
 import Memories, { useMemories, PickFile, Feedback } from './Memories';
@@ -241,7 +242,10 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChal
             <p className="small muted" style={{ margin: 0 }}>{d.cipher.key}</p>
           </div>
         )}
-        {d.clue && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>}
+        {d.puzzle && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.puzzle.kind === 'crossword' ? 'Mini crossword' : 'Word search'}</p><Puzzle p={d.puzzle} onTry={onGuess} /></div>}
+        {d.clue && (d.puzzle
+          ? <details><summary className="small">Prefer a riddle? Read it instead</summary><p className="rich" style={{ margin: '6px 0 0' }}>{d.clue}</p></details>
+          : <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>)}
         {d.sequence && d.cipher && d.stage !== 'cipher' && (
           <details className="small"><summary>See the coded message again</summary><p className="mono" style={{ margin: '6px 0 2px' }}>{d.cipher.text}</p><p className="muted" style={{ margin: 0 }}>{d.cipher.key}</p></details>
         )}

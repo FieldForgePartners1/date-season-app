@@ -5,7 +5,7 @@ import Brand from '../../components/Brand';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
 import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
-import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, MODE } from '../../lib/labels';
+import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, MODE, PUZZLE } from '../../lib/labels';
 import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
@@ -81,7 +81,7 @@ export default function StartWizard({ themes }) {
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
-    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
+    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', puzzleStyle: 'riddle', vibe: 'romantic', spice: 'flirty',
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -181,7 +181,7 @@ export default function StartWizard({ themes }) {
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
             <li>Budget: {budgetLabel(f.budget)} for two, per date{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
-            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}. Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. Theme: {theme.name}.</li>
+            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. Theme: {theme.name}.</li>
           </ul>
           <p className="muted small">Takes about 2 minutes.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
@@ -250,17 +250,16 @@ export default function StartWizard({ themes }) {
           </div>
           {f.budget !== 'free' && <div className="field"><label>Happy to pay for</label><Chips options={SPEND} value={f.spendOn} onChange={(v) => set('spendOn', v)} /></div>}
           <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. heights, seafood, crowds" /></div>
-          <div className="field"><label htmlFor="joke">An inside joke or special word <span className="muted">(optional)</span></label>
-            <input id="joke" maxLength={30} value={f.keywords[0] ?? ''} placeholder="e.g. pancakes" onChange={(e) => set('keywords', [e.target.value, ...f.keywords.slice(1)].filter((x, i) => i > 0 || x))} />
-            <p className="small muted" style={{ margin: '6px 0 0' }}>Mallow hides it in a riddle.</p></div>
+          <div className="field"><label>Inside jokes &amp; special words <span className="muted">(optional, up to 20)</span></label>
+            <TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes, “the tent incident”" max={20} />
+            <p className="small muted" style={{ margin: '6px 0 0' }}>Press Add after each one. Mallow hides them in riddles and challenges.{f.keywords.length ? ` ${f.keywords.length} of 20.` : ''}</p></div>
         </>}
 
         {S === 'Review' && tune && <>
           <h3>About you two</h3>
-          <SpeakAbout onAdd={(x) => setF((o) => ({ ...o, interests: [...new Set([...o.interests, ...x.interests])], keywords: [...new Set([...o.keywords, ...x.keywords])].slice(0, 8), limits: [...new Set([...o.limits, ...x.limits])].slice(0, 8), about: [o.about, x.about].filter(Boolean).join(' ').slice(0, 600) }))} />
+          <SpeakAbout onAdd={(x) => setF((o) => ({ ...o, interests: [...new Set([...o.interests, ...x.interests])], keywords: [...new Set([...o.keywords, ...x.keywords])].slice(0, 20), limits: [...new Set([...o.limits, ...x.limits])].slice(0, 8), about: [o.about, x.about].filter(Boolean).join(' ').slice(0, 600) }))} />
           {f.about && <p className="note small" style={{ margin: 0 }}>{f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>
-          <div className="field"><label>Inside jokes &amp; special words</label><TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes" /></div>
           <div className="field"><label>Bonus photo spots <span className="muted small">(optional, extra points)</span></label><TagInput value={f.bonusSpots ?? []} onChange={(v) => set('bonusSpots', v)} max={6} maxLen={80} placeholder="e.g. You Are Loved bench" /></div>
           <div className="field"><label>Puzzle difficulty</label><div className="grid3">
             {[['easy', 'Easy', 'Under a minute'], ['cryptic', 'Cryptic', 'A riddle'], ['hard', 'Hard', 'Ciphers & anagrams']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
@@ -268,6 +267,10 @@ export default function StartWizard({ themes }) {
           <div className="field"><label>How clues arrive</label><div className="grid2 tight">
             {[['sequence', 'Three clues (best)', 'Code, riddle, then easy'], ['single', 'One clue', 'The morning of the date']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
           </div></div>
+          <div className="field"><label id="pz-l">The riddle comes as</label>
+            <div className="chips" role="radiogroup" aria-labelledby="pz-l">
+              {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} aria-pressed={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
+            </div></div>
           <div className="field"><label>Vibe</label><div className="grid3">
             {[['romantic', 'Romantic', 'Cozy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
           </div></div>

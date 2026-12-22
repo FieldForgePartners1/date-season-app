@@ -62,6 +62,14 @@ export default function AboutUs({ v, token, onView }) {
           {RULES[style === 'sequence' ? 'sequence' : 'single']}
         </p>
       </div>
+      <div>
+        <p className="small" style={{ margin: '0 0 8px' }}><strong>The riddle comes as</strong></p>
+        <div className="chips" role="radiogroup" aria-label="The riddle comes as">
+          {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={(v.profile.puzzleStyle ?? 'riddle') === k} className="chip" aria-pressed={(v.profile.puzzleStyle ?? 'riddle') === k} onClick={() => (v.profile.puzzleStyle ?? 'riddle') !== k && save({ puzzleStyle: k }, k === 'riddle' ? 'Riddles it is.' : 'Done. The riddle stage now opens as a puzzle (the riddle stays as a backup).')}>{l}</button>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }
