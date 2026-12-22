@@ -527,3 +527,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 560px) { .wb-panel, .find-wrap .email-link { position: fixed; left: 14px; right: 14px; top: 64px; width: auto; } }
 .moment-badge { font-size: .7rem; padding: 3px 10px 3px 4px; gap: 5px; }
 .moment-mallow, .moment-mallow .mascot { width: 26px !important; height: 30px !important; }
+/* Mood photos */
+.dates-like { margin-top: 72px; }
+.photo-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(180px, 1fr); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 16px 2px 8px; margin: 0 -2px; }
+.photo-strip figure { margin: 0; scroll-snap-align: start; }
+.photo-strip img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 16px; display: block; background: var(--soft); box-shadow: var(--lift-1); }
+.photo-strip figcaption { display: grid; gap: 2px; padding: 8px 2px 0; font-weight: 600; font-size: .92rem; }
+.photo-strip .credit { font-weight: 400; font-size: .72rem; color: var(--muted); text-decoration: none; }
+@media (max-width: 560px) { .photo-strip { grid-auto-columns: 62%; } }
+/* Origin story */
+.origin { margin-top: 56px; text-align: center; padding: 32px 22px; }
+.origin h2 { max-width: 24ch; margin-left: auto; margin-right: auto; }
+.origin-quotes { display: grid; gap: 10px; margin: 6px 0 14px; }
+.origin-quotes blockquote { margin: 0; font-size: clamp(1.3rem, 3.2vw, 1.75rem); line-height: 1.3; color: color-mix(in srgb, var(--accent) 80%, var(--ink)); }

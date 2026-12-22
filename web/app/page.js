@@ -8,6 +8,8 @@ import { RANKS } from '../lib/ranks';
 import { THEMES } from '@date-season/engine/themes';
 import Moments from '../components/Moments';
 import { TESTIMONIALS } from '../data/testimonials';
+import { PHOTOS } from '../data/photos';
+import { ORIGIN_QUOTES } from '../data/origin';
 
 // Mallow's chat on the home page: each line connects a worry to what Mallow does about it.
 const SAYS = [
@@ -131,6 +133,23 @@ export default async function Home({ searchParams }) {
           <p className="eyebrow" style={{ margin: '0 0 10px' }}>How toasted are you two?</p>
           <ol>{[...RANKS].reverse().map((r, i) => <li key={r.name} data-top={i === 0 || undefined}><span className="tl-emoji" aria-hidden="true">{r.emoji}</span><span><strong>{r.name}</strong><span className="muted small">{r.line}</span></span></li>)}</ol>
         </div>
+      </section>
+
+      <section className="dates-like" aria-labelledby="dl-h">
+        <p className="eyebrow" style={{ margin: 0 }}>A month of this</p>
+        <h2 id="dl-h">Dates you’d <em>never plan yourselves.</em></h2>
+        <div className="photo-strip">{PHOTOS.map((p) => (
+          <figure key={p.src}><img src={p.src} alt={p.alt} loading="lazy" width="360" height="450" />
+            <figcaption><span>{p.caption}</span><a className="credit" href={p.link} target="_blank" rel="noopener noreferrer">Photo: {p.by} / Unsplash</a></figcaption></figure>
+        ))}</div>
+      </section>
+
+      <section className="origin card" aria-labelledby="or-h">
+        <p className="eyebrow" style={{ margin: 0 }}>Where Mallow started</p>
+        <h2 id="or-h" style={{ marginTop: 6 }}>A Christmas scavenger hunt, built by hand for one person.</h2>
+        <p className="muted">Murals, secret photo stops, a clue at every turn. Her verdict:</p>
+        <div className="origin-quotes">{ORIGIN_QUOTES.map((q) => <blockquote key={q} className="serif">“{q}”</blockquote>)}</div>
+        <p className="small muted" style={{ margin: 0 }}>H., after the hunt. Mallow is that night, planned for everyone.</p>
       </section>
 
       <section className="stamped" aria-labelledby="st-h">
