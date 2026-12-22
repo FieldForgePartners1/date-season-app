@@ -116,3 +116,11 @@ export async function teamInbox() {
     shared: (s.memories ?? []).filter((m) => m.shareWithTeam).map((m) => ({ id: m.id, kind: m.kind, caption: m.caption, at: m.at })),
   })).sort((a, b) => (b.feedback.at(-1)?.at ?? '').localeCompare(a.feedback.at(-1)?.at ?? ''));
 }
+
+// For the team page: who the buyer is, across every season signed up (pilot research).
+export async function signupStats() {
+  const ids = await store.flagged('signups');
+  const seasons = (await Promise.all(ids.map((id) => store.get(id).catch(() => null)))).filter(Boolean);
+  const count = (pick) => seasons.reduce((m, s) => { const k = pick(s) ?? 'no answer'; m[k] = (m[k] ?? 0) + 1; return m; }, {});
+  return { total: seasons.length, buyer: count((s) => s.profile?.buyer), mode: count((s) => (s.profile?.mode === 'B' ? 'both surprised' : 'one plans')), vibe: count((s) => s.profile?.vibe) };
+}

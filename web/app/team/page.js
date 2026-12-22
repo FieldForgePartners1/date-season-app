@@ -1,21 +1,29 @@
 // Feedback inbox for the Mallow team: /team?key=TEAM_KEY. Shows feedback and only the memories couples chose to share.
 import { notFound } from 'next/navigation';
-import { teamInbox } from '../../lib/memories.js';
+import { teamInbox, signupStats } from '../../lib/memories.js';
 import { teamOk } from '../../lib/team.js';
 
 export const dynamic = 'force-dynamic';
 const KIND = { bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it', other: 'Note' };
+const BUYER = { 'me-for-partner': 'Mine, for my partner', together: 'Decided together', friends: 'For friends', gift: 'A gift' };
 export const metadata = { title: 'Team inbox · Mallow', robots: { index: false } };
 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;
   if (!teamOk(key)) notFound();
-  const inbox = await teamInbox();
+  const [inbox, stats] = await Promise.all([teamInbox(), signupStats()]);
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
     <main className="wrap stack">
       <h1>Team inbox</h1>
+      <section className="card stack" aria-labelledby="who-h">
+        <h2 id="who-h" style={{ margin: 0 }}>Signups: {stats.total}</h2>
+        {[['Whose idea was this?', stats.buyer, BUYER], ['How they plan', stats.mode, {}], ['Kind of dates', stats.vibe, {}]].map(([t, m, names]) => (
+          <div key={t}><p className="small muted" style={{ margin: '0 0 6px' }}>{t}</p>
+            <div className="row" style={{ gap: 8 }}>{Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{names[k] ?? k}: {n}</span>)}</div></div>
+        ))}
+      </section>
       <p className="muted">{all.length} notes from {inbox.length} seasons{rated.length ? ` · average ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} of 5` : ''}.</p>
       {all.length > 0 && <div className="row" style={{ gap: 8 }}>{Object.entries(KIND).map(([k, l]) => { const n = all.filter((f) => (f.kind ?? 'other') === k).length; return n ? <span key={k} className="pill">{l}: {n}</span> : null; })}</div>}
       {inbox.length === 0 && <p>Nothing yet.</p>}

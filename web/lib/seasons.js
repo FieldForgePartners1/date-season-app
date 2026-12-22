@@ -35,6 +35,7 @@ export async function createSeason(input) {
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
   await store.put(season);
+  await store.flag('signups', season.id); // lets the team page count answers like "whose idea was this?"
   return season;
 }
 const clip = (s) => (s ? String(s).trim().slice(0, 40) : '');

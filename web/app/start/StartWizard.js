@@ -11,6 +11,9 @@ const SPEND = [['restaurants', 'Restaurants'], ['coffee-dessert', 'Coffee & dess
 const STEPS = ['Who', 'Where', 'When', 'Spending', 'You two', 'Theme', 'Review'];
 
 
+// Pilot research: is the buyer one person planning for a partner, or a couple deciding together?
+const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ['gift', 'It’s a gift for someone']];
+
 function Choice({ on, onClick, title, children }) {
   return <button type="button" className="choice" aria-pressed={on} onClick={onClick}><strong>{title}</strong><span className="muted small">{children}</span></button>;
 }
@@ -43,7 +46,7 @@ export default function StartWizard({ themes }) {
   const [place, setPlace] = useState(null);
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
-    mode: 'A', plannerName: '', partnerName: '',
+    mode: 'A', plannerName: '', partnerName: '', buyer: '',
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows'],
@@ -129,6 +132,10 @@ export default function StartWizard({ themes }) {
             <div><label htmlFor="pn">Your first name <span className="muted">(optional)</span></label><input id="pn" value={f.plannerName} maxLength={40} onChange={(e) => set('plannerName', e.target.value)} /></div>
             <div><label htmlFor="qn">Their first name: your partner, or the friend you're going with <span className="muted">(optional)</span></label><input id="qn" value={f.partnerName} maxLength={40} onChange={(e) => set('partnerName', e.target.value)} /></div>
           </div>
+          <div className="field"><label id="who-l">Whose idea was this? <span className="muted">(optional, it helps us build Mallow)</span></label>
+            <div className="chips" role="radiogroup" aria-labelledby="who-l">
+              {BUYERS.map(([k, l]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.buyer === k} aria-pressed={f.buyer === k} onClick={() => set('buyer', f.buyer === k ? '' : k)}>{l}</button>)}
+            </div></div>
           <p className="muted small" style={{ margin: 0 }}>Names only appear in the app. They are never sent to the AI that writes the clues.</p>
         </>}
 

@@ -363,3 +363,15 @@ test('deleting a season removes it and its token lookups', async () => {
   assert.equal(await store.byToken('coupleToken', 'delcouple00001'), null);
   assert.ok(!(await store.flagged('feedback')).includes('del1'));
 });
+
+test('signup keeps "whose idea was this?" and the team page can count it', async () => {
+  const { profileFromSignup } = await import('@date-season/engine');
+  const base = { mode: 'A', travelMinutes: 25, travelMode: 'car', budget: 'mid', theme: 'snow', interests: ['food'], difficulty: 'cryptic', dates: [{ date: '2027-03-06', start: '18:00', end: '22:00' }, { date: '2027-03-13', start: '18:00', end: '22:00' }, { date: '2027-03-20', start: '18:00', end: '22:00' }], area: 'x' };
+  assert.equal(profileFromSignup({ ...base, buyer: 'together' }, { lat: 30, lon: -95, label: 'X' }).buyer, 'together');
+  assert.equal(profileFromSignup({ ...base, buyer: 'boss' }, { lat: 30, lon: -95, label: 'X' }).buyer, null);
+  const s = season(); s.id = 'sg1'; s.profile.buyer = 'me-for-partner';
+  await store.put(s); await store.flag('signups', s.id);
+  const { signupStats } = await import('../lib/memories.js');
+  const st = await signupStats();
+  assert.equal(st.buyer['me-for-partner'] >= 1, true);
+});

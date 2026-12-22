@@ -52,6 +52,7 @@ export function profileFromSignup(input, place) {
     about: String(input.about ?? '').trim().slice(0, 600),
     theme: THEMES[input.theme] ? input.theme : 'valentines',
     vibe: ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
+    buyer: ['me-for-partner', 'together', 'friends', 'gift'].includes(input.buyer) ? input.buyer : null,
     spice: input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
     dates: dates.map((d) => ({ date: d.date, start: d.start, end: d.end, ...(d.farOk ? { farOk: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date)),
   };
