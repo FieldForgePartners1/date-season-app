@@ -12,6 +12,7 @@ import { store } from './store.js';
 import { isOpen, opensAt } from './release.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
+import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -29,7 +30,7 @@ export async function createSeason(input) {
     createdAt: new Date().toISOString(),
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
-    profile,
+    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence' },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
@@ -102,12 +103,24 @@ const liveDates = (season) => {
 const resultFor = (season, date) => season.results.find((r) => r.date === date);
 const windowFor = (season, date) => season.shortlist.dates.find((d) => d.date === date);
 
+export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
+// Stage of a date right now, for both clue styles. 'sealed' = nothing to see yet.
+export function stageOf(season, d, now = new Date()) {
+  if (!isSequence(season)) return isOpen(d.date, season.profile.timezone, now) ? 'cryptic' : 'sealed';
+  const w = windowFor(season, d.date);
+  return stageNow(stageTimes(d.date, w.start, season.profile.timezone), now, !!season.progress.hints[d.date]);
+}
+
 export function points(season) {
   const p = season.progress;
   let total = 0;
   for (const d of liveDates(season)) {
-    if (p.unlocked[d.date]) total += UNLOCK_POINTS;
-    if (p.hints[d.date]) total -= HINT_COST;
+    if (isSequence(season)) {
+      if (p.unlocked[d.date]) total += STAGE_POINTS[p.stage?.[d.date] ?? 'cryptic'];
+    } else {
+      if (p.unlocked[d.date]) total += UNLOCK_POINTS;
+      if (p.hints[d.date]) total -= HINT_COST;
+    }
     (d.challenges ?? []).forEach((c, i) => { if (p.challenges[`${d.date}:${i}`]) total += c.points; });
   }
   return Math.max(0, total);
@@ -131,15 +144,30 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d) => {
     const win = windowFor(season, d.date);
-    const open = preview || isOpen(d.date, season.profile.timezone, now);
-    const unlocked = !!p.unlocked[d.date];
+    const seq = isSequence(season);
+    const stage = preview ? (seq ? 'easy' : 'cryptic') : stageOf(season, d, now);
+    const open = stage !== 'sealed';
+    const dayOpen = preview || isOpen(d.date, season.profile.timezone, now);
+    const solved = !!p.unlocked[d.date];
+    const unlocked = solved && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
-      date: d.date, start: win.start, end: win.end,
+      date: d.date, start: win.start, end: win.end, sequence: seq, stage,
       opensAt: opensAt(d.date, season.profile.timezone).toISOString(),
-      teaser: d.teaser, open, unlocked, hintUsed: !!p.hints[d.date],
+      teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
+      solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
     };
-    if (open) { view.clue = d.clue; view.answerLength = norm(d.keyword).length; }
-    if (open && p.hints[d.date]) view.hint = d.hint;
+    if (seq) {
+      const t = stageTimes(d.date, win.start, season.profile.timezone);
+      view.times = { cipher: t.cipher.toISOString(), cryptic: t.cryptic.toISOString(), easy: t.easy.toISOString() };
+      view.stagePoints = STAGE_POINTS;
+      if (open) view.cipher = cipherFor(d.keyword, d.date);
+      if (open) view.answerLength = norm(d.keyword).length;
+      if (['cryptic', 'easy'].includes(stage) || solved && dayOpen) view.clue = d.clue;
+      if (stage === 'easy') view.hint = d.hint;
+    } else {
+      if (open) { view.clue = d.clue; view.answerLength = norm(d.keyword).length; }
+      if (open && p.hints[d.date]) view.hint = d.hint;
+    }
     if (unlocked) {
       const r = resultFor(season, d.date);
       view.stops = r.stops.map((s) => ({
@@ -151,6 +179,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     return view;
   });
   const allDone = dates.length > 0 && dates.every((d) => d.unlocked);
+  base.sequence = isSequence(season);
+  base.timezone = season.profile.timezone ?? null;
   return { ...base, dates, finale: allDone ? season.draft.finale : null };
 }
 
@@ -179,6 +209,7 @@ export function plannerView(season) {
         solved: !!season.progress?.unlocked?.[r.date],
         ...(surprised ? {} : {
           teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword, teaserMayBeStale: !!d.teaserMayBeStale,
+          cipher: isSequence(season) ? cipherFor(d.keyword, d.date) : null,
           stops: (d.stops ?? []).map((st, i) => {
             const slot = win.slots?.[i];
             const v = slot?.candidates.find((c) => c.key === st.venueId || c.venueId === st.venueId) ?? {};
@@ -216,9 +247,18 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
   } else {
     const d = liveDates(season).find((x) => x.date === which);
     if (!d) return { ok: false, reason: 'no-such-date' };
-    if (!isOpen(d.date, season.profile.timezone, now)) return { ok: false, reason: 'not-open' };
+    const stage = stageOf(season, d, now);
+    if (stage === 'sealed') return { ok: false, reason: 'not-open' };
+    if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
     right = norm(guess) === norm(d.keyword);
-    if (right) season.progress.unlocked[d.date] = new Date().toISOString();
+    if (right) {
+      season.progress.unlocked[d.date] = now.toISOString();
+      (season.progress.stage ??= {})[d.date] = stage;
+    }
+    if (right && isSequence(season)) {
+      await store.put(season);
+      return { ok: true, reason: null, stage, points: STAGE_POINTS[stage], early: !isOpen(d.date, season.profile.timezone, now) };
+    }
   }
   await store.put(season);
   return { ok: right, reason: right ? null : 'wrong' };
@@ -226,7 +266,9 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
 
 export async function useHint(season, date, now = new Date()) {
   const d = liveDates(season).find((x) => x.date === date);
-  if (!d || season.status !== 'live' || !isOpen(d.date, season.profile.timezone, now)) return false;
+  if (!d || season.status !== 'live') return false;
+  const st = stageOf(season, d, now);
+  if (isSequence(season) ? st !== 'cryptic' : st === 'sealed') return false;
   season.progress.hints[date] = true;
   await store.put(season);
   return true;
@@ -239,6 +281,26 @@ export async function toggleChallenge(season, date, index) {
   season.progress.challenges[k] = !season.progress.challenges[k];
   await store.put(season);
   return true;
+}
+
+export const AGE_RANGES = ['18–24', '25–34', '35–44', '45–54', '55–64', '65+'];
+
+// Season-level settings from the planner page: how clues arrive, and the couple's age ranges.
+export async function updateSettings(season, input = {}) {
+  const changed = [];
+  if ('clueStyle' in input) {
+    if (!['single', 'sequence'].includes(input.clueStyle)) return { ok: false, error: 'Unknown clue style.' };
+    season.profile.clueStyle = input.clueStyle; changed.push(`clues: ${input.clueStyle}`);
+  }
+  if ('ages' in input) {
+    const pick = (v) => (AGE_RANGES.includes(v) ? v : null);
+    const ages = { planner: pick(input.ages?.planner), partner: pick(input.ages?.partner) };
+    season.profile.ages = ages.planner || ages.partner ? ages : null; changed.push('ages');
+  }
+  if (!changed.length) return { ok: false, error: 'Nothing to change.' };
+  season.log.push({ at: new Date().toISOString(), msg: `Settings: ${changed.join(', ')}` });
+  await store.put(season);
+  return { ok: true };
 }
 
 export function calendarFor(season, version) {

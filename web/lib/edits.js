@@ -6,6 +6,7 @@ import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/
 import { SYSTEM } from '@date-season/engine/prompt';
 import { store } from './store.js';
 import { isOpen } from './release.js';
+import { stageTimes } from './cipher.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,6 +57,10 @@ export function lockedReason(season, date, now = new Date()) {
   if (season.status !== 'live') return null;
   if (season.progress?.unlocked?.[date]) return 'Already solved, so it is locked.';
   if (isOpen(date, season.profile.timezone, now)) return 'Its clue is already open, so it is locked.';
+  if (season.profile.clueStyle === 'sequence') {
+    const win = season.shortlist?.dates?.find((x) => x.date === date);
+    if (win && now >= stageTimes(date, win.start, season.profile.timezone).cipher) return 'Its coded message has already gone out, so it is locked.';
+  }
   return null;
 }
 
@@ -67,7 +72,7 @@ async function askJson(complete, season, win, d, instruction) {
   const others = season.draft.dates.filter((x) => x.date !== d.date).map((x) => x.keyword);
   const ctx = {
     theme: { name: theme.name, voice: theme.voice, motifs: theme.motifs, mascot: theme.mascot.costume },
-    spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode,
+    spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),
     current: { teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword },

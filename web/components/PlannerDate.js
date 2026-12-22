@@ -121,6 +121,7 @@ export default function PlannerDate({ d, surprised, canRewrite, onEdit, defaultO
                     <dt>Clue</dt><dd className="rich">{d.clue}</dd>
                     <dt>Hint</dt><dd className="rich muted">{d.hint}</dd>
                     <dt>Answer</dt><dd><strong className="mono">{d.keyword}</strong></dd>
+                    {d.cipher && <><dt>Code</dt><dd><span className="mono">{d.cipher.text}</span> <span className="small muted">({d.cipher.name}, goes out 2 days before)</span></dd></>}
                   </dl>
                 </>
               )}

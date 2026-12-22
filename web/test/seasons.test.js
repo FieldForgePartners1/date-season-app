@@ -198,3 +198,72 @@ test('edit: remove and put back; the last date cannot be removed; opened dates a
   assert.equal(opened.ok, false);
   assert.match(opened.errors[0], /locked/);
 });
+
+// ---------- clue sequences ----------
+const { cipherFor, KINDS, stageTimes } = await import('../lib/cipher.js');
+const seq = () => { const s = season(); s.progress.opened = true; s.profile.clueStyle = 'sequence'; return s; };
+const decode = (c, n) => {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (c.kind === 'shift') return [...c.text].map((x) => A[(A.indexOf(x) - n + 26) % 26]).join('');
+  if (c.kind === 'mirror') return [...c.text].map((x) => A[25 - A.indexOf(x)]).join('');
+  return c.text.split(' · ').map((x) => A[Number(x) - 1]).reverse().join('');
+};
+
+test('cipher: every kind decodes back to the answer, and never shows it plainly', () => {
+  for (const date of ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06']) {
+    const c = cipherFor('POLAROID', date);
+    const n = Number(c.key.match(/stepped (\d+)/)?.[1] ?? 0);
+    assert.equal(decode(c, n), 'POLAROID', `${c.kind} on ${date}`);
+    assert.ok(!c.text.includes('POLAROID'));
+  }
+  assert.equal(Object.keys(KINDS).length, 3);
+});
+
+test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () => {
+  const t = stageTimes('2027-01-02', '18:00', 'America/Chicago');
+  assert.equal(t.cipher.toISOString(), '2026-12-31T13:00:00.000Z');
+  assert.equal(t.cryptic.toISOString(), '2027-01-02T13:00:00.000Z');
+  assert.equal(t.easy.toISOString(), '2027-01-02T21:00:00.000Z'); // 3pm Chicago
+  assert.equal(stageTimes('2027-01-02', '10:00', 'America/Chicago').easy.toISOString(), '2027-01-02T14:00:00.000Z'); // never before 8am
+  const s = seq();
+  const stage = (now) => coupleView(s, { now }).dates[0].stage;
+  assert.equal(stage(new Date('2026-12-31T12:59:00Z')), 'sealed');
+  assert.equal(stage(new Date('2026-12-31T13:01:00Z')), 'cipher');
+  assert.equal(stage(after), 'cryptic');
+  assert.equal(stage(new Date('2027-01-02T21:01:00Z')), 'easy');
+});
+
+test('sequence: the cipher stage shows only the code, never the clue, hint or answer', () => {
+  const v = coupleView(seq(), { now: new Date('2027-01-01T15:00:00Z') }).dates[0];
+  assert.equal(v.stage, 'cipher'); assert.ok(v.cipher.text);
+  assert.equal(v.clue, undefined); assert.equal(v.hint, undefined);
+  assert.ok(!JSON.stringify(v).includes('POLAROID'));
+  assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
+});
+
+test('sequence: cracking the code early scores 20 but keeps the place secret until 7am', async () => {
+  const s = seq();
+  const early = new Date('2027-01-01T15:00:00Z');
+  const r = await tryUnlock(s, '2027-01-02', 'polaroid', early);
+  assert.equal(r.ok, true); assert.equal(r.points, 20); assert.equal(r.early, true);
+  const v = coupleView(s, { now: early }).dates[0];
+  assert.equal(v.solved, true); assert.equal(v.unlocked, false); assert.equal(v.stops, undefined);
+  assert.equal(points(s), 20);
+  const later = coupleView(s, { now: after }).dates[0];
+  assert.equal(later.unlocked, true); assert.equal(later.stops[0].name, 'Secret Bistro');
+});
+
+test('sequence: buying the easy clue early in the cryptic stage drops the score to 5', async () => {
+  const s = seq();
+  assert.equal(await useHint(s, '2027-01-02', new Date('2027-01-01T15:00:00Z')), false); // not during the code stage
+  assert.equal(await useHint(s, '2027-01-02', after), true);
+  assert.equal(coupleView(s, { now: after }).dates[0].hint, 'camera');
+  await tryUnlock(s, '2027-01-02', 'POLAROID', after);
+  assert.equal(points(s), 5);
+});
+
+test('sequence: a date whose code has gone out is locked for editing', async () => {
+  const s = editable(); s.status = 'live'; s.profile.clueStyle = 'sequence';
+  const r = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'hint', value: 'x' }, { now: new Date('2027-01-01T15:00:00Z') });
+  assert.equal(r.ok, false); assert.match(r.errors[0], /coded message/);
+});

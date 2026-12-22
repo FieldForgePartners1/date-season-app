@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
 import PlannerDate from '../../../components/PlannerDate';
+import AboutUs from '../../../components/AboutUs';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
@@ -139,6 +140,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
             </div>
           )}
 
+          {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
           {v.opener && <div className="card" style={{ marginBottom: 16 }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
 
           <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>

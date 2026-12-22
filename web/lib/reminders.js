@@ -4,6 +4,7 @@
 // The text never names a place, a clue or an answer: a lock screen is not a secret.
 // Subscriptions live on the season (season.push.subs); sent reminders are recorded in season.push.sent,
 // so a reminder goes out once even if the cron job runs late or twice.
+import { stageTimes } from './cipher.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { opensAt } from './release.js';
 
@@ -35,11 +36,19 @@ export function dueReminders(season, dates, now = new Date()) {
       { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: `${day}'s clue arrives at 7am. No peeking until then.` },
       { kind: 'open', at: opensAt(d.date, tz), title: `${day}'s clue is open`, body: 'Solve it to find out where you are going.' },
     ];
+    if (season.profile.clueStyle === 'sequence') {
+      const t = stageTimes(d.date, d.start, tz);
+      items.push(
+        { kind: 'cipher', at: t.cipher, title: 'A coded message just arrived', body: `Crack it before ${day} for 20 points. It only gets easier from here.` },
+        { kind: 'easy', at: t.easy, title: `${day}'s easy clue is out`, body: 'Last chance. Still worth 5 points.' },
+      );
+      items[0].body = `${day}'s cryptic clue arrives at 7am. Cracked the code yet?`;
+    }
     for (const it of items) {
       const key = `${d.date}:${it.kind}`;
       if (sent[key]) continue;
       if (now < it.at || now - it.at > GRACE_MS) continue;
-      if (it.kind === 'open' && season.progress?.unlocked?.[d.date]) continue;
+      if (it.kind !== 'eve' && season.progress?.unlocked?.[d.date]) continue;
       out.push({ key, date: d.date, kind: it.kind, title: it.title, body: it.body });
     }
   }

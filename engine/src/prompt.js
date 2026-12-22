@@ -20,7 +20,8 @@ HARD RULES (a validator rejects any violation):
 7. Outdoor candidates (outdoor: true) must be finished by the date's sunset time.
 8. Never mention alcohol or drinking. Never plan anything involving firearms.
 9. Spice level is a ceiling: sweet = PG, flirty = PG-13 (teasing, suggestive at most). Write challenges at or below it.
-10. Challenges: 2-4 per date, each worth 2-10 points, doable on the date.
+10. Challenges: 2-4 per date, each worth 2-10 points, doable on the date. At least one per date is a capture challenge: a specific, playful photo or short video to take together at one of the stops (e.g. "Film 5 seconds of the steam rising off your cocoa", "Photo: recreate the pose on the nearest statue"). Mark it with "capture": "photo" or "video". Make them silly and specific, never generic ("take a selfie").
+15. If the couple's age ranges are given, pitch the activities, humour, pace and challenges to them. If moreOf or lessOf lists are given, they are what this couple told us after past dates: lean into moreOf, steer away from lessOf.
 11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
 12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the season, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
 13. Write all copy in the theme's voice and lean on its motifs. The mascot can appear in teasers as a character (it is the one leaving clues).
@@ -40,7 +41,7 @@ Reply with ONLY a JSON object, no prose, matching this shape:
       "hint": string,
       "clueAnswer": string,
       "keyword": string,
-      "challenges": [ { "text": string, "points": number } ],
+      "challenges": [ { "text": string, "points": number, "capture": "photo" | "video" | null } ],
       "bookingTasks": [ string ]
     }
   ],
@@ -58,6 +59,9 @@ export function userMessage(profile, shortlist) {
     difficulty: profile.difficulty ?? 'cryptic',
     keywords: profile.keywords ?? [],
     willSpendOn: profile.spendOn ?? null,
+    ...(profile.ages ? { ages: profile.ages } : {}),
+    ...(profile.moreOf?.length ? { moreOf: profile.moreOf } : {}),
+    ...(profile.lessOf?.length ? { lessOf: profile.lessOf } : {}),
     area: profile.home.label,
   };
   const dates = shortlist.dates

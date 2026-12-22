@@ -261,3 +261,16 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-size: .9375rem; box-shadow: 0 10px 30px -10px #0006; z-index: 60; max-width: min(92vw, 480px); animation: pop .25s ease-out; }
 .linkish:disabled { opacity: .5; cursor: default; }
 .alt:disabled { opacity: .55; cursor: default; background: transparent; }
+
+/* ---------- clue sequence ---------- */
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ladder li { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); text-align: center; line-height: 1.2; }
+.ladder li b { font-family: var(--serif); font-size: 1.15rem; }
+.ladder li span { font-size: .8125rem; font-weight: 600; }
+.ladder li small { font-size: .75rem; color: var(--muted); }
+.ladder li.now { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.ladder li.past { opacity: .45; }
+.cipher { padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.cipher-text { font-size: 1.5rem; letter-spacing: .18em; margin: 0 0 8px; word-break: break-word; }
+.agerow { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; }
+@media (max-width: 560px) { .agerow { grid-template-columns: 1fr; gap: 4px; } }

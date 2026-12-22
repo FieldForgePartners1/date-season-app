@@ -46,7 +46,7 @@ export default function StartWizard({ themes }) {
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows'],
-    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', spice: 'flirty',
+    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', clueStyle: 'sequence', spice: 'flirty',
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -183,6 +183,9 @@ export default function StartWizard({ themes }) {
           <div className="field"><label>Puzzle difficulty</label><div className="grid2">
             {[['easy', 'Easy', 'A friendly hint. Under a minute.'], ['cryptic', 'Cryptic', 'A riddle with a twist.'], ['hard', 'Hard', 'Anagrams, ciphers, hidden words.']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
           </div><p className="muted small" style={{ marginTop: 8 }}>Stuck on the night? Every clue has an easier hint, for a small points penalty.</p></div>
+          <div className="field"><label>How clues arrive</label><div className="grid2">
+            {[['sequence', 'A sequence (recommended)', 'Two days before: a coded message (20 pts). 7am on the day: a cryptic clue (10). A few hours before: an easy one (5).'], ['single', 'One clue', 'A single clue at 7am on the day (10 pts).']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
+          </div></div>
           <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>
         </>}
 
@@ -203,7 +206,7 @@ export default function StartWizard({ themes }) {
             <li>{f.mode === 'A' ? 'You plan; your partner is surprised.' : 'Both of you are surprised. Free, no bookings.'}</li>
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transport'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length} date{f.dates.length === 1 ? '' : 's'}: {f.dates.map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}.</li>
-            <li>Budget: {f.budget}{f.budget !== 'free' ? ` (${f.spendOn.length} kinds of spending)` : ''}. Puzzles: {f.difficulty}. Theme: {theme.name}.</li>
+            <li>Budget: {f.budget}{f.budget !== 'free' ? ` (${f.spendOn.length} kinds of spending)` : ''}. Puzzles: {f.difficulty}, {f.clueStyle === 'sequence' ? 'in a sequence' : 'one clue each'}. Theme: {theme.name}.</li>
           </ul>
           <p className="muted small">We will find open, well-rated places and real events for each night, write the clues, and check every stop before you see it. This takes a minute or two.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}

@@ -43,13 +43,14 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   async function guess(which, word) {
     const j = await call('unlock', { which, guess: word });
     if (!j) return;
-    if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'The season is open! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
+    if (j.ok && j.early) { react('wow', `Code cracked! +${j.points} points. The place stays secret until 7am on the day.`, 3200); setBurst((b) => b + 1); }
+    else if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'The season is open! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
     else if (j.reason === 'slow-down') react('oops', 'Whoa, lots of guesses. Take a breath and try again in a bit.');
-    else if (j.reason === 'not-open') react('think', 'Patience! That one opens on the morning of the date.');
+    else if (j.reason === 'not-open') react('think', v.sequence ? 'Patience! The coded message arrives two days before.' : 'Patience! That one opens on the morning of the date.');
     else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
   }
 
-  const next = v.dates.find((d) => !d.unlocked);
+  const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
     <main className="wrap">
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
@@ -81,7 +82,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
         <div className="stack">
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
           {v.dates.map((d) => (
-            <DateCard key={d.date} d={d} now={now} shake={shake === d.date} isNext={next?.date === d.date}
+            <DateCard key={d.date} d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onHint={async () => { const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
@@ -100,6 +101,35 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   );
 }
 
+const LADDER_NAMES = { cipher: 'code', cryptic: 'cryptic', easy: 'easy' };
+const weekday = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long' });
+// Times shown in the season's own time zone, so "7am" means 7am where the date happens.
+const whenLabel = (iso, now, tz) => {
+  const o = tz ? { timeZone: tz } : {};
+  const day = (d) => d.toLocaleDateString('en-CA', o);
+  const t = new Date(iso);
+  const days = Math.round((Date.parse(day(t)) - Date.parse(day(now))) / 864e5);
+  const time = t.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase();
+  return days === 0 ? `today ${time}` : days === 1 ? `tomorrow ${time}` : `${t.toLocaleDateString('en-US', { ...o, weekday: 'short' })} ${time}`;
+};
+
+// Hard to easy: the three steps of a date's puzzle, with what each is worth.
+function Ladder({ d, now, tz }) {
+  const steps = ['cipher', 'cryptic', 'easy'];
+  const at = steps.indexOf(d.solved ? d.solvedStage : d.stage);
+  return (
+    <ol className="ladder" aria-label="Clue steps, hardest first">
+      {steps.map((k, i) => (
+        <li key={k} className={i === at ? 'now' : i < at ? 'past' : ''} aria-current={i === at ? 'step' : undefined}>
+          <b>{d.stagePoints[k]}</b>
+          <span>{k === 'cipher' ? 'Code' : k === 'cryptic' ? 'Cryptic' : 'Easy'}</span>
+          <small>{i < at || (i === at && d.stage !== 'sealed') ? (i === at ? (d.solved ? 'solved' : 'now') : 'passed') : whenLabel(d.times[k], now, tz)}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function GuessForm({ onGuess, onFocus, label, length }) {
   const [w, setW] = useState('');
   const [busy, setBusy] = useState(false);
@@ -115,23 +145,38 @@ function GuessForm({ onGuess, onFocus, label, length }) {
   );
 }
 
-function DateCard({ d, now, shake, isNext, onGuess, onHint, onChallenge, onThink }) {
+function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onThink }) {
   const wait = !d.open ? countdown(d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)}</p>
-        {d.unlocked ? <span className="pill ok">Opened</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
+        {d.unlocked ? <span className="pill ok">Opened</span> : d.solved ? <span className="pill ok">Solved</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
 
-      {d.open && !d.unlocked && <>
-        <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>The clue</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>
-        {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>Hint:</strong> {d.hint}</p>
+      {d.sequence && !d.unlocked && <Ladder d={d} now={now} tz={tz} />}
+      {d.sequence && d.solved && !d.unlocked && (
+        <p className="note" style={{ margin: 0 }}>Solved at the {LADDER_NAMES[d.solvedStage]} stage, +{d.stagePoints[d.solvedStage]} points. Where you’re going unlocks at 7am {weekday(d.date)}. Keep {t12(d.start)} to {t12(d.end)} free.</p>
+      )}
+      {d.open && !d.solved && <>
+        {d.sequence && d.cipher && d.stage === 'cipher' && (
+          <div className="cipher">
+            <p className="eyebrow" style={{ margin: '0 0 6px' }}>Coded message · {d.cipher.name}</p>
+            <p className="cipher-text mono" aria-label="Coded answer">{d.cipher.text}</p>
+            <p className="small muted" style={{ margin: 0 }}>{d.cipher.key}</p>
+          </div>
+        )}
+        {d.clue && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>}
+        {d.sequence && d.cipher && d.stage !== 'cipher' && (
+          <details className="small"><summary>See the coded message again</summary><p className="mono" style={{ margin: '6px 0 2px' }}>{d.cipher.text}</p><p className="muted" style={{ margin: 0 }}>{d.cipher.key}</p></details>
+        )}
+        {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
+          : d.sequence ? (d.stage === 'cryptic' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Show the easy clue now (worth 5 instead of 10)</button>)
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
         <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} />
       </>}
-      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. The clue arrives at 7am that day.</p>}
+      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {d.sequence ? 'A coded message arrives two days before.' : 'The clue arrives at 7am that day.'}</p>}
 
       {d.unlocked && <>
         <div className="stack">{d.stops.map((s, i) => (
