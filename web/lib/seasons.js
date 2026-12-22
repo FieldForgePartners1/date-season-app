@@ -9,7 +9,7 @@ import {
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
-import { weatherNotes } from './weather.js';
+import { weatherNotes, wearNote, forecastFor7 } from './weather.js';
 import { isOpen, opensAt } from './release.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
@@ -133,7 +133,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
   const base = {
-    title: season.draft?.title ?? 'Your season',
+    title: season.draft?.title ?? 'Your dates',
     themeId: season.profile.theme,
     theme: { name: theme.name, palette: theme.palette, mascot: theme.mascot, confetti: theme.confetti, wrongAnswer: theme.wrongAnswer },
     mode: season.profile.mode,
@@ -146,6 +146,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d) => {
     const win = windowFor(season, d.date);
+    const wear = wearNote(forecastFor7(season, d.date, now));
     const seq = isSequence(season);
     const stage = preview ? (seq ? 'easy' : 'cryptic') : stageOf(season, d, now);
     const open = stage !== 'sealed';
@@ -157,6 +158,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       opensAt: opensAt(d.date, season.profile.timezone).toISOString(),
       teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
       solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
+      ...(wear ? { weather: wear } : {}),
     };
     if (seq) {
       const t = stageTimes(d.date, win.start, season.profile.timezone);
@@ -334,20 +336,22 @@ export function calendarFor(season, version) {
 }
 
 // Dates as the reminder job needs them: couple-visible dates with their time window.
-export const reminderDates = (season) => liveDates(season).map((d) => {
+export const reminderDates = (season, now = new Date()) => liveDates(season).map((d) => {
   const w = windowFor(season, d.date);
-  return { date: d.date, start: w.start, end: w.end };
+  const wear = wearNote(forecastFor7(season, d.date, now))?.text;
+  return { date: d.date, start: w.start, end: w.end, ...(wear ? { wear } : {}) };
 });
 
-export async function subscribe(season, sub) {
-  if (season.status !== 'live' || !addSubscription(season, sub)) return false;
+// list 'subs' = the couple's devices, 'plannerSubs' = the planner's.
+export async function subscribe(season, sub, list = 'subs') {
+  if (season.status !== 'live' || !addSubscription(season, sub, list)) return false;
   await store.put(season);
   await store.flag('push', season.id);
   return true;
 }
 
-export async function unsubscribe(season, endpoint) {
-  removeSubscription(season, String(endpoint ?? ''));
+export async function unsubscribe(season, endpoint, list = 'subs') {
+  removeSubscription(season, String(endpoint ?? ''), list);
   await store.put(season);
 }
 

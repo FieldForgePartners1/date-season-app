@@ -4,7 +4,8 @@ import * as webpushModule from 'web-push';
 const webpush = webpushModule.default ?? webpushModule;
 import { store } from '../../../../lib/store.js';
 import { reminderDates } from '../../../../lib/seasons.js';
-import { deliver } from '../../../../lib/reminders.js';
+import { deliver, deliverTo, plannerReminders } from '../../../../lib/reminders.js';
+import { refreshWeather, weatherNotes } from '../../../../lib/weather.js';
 import { json } from '../../../../lib/http.js';
 
 export const dynamic = 'force-dynamic';
@@ -24,11 +25,13 @@ export async function GET(req) {
   for (const id of await store.flagged('push')) {
     try {
       const s = await store.get(id);
-      if (!s?.push?.subs?.length || s.status !== 'live') continue;
+      if (!(s?.push?.subs?.length || s?.push?.plannerSubs?.length) || s.status !== 'live') continue;
       report.seasons++;
-      const r = await deliver(s, reminderDates(s), { send, now, url: `${origin}/s/${s.coupleToken}` });
-      if (r.due) await store.put(s);
-      report.sent += r.sent; report.dropped += r.dropped;
+      await refreshWeather(s, { now }); // cached for 3 hours; keeps the eve note and weather warnings current
+      const r = await deliver(s, reminderDates(s, now), { send, now, url: `${origin}/s/${s.coupleToken}` });
+      const pr = await deliverTo(s, 'plannerSubs', plannerReminders(s, weatherNotes(s, now), now), { send, now, url: `${origin}/p/${s.plannerToken}` });
+      if (r.due || pr.due) await store.put(s);
+      report.sent += r.sent + pr.sent; report.dropped += r.dropped + pr.dropped;
     } catch (e) { report.errors++; console.error('reminders', id, e?.message); }
   }
   return json(report);

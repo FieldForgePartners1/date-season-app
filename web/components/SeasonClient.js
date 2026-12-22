@@ -6,6 +6,7 @@ import Memories, { useMemories, PickFile, Feedback } from './Memories';
 import CoupleAsk from './CoupleAsk';
 import { useHold } from './AskMallow';
 import Nudges from './Nudges';
+import { RememberMe } from './Remember';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -59,6 +60,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
     <main className="wrap">
+      {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
       {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 7am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
 
@@ -166,6 +168,14 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onHint, onChallenge, onT
         {d.unlocked ? <span className="pill ok">Opened</span> : d.solved ? <span className="pill ok">Solved</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
+      {d.weather && (d.weather.text || d.weather.range) && !d.over && (
+        <p className={`wear ${d.weather.text ? 'heads-up' : ''}`}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {d.weather.kind === 'wet' ? <><path d="M3 12a9 9 0 0 1 18 0z" /><path d="M12 12v6a2 2 0 0 0 4 0" /></> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>}
+          </svg>
+          <span>{d.weather.range && <strong>{d.weather.range}. </strong>}{d.weather.text ?? 'Looks comfortable.'}</span>
+        </p>
+      )}
 
       {d.sequence && !d.unlocked && <Ladder d={d} now={now} tz={tz} />}
       {d.sequence && d.solved && !d.unlocked && (

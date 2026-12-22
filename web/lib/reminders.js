@@ -44,6 +44,7 @@ export function dueReminders(season, dates, now = new Date()) {
       );
       items[0].body = `${day}'s cryptic clue arrives at 7am. Cracked the code yet?`;
     }
+    if (d.wear) items[0].body += ` ${d.wear}`;
     for (const it of items) {
       const key = `${d.date}:${it.kind}`;
       if (sent[key]) continue;
@@ -66,28 +67,33 @@ export function cleanSubscription(sub) {
   } catch { return null; }
 }
 
-export function addSubscription(season, sub) {
+// list: 'subs' (the couple's devices) or 'plannerSubs' (the planner's devices).
+export function addSubscription(season, sub, list = 'subs') {
   const clean = cleanSubscription(sub);
   if (!clean) return false;
   season.push ??= { subs: [], sent: {} };
-  season.push.subs = [...season.push.subs.filter((s) => s.endpoint !== clean.endpoint), { ...clean, addedAt: new Date().toISOString() }].slice(-MAX_SUBS);
+  season.push.sent ??= {};
+  season.push[list] = [...(season.push[list] ?? []).filter((s) => s.endpoint !== clean.endpoint), { ...clean, addedAt: new Date().toISOString() }].slice(-MAX_SUBS);
   return true;
 }
 
-export function removeSubscription(season, endpoint) {
-  if (!season.push) return;
-  season.push.subs = season.push.subs.filter((s) => s.endpoint !== endpoint);
+export function removeSubscription(season, endpoint, list = 'subs') {
+  if (!season.push?.[list]) return;
+  season.push[list] = season.push[list].filter((s) => s.endpoint !== endpoint);
 }
 
 // Send the due reminders to every subscribed device. `send(sub, payload)` is web-push's sendNotification
 // (injected so tests never touch the network). Gone subscriptions (404/410) are dropped.
 export async function deliver(season, dates, { send, now = new Date(), url }) {
-  const due = dueReminders(season, dates, now);
-  if (!due.length || !season.push?.subs?.length) return { sent: 0, due: due.length, dropped: 0 };
+  return deliverTo(season, 'subs', dueReminders(season, dates, now), { send, now, url });
+}
+
+export async function deliverTo(season, list, due, { send, now = new Date(), url }) {
+  if (!due.length || !season.push?.[list]?.length) return { sent: 0, due: due.length, dropped: 0 };
   let sent = 0; const gone = new Set();
   for (const r of due) {
     const payload = JSON.stringify({ title: r.title, body: r.body, url, tag: r.key });
-    for (const sub of season.push.subs) {
+    for (const sub of season.push[list]) {
       if (gone.has(sub.endpoint)) continue;
       try { await send(sub, payload); sent++; } catch (e) {
         if (e?.statusCode === 404 || e?.statusCode === 410) gone.add(sub.endpoint);
@@ -95,6 +101,37 @@ export async function deliver(season, dates, { send, now = new Date(), url }) {
     }
     season.push.sent[r.key] = now.toISOString();
   }
-  season.push.subs = season.push.subs.filter((s) => !gone.has(s.endpoint));
+  season.push[list] = season.push[list].filter((s) => !gone.has(s.endpoint));
   return { sent, due: due.length, dropped: gone.size };
+}
+
+// The planner's reminders. Never on the couple's devices.
+//   book:    10am local, 5 days before, if the date has things to book (planner-plans mode only)
+//   weather: as soon as the 7-day re-check finds a problem with an outdoor stop (8am-9pm local only),
+//            while the date can still change. Once per date and kind of problem.
+// `notes` is weatherNotes(season, now) from weather.js.
+export const PLANNER_HOURS = [8, 21];
+export function plannerReminders(season, notes, now = new Date()) {
+  if (season.status !== 'live') return [];
+  const sent = season.push?.sent ?? {};
+  const tz = season.profile.timezone;
+  const out = [];
+  const localHour = (iso) => (now.getUTCHours() + (tz ? offsetFor(tz, iso) : 0) + 24) % 24;
+  for (const d of season.draft?.dates ?? []) {
+    if ((season.removed ?? []).some((r) => r.date === d.date)) continue;
+    const day = weekday(d.date);
+    const tasks = d.bookingTasks?.length ?? 0;
+    if (season.profile.mode !== 'B' && tasks) {
+      const at = eveAt(d.date, tz); at.setUTCDate(at.getUTCDate() - 4); at.setUTCHours(at.getUTCHours() - 8); // 10am, 5 days before
+      const key = `${d.date}:p-book`;
+      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s date: ${tasks} thing${tasks > 1 ? 's' : ''} to book`, body: 'Open your planner page to see what to book. Your partner sees nothing.' });
+    }
+    const w = notes[d.date];
+    if (w?.issue && !w.dismissed && !w.locked) {
+      const key = `${d.date}:p-weather:${w.issue.kind}`;
+      const h = localHour(d.date);
+      if (!sent[key] && h >= PLANNER_HOURS[0] && h < PLANNER_HOURS[1]) out.push({ key, date: d.date, kind: 'weather', title: `Weather check for ${day}`, body: `${w.issue.text}, and part of the date is outdoors. Tap to swap it or re-plan.` });
+    }
+  }
+  return out;
 }

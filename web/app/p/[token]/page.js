@@ -7,7 +7,15 @@ import { aiConfigured } from '../../../lib/ai.js';
 import { refreshWeather } from '../../../lib/weather.js';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Your dates · Mallow', robots: { index: false } };
+export async function generateMetadata({ params }) {
+  const { token } = await params;
+  return {
+    title: 'Your dates · Mallow', robots: { index: false },
+    manifest: `/p/${token}/manifest.webmanifest`, // "Add to Home Screen" opens this planner page
+    appleWebApp: { capable: true, title: 'Mallow', statusBarStyle: 'default' },
+    icons: { apple: '/apple-touch-icon.png' },
+  };
+}
 
 export default async function PlannerPage({ params }) {
   const { token } = await params;
@@ -19,7 +27,7 @@ export default async function PlannerPage({ params }) {
     <>
       <ThemeVars palette={theme.palette} />
       <PlannerClient token={token} initial={plannerView(s)} theme={{ id: s.profile.theme, name: theme.name, palette: theme.palette }}
-        devDraft={!aiConfigured() && process.env.NODE_ENV !== 'production'} />
+        devDraft={!aiConfigured() && process.env.NODE_ENV !== 'production'} pushKey={process.env.VAPID_PUBLIC_KEY ?? null} />
     </>
   );
 }

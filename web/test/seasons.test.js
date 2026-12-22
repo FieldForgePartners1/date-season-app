@@ -405,3 +405,30 @@ test('whole-day recipes exist and only suit long windows', async () => {
   for (const t of full) assert.ok(t.slots.reduce((m, x) => m + x.minutes, 0) >= 240, t.id);
   assert.ok(full.some((t) => t.mode.includes('B') && t.slots.some((x) => x.free)));
 });
+
+test('partner gets a what-to-bring note, planner gets weather and booking reminders', async () => {
+  const { wearNote } = await import('../lib/weather.js');
+  const { plannerReminders, dueReminders, eveAt } = await import('../lib/reminders.js');
+  assert.match(wearNote({ wet: true, rainMm: 4, highF: 60, lowF: 50 }).text, /umbrella/);
+  assert.match(wearNote({ wet: false, highF: 40, lowF: 28 }).text, /Freezing/);
+  assert.equal(wearNote({ wet: false, highF: 75, lowF: 60 }).text, null);
+  for (const f of [{ wet: true, highF: 60, lowF: 50 }, { wet: false, highF: 99, lowF: 80 }]) {
+    assert.doesNotMatch(wearNote(f).text, /outdoor|park|garden|walk/i, 'never hints at the plan');
+  }
+
+  const s = editable(); s.status = 'live'; s.push = { subs: [], sent: {} };
+  const d = s.draft.dates[0];
+  // The evening-before reminder carries the note.
+  const eve = new Date(eveAt(d.date, s.profile.timezone).getTime() + 30 * 6e4);
+  const due = dueReminders(s, [{ date: d.date, start: '18:00', end: '22:00', wear: 'Bring an umbrella.' }], eve);
+  assert.ok(due.some((r) => r.kind === 'eve' && /umbrella/.test(r.body)));
+
+  // Planner: a weather problem while the date can still change, once.
+  const notes = { [d.date]: { issue: { kind: 'wet', text: 'Rain or snow forecast' }, dismissed: false, locked: false } };
+  const noon = new Date(eveAt(d.date, s.profile.timezone).getTime() - 3 * 864e5 - 4 * 36e5); // 2pm local, 4 days before
+  const pr = plannerReminders(s, notes, noon);
+  assert.ok(pr.some((r) => r.kind === 'weather' && /outdoors/.test(r.body)));
+  s.push.sent[pr.find((r) => r.kind === 'weather').key] = 'x';
+  assert.ok(!plannerReminders(s, notes, noon).some((r) => r.kind === 'weather'));
+  assert.ok(!plannerReminders(s, { [d.date]: { ...notes[d.date], locked: true } }, noon).some((r) => r.kind === 'weather' && r.date === d.date && !s.push.sent[r.key]));
+});

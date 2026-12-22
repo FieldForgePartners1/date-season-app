@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
-import DatesStep, { nextWeekdays } from './DatesStep';
+import DatesStep, { nextWeekdays, localIso } from './DatesStep';
 import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
@@ -54,6 +54,28 @@ export default function StartWizard({ themes }) {
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+
+  // Answers are saved on this phone as they go, so leaving halfway isn't starting over.
+  const [resumed, setResumed] = useState(false);
+  const loaded = useRef(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('mallow:signup') || 'null');
+      if (saved?.f && Date.now() - (saved.at ?? 0) < 30 * 864e5) {
+        const today = localIso(new Date());
+        const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
+        setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.length ? dates : x.dates }));
+        setStep(Math.min(Number(saved.step) || 0, 3));
+        setResumed(true);
+      }
+    } catch { /* nothing saved */ }
+    loaded.current = true;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!loaded.current) return;
+    try { localStorage.setItem('mallow:signup', JSON.stringify({ f, step, at: Date.now() })); } catch { /* private mode */ }
+  }, [f, step]);
+  const startFresh = () => { try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ } window.location.reload(); };
   const theme = useMemo(() => themes.find((t) => t.id === f.theme), [themes, f.theme]);
 
   // Look the town up as they type (debounced), so they see which one we found.
@@ -93,6 +115,7 @@ export default function StartWizard({ themes }) {
       const j = await res.json();
       if (!res.ok) { setErrors(j.error ?? ['Something went wrong.']); setBusy(false); return; }
       await fetch(`/api/p/${j.plannerToken}/generate`, { method: 'POST' });
+      try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ }
       router.push(`/p/${j.plannerToken}`);
     } catch (e) { setErrors([e.message]); setBusy(false); }
   }
@@ -115,6 +138,7 @@ export default function StartWizard({ themes }) {
         <span className="muted small">Step {step + 1} of {STEPS.length}: {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      {resumed && <p className="note small" role="status" style={{ marginTop: -12, marginBottom: 20 }}>Picked up where you left off. <button type="button" className="linkish" onClick={startFresh}>Start fresh</button></p>}
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 24, flexWrap: 'nowrap' }}>
         <Mascot theme={f.theme} palette={theme.palette} interactive
           mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 1 && placeState === 'looking' ? 'think' : step === 1 && placeState === 'found' ? 'wow' : step === 1 && placeState === 'missing' ? 'oops' : 'idle'} />

@@ -6,6 +6,8 @@ import PlannerDate from '../../../components/PlannerDate';
 import AboutUs from '../../../components/AboutUs';
 import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
+import Nudges from '../../../components/Nudges';
+import { RememberMe, forget } from '../../../components/Remember';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
@@ -16,7 +18,7 @@ const STATUS = {
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
-export default function PlannerClient({ token, initial, theme, devDraft }) {
+export default function PlannerClient({ token, initial, theme, devDraft, pushKey }) {
   const [v, setV] = useState(initial);
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState('');
@@ -74,6 +76,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
 
   return (
     <main className="wrap wide">
+      <RememberMe kind="planner" token={token} title={v.title || theme.name} label={v.names?.partner ? `with ${v.names.partner}` : ''} />
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
         <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
@@ -133,11 +136,12 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
                 <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => { navigator.clipboard.writeText(coupleUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
-              <p className="small muted" style={{ margin: 0 }}>Block the evenings now: subscribe both your calendars. Subscribed calendars update by themselves when you change a date here. Your partner's version says only "somewhere secret".</p>
+              <p className="small muted" style={{ margin: 0 }}>Block the time now: subscribe both your calendars. Subscribed calendars update by themselves when you change a date here. Your partner's version says only "somewhere secret".</p>
               <div className="row">
                 <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>Calendar for {v.surprised ? 'both of you' : 'your partner'}</a>
                 {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>Your calendar (with places and bookings)</a>}
               </div>
+              <Nudges token={token} pushKey={pushKey} who="planner" />
             </div>
           ) : (
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
@@ -183,7 +187,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
             <button type="button" className="btn ghost small" style={{ color: '#b42318', borderColor: '#b42318' }} onClick={async () => {
               if (!window.confirm('Delete all of these dates for both of you? This can’t be undone.')) return;
               const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
-              if ((await r.json()).ok) window.location.href = '/?deleted=1'; else setToast('Could not delete. Try again.');
+              if ((await r.json()).ok) { forget(token); forget(v.coupleToken); window.location.href = '/?deleted=1'; } else setToast('Could not delete. Try again.');
             }}>Delete for good</button>
           </details>
           {toast && <div className="toast" role="status">{toast}</div>}

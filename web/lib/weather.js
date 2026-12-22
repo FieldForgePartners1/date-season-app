@@ -68,3 +68,21 @@ export async function dismissWeather(season, date, kind) {
   await store.put(season);
   return { ok: true };
 }
+
+// What to wear or bring, safe for the surprised partner: never names a place or says what's outdoors.
+export function wearNote(f) {
+  if (!f) return null;
+  const range = f.lowF != null && f.highF != null ? `${f.lowF}–${f.highF}°F` : null;
+  if (f.wet) return { kind: 'wet', range, text: 'Rain or snow is forecast. Bring an umbrella and shoes that don’t mind puddles.' };
+  if (f.lowF != null && f.lowF <= 32) return { kind: 'cold', range, text: `Freezing, down to ${f.lowF}°F. Wrap up: layers, hats and gloves.` };
+  if (f.highF != null && f.highF >= 95) return { kind: 'hot', range, text: `Hot, up to ${f.highF}°F. Bring water, sunscreen and a hat.` };
+  if (f.lowF != null && f.lowF <= 45) return { kind: 'chilly', range, text: 'Chilly. Bring a warm jacket.' };
+  return { kind: 'fine', range, text: null };
+}
+
+// The cached forecast for one date, only if it's within the next 7 days.
+export function forecastFor7(season, date, now = new Date()) {
+  const a = daysUntil(date, now);
+  if (a < -0.5 || a > AHEAD_DAYS + 0.5) return null;
+  return season.weatherCheck?.byDate?.[date] ?? null;
+}
