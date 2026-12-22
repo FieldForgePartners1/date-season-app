@@ -376,3 +376,5 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .closer .muted { color: color-mix(in srgb, var(--bg) 72%, transparent); }
 @media (min-width: 760px) { .closer { grid-template-columns: 1fr auto; } }
 .foot { margin-top: 40px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.psec.weather { margin: 10px -16px 4px; padding: 14px 16px; background: color-mix(in srgb, #FFF1CC 70%, var(--card)); border-bottom: 0; }
+.weather-banner { margin: 0 0 12px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, #FFF1CC 80%, var(--card)); color: #5c3f00; font-size: .9375rem; }

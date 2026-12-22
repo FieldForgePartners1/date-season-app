@@ -9,6 +9,7 @@ import {
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
+import { weatherNotes } from './weather.js';
 import { isOpen, opensAt } from './release.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
@@ -228,6 +229,8 @@ export function plannerView(season) {
     }),
     removed: (season.removed ?? []).map((date) => { const w = windowFor(season, date) ?? {}; return { date, start: w.start, end: w.end, template: w.templateName }; }),
     canRewrite: !!completion(),
+    // In both-surprised mode the planner doesn't see places either, so the weather note names none.
+    weather: Object.fromEntries(Object.entries(weatherNotes(season)).map(([k, w]) => [k, surprised ? { ...w, outdoor: w.outdoor.map(({ i }) => ({ i })) } : w])),
     opener: surprised ? null : season.draft?.opener ?? null,
   };
 }

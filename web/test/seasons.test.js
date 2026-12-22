@@ -375,3 +375,25 @@ test('signup keeps "whose idea was this?" and the team page can count it', async
   const st = await signupStats();
   assert.equal(st.buyer['me-for-partner'] >= 1, true);
 });
+
+test('weather re-check flags an outdoor stop on a wet day within 7 days, and can be dismissed', async () => {
+  const { refreshWeather, weatherNotes, dismissWeather, issueFor } = await import('../lib/weather.js');
+  const s = editable(); s.id = 'wx1'; s.profile.home = { lat: 30.2, lng: -95.4, label: 'Town' };
+  const d0 = s.draft.dates[0];
+  const win = s.shortlist.dates.find((x) => x.date === d0.date);
+  const i = 0; const cur = win.slots[i].candidates.find((c) => c.key === d0.stops[i].venueId);
+  cur.outdoor = true;
+  const now = new Date(Date.parse(`${d0.date}T12:00:00Z`) - 4 * 864e5);
+  let calls = 0;
+  const fetchForecast = async (_h, dates) => { calls++; return Object.fromEntries(dates.map((x) => [x, { highF: 48, lowF: 39, rainMm: 12, wet: true }])); };
+  assert.equal(await refreshWeather(s, { now, fetchForecast }), true);
+  assert.equal(await refreshWeather(s, { now, fetchForecast }), false); // cached
+  assert.equal(calls, 1);
+  const w = weatherNotes(s, now)[d0.date];
+  assert.equal(w.issue.kind, 'wet'); assert.equal(w.daysAhead, 4); assert.equal(w.outdoor[0].name, cur.name);
+  await dismissWeather(s, d0.date, 'wet');
+  assert.equal(weatherNotes(s, now)[d0.date].dismissed, true);
+  assert.equal(issueFor({ highF: 99, lowF: 75, wet: false }).kind, 'hot');
+  assert.equal(issueFor({ highF: 40, lowF: 28, wet: false }).kind, 'cold');
+  assert.equal(issueFor({ highF: 70, lowF: 55, wet: false }), null);
+});

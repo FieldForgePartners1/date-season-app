@@ -1,0 +1,70 @@
+// Weather re-check for the next 7 days. Dates are planned weeks ahead, so the forecast at planning time is
+// often missing or wrong. Each time the planner page loads we look again (cached for 3 hours) and flag a date
+// when rain, snow, real heat or a freeze lands on a date with an outdoor stop. Fixes go through the normal
+// edit checks: swap the outdoor stop for an indoor one that fits, or re-plan the day with the new forecast.
+import { forecastFor } from '@date-season/engine/places';
+import { store } from './store.js';
+import { swapOptions, lockedReason } from './edits.js';
+
+export const AHEAD_DAYS = 7;
+const FRESH_MS = 3 * 36e5;
+
+export function issueFor(f) {
+  if (!f) return null;
+  if (f.wet) return { kind: 'wet', text: f.rainMm >= 10 ? 'Heavy rain or snow forecast' : 'Rain or snow forecast' };
+  if (f.highF != null && f.highF >= 95) return { kind: 'hot', text: `Very hot: up to ${f.highF}°F` };
+  if (f.lowF != null && f.lowF <= 32) return { kind: 'cold', text: `Freezing: down to ${f.lowF}°F` };
+  return null;
+}
+
+const daysUntil = (iso, now) => (Date.parse(`${iso}T12:00:00Z`) - now.getTime()) / 864e5;
+
+// What the planner page shows per date: { [date]: { forecast, issue, outdoor: [{ i, name, swapTo }], locked, dismissed } }
+export function weatherNotes(season, now = new Date()) {
+  const cache = season.weatherCheck?.byDate ?? {};
+  const out = {};
+  for (const d of season.draft?.dates ?? []) {
+    if ((season.removed ?? []).some((r) => r.date === d.date)) continue;
+    const ahead = daysUntil(d.date, now);
+    const f = cache[d.date];
+    if (!f || ahead < -0.5 || ahead > AHEAD_DAYS + 0.5) continue;
+    const win = season.shortlist?.dates?.find((x) => x.date === d.date);
+    const outdoor = (d.stops ?? []).map((st, i) => {
+      const c = win?.slots?.[i]?.candidates?.find((x) => x.key === st.venueId || x.venueId === st.venueId);
+      if (!c?.outdoor) return null;
+      const indoor = new Set((win.slots[i].candidates ?? []).filter((x) => !x.outdoor).map((x) => x.key));
+      const swapTo = swapOptions(season, d.date, i).find((o) => o.fits && indoor.has(o.key)) ?? null;
+      return { i, name: c.name, swapTo: swapTo && { key: swapTo.key, name: swapTo.name } };
+    }).filter(Boolean);
+    const issue = outdoor.length ? issueFor(f) : null;
+    out[d.date] = {
+      daysAhead: Math.max(0, Math.round(ahead)),
+      forecast: { highF: f.highF, lowF: f.lowF, wet: f.wet, rainMm: f.rainMm },
+      issue,
+      outdoor,
+      locked: !!lockedReason(season, d.date, now),
+      dismissed: !!issue && season.weatherDismissed?.[d.date] === issue.kind,
+    };
+  }
+  return out;
+}
+
+// Refresh the cached forecast when it's stale and a date is within reach. Saves only when it fetched.
+export async function refreshWeather(season, { now = new Date(), fetchForecast = forecastFor } = {}) {
+  const soon = (season.draft?.dates ?? []).map((d) => d.date).filter((iso) => { const a = daysUntil(iso, now); return a >= -0.5 && a <= AHEAD_DAYS + 0.5; });
+  if (!soon.length || !season.profile?.home) return false;
+  const at = Date.parse(season.weatherCheck?.at ?? 0);
+  if (now - at < FRESH_MS && soon.every((iso) => iso in (season.weatherCheck?.byDate ?? {}))) return false;
+  try {
+    const byDate = await fetchForecast(season.profile.home, soon, season.profile.timezone, { today: now });
+    season.weatherCheck = { at: now.toISOString(), byDate: { ...(season.weatherCheck?.byDate ?? {}), ...byDate } };
+    await store.put(season);
+    return true;
+  } catch { return false; } // the forecast is a nice-to-have; never break the page over it
+}
+
+export async function dismissWeather(season, date, kind) {
+  season.weatherDismissed = { ...(season.weatherDismissed ?? {}), [date]: kind };
+  await store.put(season);
+  return { ok: true };
+}

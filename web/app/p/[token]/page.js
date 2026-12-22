@@ -4,6 +4,7 @@ import { THEMES } from '@date-season/engine/themes';
 import PlannerClient from './PlannerClient';
 import ThemeVars from '../../../components/ThemeVars';
 import { aiConfigured } from '../../../lib/ai.js';
+import { refreshWeather } from '../../../lib/weather.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your dates · Mallow', robots: { index: false } };
@@ -12,6 +13,7 @@ export default async function PlannerPage({ params }) {
   const { token } = await params;
   const s = await byPlannerToken(token);
   if (!s) notFound();
+  await refreshWeather(s);
   const theme = THEMES[s.profile.theme];
   return (
     <>

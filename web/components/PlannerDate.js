@@ -14,8 +14,9 @@ function linkify(text) {
   return text.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">link</a> : p));
 }
 
-export default function PlannerDate({ d, surprised, canRewrite, onEdit, defaultOpen }) {
-  const [open, setOpen] = useState(defaultOpen);
+export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
+  const warn = w?.issue && !w.dismissed ? w.issue : null;
+  const [open, setOpen] = useState(defaultOpen || !!warn);
   const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState('');
@@ -53,6 +54,8 @@ export default function PlannerDate({ d, surprised, canRewrite, onEdit, defaultO
         <span className="pdate-title">{d.template}</span>
         <span className="pdate-tags">
           {!d.ok && <span className="pill bad">Needs a fix</span>}
+          {warn && <span className="pill warn">{warn.kind === 'wet' ? 'Rain likely' : warn.kind === 'hot' ? 'Very hot' : 'Freezing'}</span>}
+          {!warn && w?.forecast && <span className="pill">{w.forecast.lowF}–{w.forecast.highF}°F{w.forecast.wet ? ', wet' : ''}</span>}
           {locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
           {!locked && d.ok && tasks > 0 && <span className="pill warn">Book {tasks}</span>}
           {d.farTrip && <span className="pill">Day trip</span>}
@@ -62,6 +65,22 @@ export default function PlannerDate({ d, surprised, canRewrite, onEdit, defaultO
 
       {open && (
         <div className="pdate-body">
+          {warn && (
+            <section className="psec weather" aria-label="Weather warning">
+              <p style={{ margin: 0 }}><strong>{warn.text}</strong> <span className="muted">({w.forecast.lowF}–{w.forecast.highF}°F, {w.daysAhead === 0 ? 'today' : w.daysAhead === 1 ? 'tomorrow' : `in ${w.daysAhead} days`}).</span>{' '}
+                {surprised || !w.outdoor[0]?.name ? 'Part of this date is outdoors.' : `${w.outdoor.map((o) => o.name).join(' and ')} ${w.outdoor.length > 1 ? 'are' : 'is'} outdoors.`}</p>
+              {w.locked
+                ? <p className="small muted" style={{ margin: '6px 0 0' }}>Its clue is already out, so the plan can’t change now. A nudge to bring a jacket or umbrella might be wise.</p>
+                : <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                    {!surprised && w.outdoor.filter((o) => o.swapTo).map((o) => (
+                      <button key={o.i} type="button" className="btn small" disabled={!!busy} onClick={() => run({ kind: 'swap', stop: o.i, venueId: o.swapTo.key }, 'Checking…')}>Swap to {o.swapTo.name}</button>
+                    ))}
+                    {canRewrite && <button type="button" className={`btn small ${!surprised && w.outdoor.some((o) => o.swapTo) ? 'ghost' : ''}`} disabled={!!busy} onClick={() => run({ kind: 'move', newDate: d.date }, 'Re-planning for the weather… about a minute')}>Re-plan for the weather</button>}
+                    <button type="button" className="linkish small" disabled={!!busy} onClick={() => onDismissWeather?.(d.date, warn.kind)}>Keep it as planned</button>
+                  </div>}
+              {busy && <p className="small muted" style={{ margin: '8px 0 0' }}>{busy}</p>}
+            </section>
+          )}
           {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
           {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
 

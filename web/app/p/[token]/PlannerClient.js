@@ -63,6 +63,11 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
     } catch { return { ok: false, errors: ['Could not reach the server. Check your connection and try again.'] }; }
   };
 
+  const dismissWeather = async (date, kind) => {
+    const r = await fetch(`/api/p/${token}/weather`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, kind }) });
+    const j = await r.json(); if (j.view) setV(j.view);
+  };
+  const weatherWarnings = Object.entries(v.weather ?? {}).filter(([, w]) => w.issue && !w.dismissed && !w.locked);
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
   const busy = BUSY.includes(v.status);
@@ -152,9 +157,14 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
             <h2 style={{ margin: 0 }}>Dates</h2>
             <span className="small muted">Tap a date to change it.</span>
           </div>
+          {weatherWarnings.length > 0 && (
+            <p className="weather-banner" role="status">
+              <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => `${w.issue.text.toLowerCase()} on ${new Date(`${date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`).join('; ')}. Open the date below to swap or re-plan, or keep it as it is.
+            </p>
+          )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
+              <PlannerDate key={d.date} d={d} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
             ))}
           </div>
           {v.removed?.length > 0 && (
