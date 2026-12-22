@@ -156,20 +156,27 @@ export function maxPoints(season) {
   return liveDates(season).reduce((n, d) => n + (isSequence(season) ? STAGE_POINTS.cipher : UNLOCK_POINTS) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0) + guessOffs(season, d).length * GUESS_POINTS, 0);
 }
 
-export function points(season) {
+// Where the points came from, per date: the clue (by stage, minus hints), challenges, guess-offs.
+// points() is the sum, so the total and the breakdown can never disagree.
+export function pointsBreakdown(season) {
   const p = season.progress;
-  let total = 0;
-  for (const d of liveDates(season)) {
-    if (isSequence(season)) {
-      if (p.unlocked[d.date]) total += STAGE_POINTS[p.stage?.[d.date] ?? 'cryptic'] ?? 0;
-    } else {
-      if (p.unlocked[d.date]) total += UNLOCK_POINTS;
-      if (p.hints[d.date]) total -= HINT_COST;
+  const ids = players(season).map((x) => x.id);
+  return liveDates(season).map((d) => {
+    let clue = 0, guess = 0;
+    if (isSequence(season)) { if (p.unlocked[d.date]) clue = STAGE_POINTS[p.stage?.[d.date] ?? 'cryptic'] ?? 0; }
+    else { if (p.unlocked[d.date]) clue = UNLOCK_POINTS; if (p.hints[d.date]) clue -= HINT_COST; }
+    const done = (d.challenges ?? []).filter((c, i) => p.challenges[`${d.date}:${i}`]);
+    const challenges = done.reduce((n, c) => n + (c.points ?? 0), 0);
+    if (p.unlocked[d.date]) for (const g of guessOffs(season, d)) {
+      const rec = p.guessOffs?.[`${d.date}:${g.id}`];
+      if (winners(rec, g.kind === 'fact' ? g.answer : rec?.actual ?? null, ids)) guess += GUESS_POINTS;
     }
-    (d.challenges ?? []).forEach((c, i) => { if (p.challenges[`${d.date}:${i}`]) total += c.points; });
-  }
-  total += guessScore(season).pts;
-  return Math.max(0, total);
+    return { date: d.date, clue, challenges, challengesDone: done.length, challengesTotal: (d.challenges ?? []).length, guess, total: clue + challenges + guess,
+      stage: p.unlocked[d.date] ? p.stage?.[d.date] ?? null : null };
+  });
+}
+export function points(season) {
+  return Math.max(0, pointsBreakdown(season).reduce((n, x) => n + x.total, 0));
 }
 
 // What the couple's browser receives. preview=true lets the planner see it as if every clue were open.
@@ -188,6 +195,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     opener: { teaser: season.draft?.opener?.teaser ?? '' },
     points: points(season),
     maxPoints: maxPoints(season),
+    breakdown: pointsBreakdown(season),
     guessTally: guessScore(season).tally,
     favors: isGroup(season) ? null : favorView(season, guessScore(season).tally),
     players: players(season),
@@ -281,6 +289,7 @@ export function plannerView(season) {
     names: season.names,
     coupleToken: season.status === 'live' ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
+    toast: season.status === 'live' ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
     group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,

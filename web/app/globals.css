@@ -822,3 +822,20 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .env3d-face.back { visibility: hidden; transition: transform .8s cubic-bezier(.3,.7,.2,1), visibility 0s linear .3s; }
 .env3d-card[data-flipped] .env3d-face.back { visibility: visible; }
 .env3d-card[data-flipped] .env3d-face.front { visibility: hidden; transition: transform .8s cubic-bezier(.3,.7,.2,1), visibility 0s linear .3s; }
+
+/* Toast-o-meter */
+.toast-meter { display: grid; gap: 12px; margin-top: 12px; max-width: 640px; }
+.tm-head { display: flex; gap: 14px; align-items: center; }
+.tm-mallow { width: 56px; height: 56px; flex: none; display: grid; place-items: center; font-size: 1.5rem; border-radius: 18px;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--toast) 70%); box-shadow: inset 0 -4px 8px #0001, 0 1px 0 color-mix(in srgb, var(--ink) 12%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.tm-name { margin: 2px 0; font: 600 1.25rem/1.2 var(--serif); }
+.tm-ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.tm-ladder li { display: grid; gap: 4px; font-size: .72rem; line-height: 1.2; color: var(--muted); }
+.tm-ladder i { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); position: relative; overflow: hidden; }
+.tm-ladder li[data-state="past"] i, .tm-ladder li[data-state="now"] i { background: var(--toast); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
+.tm-ladder li[data-state="now"] span { color: var(--ink); font-weight: 700; }
+.tm-ladder i b { position: absolute; inset: 0 auto 0 0; background: var(--toast); }
+.tm-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.tm-table th, .tm-table td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.tm-table thead th { font-weight: 700; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+@media (max-width: 520px) { .tm-ladder span { font-size: .62rem; } .tm-table { font-size: .8rem; } }

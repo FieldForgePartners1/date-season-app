@@ -11,6 +11,7 @@ import { RememberMe } from './Remember';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import GuessOff from './GuessOff';
+import ToastMeter from './ToastMeter';
 import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
@@ -100,7 +101,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>
           <span><b>{v.points}</b>points</span>
         </div>}
-        {v.opened && <Rank points={v.points} max={v.maxPoints} />}
+        {v.opened && <ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} />}
         {v.opened && Object.values(v.guessTally ?? {}).some((x) => x > 0) && (
           <p className="small guess-tally">🏆 Guess-offs: {(v.players ?? []).map((p, i) => <span key={p.id}>{i ? ' · ' : ''}<b>{p.name} {v.guessTally[p.id] ?? 0}</b></span>)}</p>)}
       </header>
@@ -316,16 +317,6 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
 }
 
 // How toasted Mallow is: the couple's rank this month and how far to the next one.
-function Rank({ points, max }) {
-  const r = rankFor(points, max);
-  return (
-    <div className="rank" aria-label={`Rank: ${r.name}`}>
-      <div className="rank-row"><span className="rank-name">{r.emoji} {r.name}</span>
-        <span className="small muted">{r.next ? `${r.toNext} pts to ${r.next.name}` : r.line}</span></div>
-      <div className="rank-track" aria-hidden="true">{RANKS.map((x, i) => <i key={x.name} data-on={i <= r.index || undefined} style={i === r.index + 1 ? { '--fill': `${r.pct}%` } : undefined} />)}</div>
-    </div>
-  );
-}
 
 // Preview banner: stays pinned so Back to planning is always one tap away, and says plainly which link to send.
 function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz, v }) {

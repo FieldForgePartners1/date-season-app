@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { words } from '../../../lib/labels';
+import ToastMeter from '../../../components/ToastMeter';
 import Brand from '../../../components/Brand';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
@@ -203,6 +204,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           )}
           <div style={{ marginTop: 24 }} />
+          {v.toast && <section className="card stack" style={{ marginBottom: 16 }}>
+            <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
+            <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
+          </section>}
           {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
           {v.opener && <div className="card" style={{ margin: '16px 0' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
