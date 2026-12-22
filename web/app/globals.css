@@ -1,6 +1,6 @@
 :root {
   --bg: #FFF8F3; --ink: #2B1A22; --accent: #D9466F; --soft: #FFD9E0;
-  --card: color-mix(in srgb, #fff 82%, var(--bg)); --line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --card: #fff; --line: color-mix(in srgb, var(--ink) 11%, transparent);
   --muted: color-mix(in srgb, var(--ink) 70%, transparent);
   --serif: "Fraunces Variable", "Iowan Old Style", Palatino, Georgia, serif;
   --sans: "Figtree Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -14,18 +14,21 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  font-family: var(--sans); color: var(--ink); background: var(--bg);
+  font-family: var(--sans); color: var(--ink);
   min-height: 100dvh; line-height: 1.55; -webkit-font-smoothing: antialiased; font-size: 1.0625rem;
-  transition: background .6s ease, color .6s ease;
-  background-image:
-    radial-gradient(1200px 600px at 85% -10%, color-mix(in srgb, var(--soft) 70%, transparent), transparent 70%),
-    radial-gradient(900px 500px at -10% 110%, color-mix(in srgb, var(--soft) 45%, transparent), transparent 70%);
-  background-repeat: no-repeat;
+  transition: background-color .6s ease, color .6s ease;
+  /* Clean, light base (the theme colour, mostly white) with one soft glow of the theme behind the top of the page. */
+  background-color: color-mix(in srgb, var(--bg) 45%, #fff);
 }
-/* paper grain: quiet texture so flat surfaces don't feel sterile */
 body::before {
-  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .35; mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  content: ""; position: fixed; inset: 0 0 auto 0; height: min(78vh, 720px); pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(60% 70% at 18% 0%, color-mix(in srgb, var(--soft) 75%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 88% 8%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%),
+    radial-gradient(40% 50% at 55% -10%, color-mix(in srgb, var(--soft) 55%, #fff), transparent 70%);
+  filter: blur(8px);
+  -webkit-mask-image: linear-gradient(#000 35%, transparent);
+          mask-image: linear-gradient(#000 35%, transparent);
 }
 main, header, footer { position: relative; z-index: 1; }
 html { scroll-behavior: smooth; }
@@ -239,16 +242,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .cal-key .k:first-child { margin-left: 0; }
 .cal-key .k.on { background: var(--accent); }
 .cal-key .k.busy { background: color-mix(in srgb, var(--ink) 15%, transparent); }
-.picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.picked { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .picked li { border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px; background: #fff; }
-.picked-row { display: flex; align-items: center; gap: 10px; }
 .picked-date { font-weight: 600; flex: 1; white-space: nowrap; }
-.picked-row select { width: 9.5rem; flex: none; min-height: 40px; padding: 6px 32px 6px 10px; }
 .x { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--muted); cursor: pointer; }
 .x:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
-.picked-custom { display: flex; gap: 10px; margin: 8px 0 2px; }
-.picked-custom label { flex: 1; font-weight: 500; font-size: .875rem; margin: 0; }
-.picked-custom input { margin-top: 4px; }
 
 /* ---------- planner dates ---------- */
 .pdates { display: grid; gap: 10px; }
@@ -389,3 +387,29 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .welcome-back li a { font-weight: 600; }
 .welcome-back li .muted { grid-column: 1; }
 .welcome-back li button { grid-column: 2; grid-row: 1 / span 2; }
+
+/* Time-of-day colours: the same in every theme, so morning always looks like morning. */
+:root { --slot-morning: #F2B33D; --slot-afternoon: #EE7B4F; --slot-evening: #4A4FB0; --slot-day: #1F9A8A; }
+[data-slot="morning"] { --slot: var(--slot-morning); --slot-ink: #3d2800; }
+[data-slot="afternoon"] { --slot: var(--slot-afternoon); --slot-ink: #fff; }
+[data-slot="evening"] { --slot: var(--slot-evening); --slot-ink: #fff; }
+[data-slot="day"] { --slot: var(--slot-day); --slot-ink: #fff; }
+.slot-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--slot); flex: none; }
+.seg.slots button { display: grid; justify-items: center; gap: 2px; }
+.seg.slots button .slot-dot { margin-bottom: 2px; }
+.seg.slots button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--slot), 0 4px 14px -8px var(--slot); }
+.cal-day[data-state="on"][data-slot] { background: var(--slot); color: var(--slot-ink); }
+
+.picked li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border-left: 4px solid var(--slot); min-height: 44px; }
+.picked li .picked-date { flex: 1; min-width: 0; }
+.picked-time { border: 0; background: color-mix(in srgb, var(--slot) 14%, #fff); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 500 .9375rem var(--sans); cursor: pointer; white-space: nowrap; min-height: 36px; }
+.picked-time:hover { background: color-mix(in srgb, var(--slot) 24%, #fff); }
+.picked-times { display: flex; align-items: center; gap: 6px; flex: none; }
+.picked-times input { width: 6.6rem; min-height: 36px; padding: 4px 6px; font-size: .9375rem; }
+.x.done { color: var(--slot); font-size: 1.15rem; font-weight: 700; }
+.picked li .picked-date { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .picked-times { gap: 3px; } .picked-times input { width: 5.4rem; padding: 4px 2px; font-size: .875rem; } .picked li .slot-dot { display: none; } .picked li { gap: 6px; padding-left: 10px; } }
+.chip.hinted { display: inline-grid; justify-items: start; text-align: left; padding-top: 8px; padding-bottom: 8px; line-height: 1.2; gap: 2px; }
+.chip-hint { font-size: .75rem; font-weight: 400; opacity: .7; }
+.followups { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--soft) 30%, #fff); }
+.followups label { display: grid; gap: 4px; font-weight: 500; margin: 0; }

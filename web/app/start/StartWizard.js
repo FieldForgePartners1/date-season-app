@@ -7,7 +7,21 @@ import DatesStep, { nextWeekdays, localIso } from './DatesStep';
 import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
-const SPEND = [['restaurants', 'Restaurants'], ['coffee-dessert', 'Coffee & dessert'], ['movies', 'Movies'], ['museums', 'Museums'], ['shows', 'Shows & concerts'], ['activities', 'Activities'], ['shopping', 'Shopping']];
+// [id, label, examples]. Examples answer "where would Topgolf go?" without a separate help page.
+const SPEND = [
+  ['restaurants', 'Restaurants', 'dinner, lunch'],
+  ['coffee-dessert', 'Coffee & dessert', 'cafés, bakeries'],
+  ['drinks', 'Drinks out', 'cocktail bars, wineries, breweries'],
+  ['activities', 'Games & competition', 'Topgolf, bowling, axe throwing, escape rooms'],
+  ['active', 'Get moving', 'climbing, go-karts, kayaks, skating'],
+  ['classes', 'Classes', 'pottery, cooking, dance'],
+  ['shows', 'Shows & concerts', 'theater, comedy, live music'],
+  ['movies', 'Movies', 'cinema'],
+  ['museums', 'Museums', 'museums, galleries'],
+  ['attractions', 'Big days out', 'zoo, aquarium, boat tours'],
+  ['wellness', 'Spa & unwind', 'day spa, sauna'],
+  ['shopping', 'Shopping', 'markets, vintage'],
+];
 const STEPS = ['Who', 'Where', 'When', 'Spending', 'You two', 'Theme', 'Review'];
 
 
@@ -19,7 +33,11 @@ function Choice({ on, onClick, title, children }) {
 }
 function Chips({ options, value, onChange }) {
   const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
-  return <div className="chips">{options.map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={value.includes(v)} onClick={() => toggle(v)}>{l}</button>)}</div>;
+  return <div className="chips">{options.map(([v, l, hint]) => (
+    <button type="button" key={v} className={`chip${hint ? ' hinted' : ''}`} aria-pressed={value.includes(v)} onClick={() => toggle(v)}>
+      {l}{hint && <span className="chip-hint">{hint}</span>}
+    </button>
+  ))}</div>;
 }
 function TagInput({ value, onChange, placeholder, max = 8 }) {
   const [draft, setDraft] = useState('');
@@ -49,7 +67,7 @@ export default function StartWizard({ themes }) {
     mode: 'A', plannerName: '', partnerName: '', buyer: '',
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
     dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
-    budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows'],
+    budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
     interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
     theme: themes[0].id,
   }));

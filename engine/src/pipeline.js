@@ -11,7 +11,7 @@ import { firecrawlCredits } from './firecrawl.js';
 
 export { geocode, THEMES, seasonIcs, validateSeason };
 
-const SPEND = ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows', 'activities', 'shopping'];
+const SPEND = ['restaurants', 'coffee-dessert', 'drinks', 'movies', 'museums', 'shows', 'activities', 'active', 'classes', 'wellness', 'attractions', 'shopping'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 

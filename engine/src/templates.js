@@ -7,7 +7,8 @@
 // slot.free: the stop itself costs nothing (allowed as a required stop in mode B).
 // slot.optionalSpend: a place where the couple MAY choose to spend (coffee, food).
 // slot.spend: what kind of spending the stop involves, matched against profile.spendOn:
-//   restaurants | coffee-dessert | movies | museums | shows | activities | shopping
+//   restaurants | coffee-dessert | drinks | movies | museums | shows | shopping
+//   activities (games & competition) | active (climbing, karts, kayaks) | classes | wellness | attractions (zoo, aquarium)
 
 export const TEMPLATES = [
   {
@@ -100,6 +101,90 @@ export const TEMPLATES = [
     slots: [
       { role: 'gather the picnic', categories: ['farmers_market', 'market', 'gourmet_grocery_store'], minutes: 40, optionalSpend: true, spend: 'restaurants' },
       { role: 'picnic spot', categories: ['park', 'garden', 'botanical_garden'], minutes: 75, free: true },
+    ],
+  },
+  // Paid experiences. Each needs its spending kind ticked ("We're happy to pay for"), so nobody gets
+  // a winery or a spa they didn't sign up for.
+  {
+    id: 'friendly-rivalry',
+    name: 'Friendly rivalry, then the loser buys the drinks',
+    mode: ['A'],
+    interests: ['games', 'active', 'puzzles'],
+    minBudget: 'mid',
+    slots: [
+      // Axe-throwing venues are listed under amusement centers on Google Maps.
+      { role: 'the match', categories: ['golf_driving_range', 'indoor_golf_driving_range', 'amusement_center', 'laser_tag_center', 'pool_hall', 'video_arcade'], minutes: 75, spend: 'activities' },
+      { role: 'loser buys', categories: ['cocktail_bar', 'brewery', 'wine_bar', 'sports_bar'], minutes: 50, spend: 'drinks' },
+    ],
+  },
+  {
+    id: 'escape-then-dinner',
+    name: 'Escape room, then dinner to argue about the clues',
+    mode: ['A'],
+    interests: ['puzzles', 'games'],
+    minBudget: 'mid',
+    slots: [
+      { role: 'escape room', categories: ['escape_room_center'], minutes: 75, spend: 'activities' },
+      { role: 'debrief dinner', categories: ['pizza_restaurant', 'american_restaurant', 'mexican_restaurant', 'ramen_restaurant', 'hamburger_restaurant'], minutes: 60, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'get-moving',
+    name: 'Get your heart rate up, then refuel',
+    mode: ['A'],
+    interests: ['active', 'outdoors', 'games'],
+    minBudget: 'low',
+    slots: [
+      { role: 'get moving', categories: ['rock_climbing_centre', 'go_kart_track', 'ice_skating_rink', 'roller_skating_rink', 'canoe_and_kayak_rental_service', 'pickleball_court'], minutes: 90, spend: 'active' },
+      { role: 'refuel', categories: ['hamburger_restaurant', 'taco_restaurant', 'sandwich_shop', 'pizza_restaurant', 'diner'], minutes: 45, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'make-something',
+    name: 'Make something together, then show it off over dessert',
+    mode: ['A'],
+    interests: ['arts', 'learning', 'food', 'romance'],
+    minBudget: 'mid',
+    slots: [
+      { role: 'the class', categories: ['pottery_classes', 'cooking_class', 'art_studio', 'dance_school'], minutes: 120, spend: 'classes' },
+      { role: 'show it off', categories: ['dessert_shop', 'ice_cream_shop', 'bakery', 'coffee_shop'], minutes: 35, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'tasting-flight',
+    name: 'A tasting flight and something to soak it up',
+    mode: ['A'],
+    interests: ['food', 'romance'],
+    minBudget: 'mid',
+    earliestStart: '12:00',
+    slots: [
+      { role: 'tasting', categories: ['winery', 'brewery', 'distillery', 'wine_bar'], minutes: 75, spend: 'drinks' },
+      { role: 'soak it up', categories: ['italian_restaurant', 'american_restaurant', 'barbecue_restaurant', 'pizza_restaurant'], minutes: 60, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'slow-down',
+    name: 'Spa time, then tea and nowhere to be',
+    mode: ['A'],
+    interests: ['romance'],
+    minBudget: 'high',
+    slots: [
+      { role: 'unwind', categories: ['day_spa', 'massage_spa', 'sauna'], minutes: 90, spend: 'wellness' },
+      { role: 'nowhere to be', categories: ['tea_house', 'coffee_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'big-day-attraction',
+    name: 'The big attraction, lunch, and a slow walk',
+    mode: ['A'],
+    fullDay: true,
+    interests: ['outdoors', 'learning', 'walking'],
+    minBudget: 'mid',
+    slots: [
+      { role: 'the big attraction', categories: ['zoo', 'aquarium', 'botanical_garden', 'observation_deck', 'boat_tour_agency'], minutes: 150, spend: 'attractions' },
+      { role: 'lunch', categories: ['american_restaurant', 'mexican_restaurant', 'italian_restaurant', 'seafood_restaurant', 'diner'], minutes: 60, optionalSpend: true, spend: 'restaurants' },
+      { role: 'slow walk', categories: ['park', 'garden', 'botanical_garden'], minutes: 45, free: true },
+      { role: 'sweet finish', categories: ['dessert_shop', 'ice_cream_shop', 'bakery'], minutes: 30, optionalSpend: true, spend: 'coffee-dessert' },
     ],
   },
   // Whole-day recipes: preferred when the window is 5.5 hours or more (an "All day" date), never squeezed into an evening.
