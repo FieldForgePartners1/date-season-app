@@ -7,7 +7,7 @@ export const metadata = {
   title: 'Mallow Dates',
   description: 'A month of dates, planned for you from real places near you, on both your calendars.',
   manifest: '/manifest.webmanifest',
-  openGraph: { title: 'Mallow Dates', description: 'A month of dates, planned for you.', images: [{ url: '/og.png?v=2', width: 1200, height: 630 }] },
+  openGraph: { title: 'Mallow Dates', description: 'A month of dates, planned for you.', images: [{ url: '/og.png?v=3', width: 1200, height: 630 }] },
   robots: { index: false }, // private pilot
 };
 export const viewport = { themeColor: '#D9466F', width: 'device-width', initialScale: 1 };
