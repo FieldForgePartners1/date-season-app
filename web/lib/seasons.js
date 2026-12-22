@@ -10,6 +10,7 @@ import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
 import { isOpen, opensAt } from './release.js';
+import { addSubscription, removeSubscription } from './reminders.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -230,6 +231,24 @@ export async function toggleChallenge(season, date, index) {
 export function calendarFor(season, version) {
   if (version === 'planner' && season.profile.mode === 'B') version = 'couple';
   return seasonIcs(season.profile, season.shortlist, season.draft, season.results, version);
+}
+
+// Dates as the reminder job needs them: couple-visible dates with their time window.
+export const reminderDates = (season) => liveDates(season).map((d) => {
+  const w = windowFor(season, d.date);
+  return { date: d.date, start: w.start, end: w.end };
+});
+
+export async function subscribe(season, sub) {
+  if (season.status !== 'live' || !addSubscription(season, sub)) return false;
+  await store.put(season);
+  await store.flag('push', season.id);
+  return true;
+}
+
+export async function unsubscribe(season, endpoint) {
+  removeSubscription(season, String(endpoint ?? ''));
+  await store.put(season);
 }
 
 export const byPlannerToken = (t) => store.byToken('plannerToken', t);

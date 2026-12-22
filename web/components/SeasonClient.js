@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Mascot from './Mascot';
 import Confetti from './Confetti';
+import Nudges from './Nudges';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -16,7 +17,7 @@ function countdown(iso, now) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export default function SeasonClient({ token, initial, preview = false, backHref }) {
+export default function SeasonClient({ token, initial, preview = false, backHref, pushKey }) {
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
   const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
@@ -52,7 +53,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   return (
     <main className="wrap">
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
-      {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 9am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
+      {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 7am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
 
       <header>
         <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name} season</p>
@@ -78,6 +79,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
         </section>
       ) : (
         <div className="stack">
+          {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
           {v.dates.map((d) => (
             <DateCard key={d.date} d={d} now={now} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
@@ -129,7 +131,7 @@ function DateCard({ d, now, shake, isNext, onGuess, onHint, onChallenge, onThink
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
         <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} />
       </>}
-      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. The clue arrives at 9am that day.</p>}
+      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. The clue arrives at 7am that day.</p>}
 
       {d.unlocked && <>
         <div className="stack">{d.stops.map((s, i) => (

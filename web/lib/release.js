@@ -1,8 +1,8 @@
-// When does a date's clue open? 9:00 local time on the day of the date (the morning reveal),
+// When does a date's clue open? 7:00 local time on the day of the date (the morning reveal),
 // so the surprised partner can't solve the whole season on day one.
 import { offsetFor } from '@date-season/engine/tz';
 
-export const RELEASE_HOUR = 9;
+export const RELEASE_HOUR = 7;
 
 export function opensAt(isoDate, timezone) {
   const offset = timezone ? offsetFor(timezone, isoDate) : 0;

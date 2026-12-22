@@ -18,9 +18,16 @@ Curated date "seasons" for couples: themed date nights hidden behind cryptic clu
    invented, closed, too far, after dark, leaking the answer, or missing tickets, and the AI gets one retry with the errors.
 3. **Planner review** (`/p/<secret>`): every stop, answer and booking task (mode A), or status only (mode B).
    Only dates that pass every check can be shared.
-4. **Couple** (`/s/<secret>`): solve the opener, then each date's clue opens at 9am local on the day. The right word
+4. **Couple** (`/s/<secret>`): solve the opener, then each date's clue opens at 7am local on the day. The right word
    reveals the plan; hints cost 2 points; challenges earn points. Answers and venues never reach the browser early.
 5. **Calendar**: couple version ("somewhere secret") and planner version (places, bookings), DST-correct.
+
+### Reminders
+Each partner can tap **Nudge this phone** on the couple page. They then get a push at 6pm the evening before each
+date and when its clue opens at 7am (local time). The text never names a place, clue or answer. A Vercel cron job
+(`web/vercel.json`, every 15 minutes) sends them; it needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+and `CRON_SECRET`. On iPhone, push works only after the season is added to the Home Screen (iOS 16.4+); the page
+walks people through it.
 
 ## Run it
 

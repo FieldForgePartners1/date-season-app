@@ -4,7 +4,7 @@ import Mascot from '../components/Mascot';
 const STEPS = [
   ['Tell us your nights', 'Which evenings you are both free, how far you will drive, what you love and what you will spend on.'],
   ['We plan from real places', 'Every stop is open that night, well reviewed and close to the next. One longer day trip a month at most.'],
-  ['Each date arrives as a riddle', 'The clue opens at 9am on the day. Solve it to see where you are going. Easy, cryptic or properly hard.'],
+  ['Each date arrives as a riddle', 'The clue opens at 7am on the day. Solve it to see where you are going. Easy, cryptic or properly hard.'],
 ];
 
 export default function Home() {

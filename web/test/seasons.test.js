@@ -29,14 +29,14 @@ function season(mode = 'A') {
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
 }
-const before = new Date('2027-01-02T14:59:00Z'); // 8:59am Chicago
-const after = new Date('2027-01-02T15:01:00Z');  // 9:01am Chicago
+const before = new Date('2027-01-02T12:59:00Z'); // 6:59am Chicago
+const after = new Date('2027-01-02T13:01:00Z');  // 7:01am Chicago
 
 test('the couple never receives answers, venues or booking tasks before unlocking', () => {
   const s = season(); s.progress.opened = true;
   const text = JSON.stringify(coupleView(s, { now: after }));
   for (const secret of ['POLAROID', 'MITTENS', 'Secret Bistro', 'Book Secret']) assert.ok(!text.includes(secret), secret);
-  assert.ok(text.includes('DIAL POOR')); // clue is open after 9am
+  assert.ok(text.includes('DIAL POOR')); // clue is open after 7am
   assert.ok(!JSON.stringify(coupleView(s, { now: before })).includes('DIAL POOR')); // not before
 });
 
@@ -45,7 +45,7 @@ test('failed dates are never shown to the couple', () => {
   assert.deepEqual(coupleView(s, { now: after }).dates.map((d) => d.date), ['2027-01-02']);
 });
 
-test('a date cannot be unlocked before 9am on the day, even with the right word', async () => {
+test('a date cannot be unlocked before 7am on the day, even with the right word', async () => {
   const s = season(); await store.put(s);
   assert.equal((await tryUnlock(s, '2027-01-02', 'polaroid', before)).reason, 'not-open');
   assert.equal((await tryUnlock(s, '2027-01-02', 'Pola-roid!', after)).ok, true); // case and punctuation forgiven
@@ -88,4 +88,59 @@ test('nothing is visible or unlockable until the planner approves', async () => 
   const s = season(); s.status = 'ready'; await store.put(s);
   assert.deepEqual(coupleView(s, { now: after }).dates, []);
   assert.equal((await tryUnlock(s, 'opener', 'MITTENS', after)).reason, 'not-live');
+});
+
+// ---------- reminders ----------
+const { reminderDates, subscribe } = await import('../lib/seasons.js');
+const { dueReminders, deliver, cleanSubscription } = await import('../lib/reminders.js');
+const SUB = (n = 1) => ({ endpoint: `https://push.example.com/send/abc${n}`, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } });
+
+test('reminders: 6pm the evening before, then at 7am when the clue opens, local time', () => {
+  const s = season(); const dates = reminderDates(s);
+  assert.deepEqual(dates.map((d) => d.date), ['2027-01-02']); // the failed date is never mentioned
+  assert.equal(dueReminders(s, dates, new Date('2027-01-01T23:59:00Z')).length, 0); // 5:59pm Chicago
+  const eve = dueReminders(s, dates, new Date('2027-01-02T00:05:00Z')); // 6:05pm Chicago, Jan 1
+  assert.deepEqual(eve.map((r) => r.kind), ['eve']);
+  assert.match(eve[0].title, /keep 6pm to 10pm free/);
+  assert.equal(dueReminders(s, dates, before).length, 0); // 6:59am: eve is too stale, clue not open yet
+  assert.deepEqual(dueReminders(s, dates, after).map((r) => r.kind), ['open']);
+  assert.equal(dueReminders(s, dates, new Date('2027-01-02T22:00:00Z')).length, 0); // 7h late: skipped
+});
+
+test('reminders never name the place, the clue, the hint, the teaser or the answer', () => {
+  const s = season(); const dates = reminderDates(s);
+  const text = JSON.stringify([...dueReminders(s, dates, new Date('2027-01-02T00:05:00Z')), ...dueReminders(s, dates, after)]);
+  for (const secret of ['POLAROID', 'MITTENS', 'Secret Bistro', '1 Main', 'DIAL POOR', 'camera', 'tease']) assert.ok(!text.includes(secret), secret);
+});
+
+test('reminders: none once a date is solved, none before approval', () => {
+  const s = season(); s.progress.unlocked['2027-01-02'] = 'x';
+  assert.equal(dueReminders(s, reminderDates(s), after).length, 0);
+  const r = season(); r.status = 'ready';
+  assert.equal(dueReminders(r, reminderDates(r), after).length, 0);
+});
+
+test('reminders go out once per device, and dead devices are dropped', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(await subscribe(s, SUB(1)), true);
+  assert.equal(await subscribe(s, SUB(2)), true);
+  assert.equal(await subscribe(s, SUB(2)), true); // same phone twice is still one
+  assert.equal(s.push.subs.length, 2);
+  assert.ok((await store.flagged('push')).includes('t1'));
+  const calls = [];
+  const send = async (sub, payload) => { calls.push([sub.endpoint, JSON.parse(payload)]); if (sub.endpoint.endsWith('abc2')) throw Object.assign(new Error('gone'), { statusCode: 410 }); };
+  const r1 = await deliver(s, reminderDates(s), { send, now: after, url: 'https://x/s/c' });
+  assert.deepEqual([r1.sent, r1.dropped], [1, 1]);
+  assert.equal(calls[0][1].url, 'https://x/s/c');
+  assert.equal(s.push.subs.length, 1);
+  const r2 = await deliver(s, reminderDates(s), { send, now: new Date(after.getTime() + 15 * 6e4), url: 'u' });
+  assert.equal(r2.sent, 0); // the next cron run does not repeat it
+});
+
+test('subscriptions are checked before they are stored', async () => {
+  assert.equal(cleanSubscription({ endpoint: 'http://push.example.com/x', keys: SUB().keys }), null);
+  assert.equal(cleanSubscription({ endpoint: 'https://push.example.com/x', keys: { p256dh: '<script>', auth: 'a' } }), null);
+  assert.equal(cleanSubscription('nonsense'), null);
+  const s = season(); s.status = 'ready';
+  assert.equal(await subscribe(s, SUB()), false); // not shared yet
 });

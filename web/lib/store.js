@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const DIR = path.join(process.cwd(), '.data', 'seasons');
+const FLAGS = path.join(process.cwd(), '.data', 'flags');
 
 const fileStore = {
   async put(season) {
@@ -22,6 +23,14 @@ const fileStore = {
       if (s[field] === token) return s;
     }
     return null;
+  },
+  // A small named index of season ids (e.g. 'push': seasons with reminder subscribers).
+  async flag(name, id) {
+    await mkdir(path.join(FLAGS, name), { recursive: true });
+    await writeFile(path.join(FLAGS, name, id), '');
+  },
+  async flagged(name) {
+    try { return await readdir(path.join(FLAGS, name)); } catch { return []; }
   },
 };
 
@@ -45,6 +54,13 @@ function supabaseStore(url, key) {
     },
     get: (id) => one(`id=eq.${encodeURIComponent(id)}`),
     byToken: (field, token) => one(`${field === 'plannerToken' ? 'planner_token' : 'couple_token'}=eq.${encodeURIComponent(token)}`),
+    async flag() {}, // the doc itself is the index here
+    async flagged(name) {
+      if (name !== 'push') return [];
+      const res = await fetch(`${base}?doc->push->subs=not.is.null&select=id`, { headers, cache: 'no-store' });
+      if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
+      return (await res.json()).map((r) => r.id);
+    },
   };
 }
 
@@ -82,6 +98,17 @@ function blobStore() {
       if (!/^[\w-]{10,64}$/.test(token)) return null;
       const ref = await read(`tokens/${kind(field)}/${token}.json`);
       return ref ? read(`seasons/${ref.id}.json`) : null;
+    },
+    async flag(name, id) { await write(`flags/${name}/${id}.json`, { id }); },
+    async flagged(name) {
+      const { list } = await blob();
+      const ids = []; let cursor;
+      do {
+        const page = await list({ prefix: `flags/${name}/`, cursor, limit: 1000 });
+        for (const b of page.blobs) ids.push(b.pathname.split('/').pop().replace(/\.json$/, ''));
+        cursor = page.hasMore ? page.cursor : undefined;
+      } while (cursor);
+      return ids;
     },
   };
 }

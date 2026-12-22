@@ -3,20 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
+import DatesStep, { nextWeekdays } from './DatesStep';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
 const SPEND = [['restaurants', 'Restaurants'], ['coffee-dessert', 'Coffee & dessert'], ['movies', 'Movies'], ['museums', 'Museums'], ['shows', 'Shows & concerts'], ['activities', 'Activities'], ['shopping', 'Shopping']];
-const PRESETS = [['Evening', '18:00', '22:00'], ['Afternoon', '13:00', '17:30'], ['Whole day', '10:00', '17:00']];
 const STEPS = ['Who', 'Where', 'When', 'Spending', 'You two', 'Theme', 'Review'];
 
-const iso = (d) => d.toISOString().slice(0, 10);
-function nextFridays(n) {
-  const out = [];
-  const d = new Date();
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
-  for (let i = 0; i < n; i++) { out.push(iso(d)); d.setDate(d.getDate() + 7); }
-  return out;
-}
 
 function Choice({ on, onClick, title, children }) {
   return <button type="button" className="choice" aria-pressed={on} onClick={onClick}><strong>{title}</strong><span className="muted small">{children}</span></button>;
@@ -52,7 +44,7 @@ export default function StartWizard({ themes }) {
   const [f, setF] = useState(() => ({
     mode: 'A', plannerName: '', partnerName: '',
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
-    dates: nextFridays(3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
+    dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'movies', 'museums', 'shows'],
     interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], difficulty: 'cryptic', spice: 'flirty',
     theme: themes[0].id,
@@ -73,7 +65,6 @@ export default function StartWizard({ themes }) {
     return () => clearTimeout(t);
   }, [f.area]);
 
-  const setDate = (i, patch) => set('dates', f.dates.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   const farDates = f.dates.filter((d) => d.farOk).length;
   const blockers = [
     !f.mode && 'Pick who plans.',
@@ -170,24 +161,8 @@ export default function StartWizard({ themes }) {
 
         {step === 2 && <>
           <h2>When are you both free?</h2>
-          <p className="muted small" style={{ margin: 0 }}>Each date's clue opens at 9am that day. The full season goes on both your calendars.</p>
-          {f.dates.map((d, i) => (
-            <div key={i} className="card" style={{ padding: 14, background: '#fff' }}>
-              <div className="grid2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
-                <div><label htmlFor={`d${i}`}>Date</label><input id={`d${i}`} type="date" min={iso(new Date())} value={d.date} onChange={(e) => setDate(i, { date: e.target.value })} /></div>
-                <div><label htmlFor={`s${i}`}>From</label><input id={`s${i}`} type="time" value={d.start} onChange={(e) => setDate(i, { start: e.target.value })} /></div>
-                <div><label htmlFor={`e${i}`}>Until</label><input id={`e${i}`} type="time" value={d.end} onChange={(e) => setDate(i, { end: e.target.value })} /></div>
-              </div>
-              <div className="row" style={{ marginTop: 10, justifyContent: 'space-between' }}>
-                <div className="chips">{PRESETS.map(([l, s, e]) => <button type="button" key={l} className="chip" aria-pressed={d.start === s && d.end === e} onClick={() => setDate(i, { start: s, end: e })}>{l}</button>)}</div>
-                <div className="row">
-                  {f.dayTrip && <label className="check" style={{ margin: 0 }}><input type="checkbox" checked={d.farOk} onChange={(e) => setDate(i, { farOk: e.target.checked })} />Day trip</label>}
-                  <button type="button" className="btn ghost small" onClick={() => set('dates', f.dates.filter((_, j) => j !== i))} aria-label={`Remove date ${i + 1}`}>Remove</button>
-                </div>
-              </div>
-            </div>
-          ))}
-          {f.dates.length < 6 && <button type="button" className="btn ghost" onClick={() => set('dates', [...f.dates, { date: '', start: '18:00', end: '22:00', farOk: false }])}>Add a date</button>}
+          <p className="muted small" style={{ margin: 0 }}>Each clue opens at 7am on its day. Every date goes on both your calendars.</p>
+          <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} />
         </>}
 
         {step === 3 && <>

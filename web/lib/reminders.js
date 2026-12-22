@@ -1,0 +1,91 @@
+// Push reminders for the couple. Two nudges per date:
+//   eve:  6pm local the evening before ("keep tomorrow free")
+//   open: when the clue opens (7am local on the day)
+// The text never names a place, a clue or an answer: a lock screen is not a secret.
+// Subscriptions live on the season (season.push.subs); sent reminders are recorded in season.push.sent,
+// so a reminder goes out once even if the cron job runs late or twice.
+import { offsetFor } from '@date-season/engine/tz';
+import { opensAt } from './release.js';
+
+export const EVE_HOUR = 18;
+export const GRACE_MS = 6 * 36e5; // a reminder more than 6h late is skipped, not sent at a silly hour
+export const MAX_SUBS = 10;
+
+const weekday = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
+const dayBefore = (iso) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+
+export function eveAt(isoDate, timezone) {
+  const prev = dayBefore(isoDate);
+  const offset = timezone ? offsetFor(timezone, prev) : 0;
+  const [y, m, d] = prev.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, EVE_HOUR - offset, 0));
+}
+
+// Which reminders should go out now? Pure: reads the season, changes nothing.
+// `dates` are the couple-visible dates: [{ date, start, end }].
+export function dueReminders(season, dates, now = new Date()) {
+  if (season.status !== 'live') return [];
+  const sent = season.push?.sent ?? {};
+  const tz = season.profile.timezone;
+  const out = [];
+  for (const d of dates) {
+    const day = weekday(d.date);
+    const items = [
+      { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: `${day}'s clue arrives at 7am. No peeking until then.` },
+      { kind: 'open', at: opensAt(d.date, tz), title: `${day}'s clue is open`, body: 'Solve it to find out where you are going.' },
+    ];
+    for (const it of items) {
+      const key = `${d.date}:${it.kind}`;
+      if (sent[key]) continue;
+      if (now < it.at || now - it.at > GRACE_MS) continue;
+      if (it.kind === 'open' && season.progress?.unlocked?.[d.date]) continue;
+      out.push({ key, date: d.date, kind: it.kind, title: it.title, body: it.body });
+    }
+  }
+  return out;
+}
+
+// Check a browser PushSubscription before storing it. Returns a clean copy or null.
+export function cleanSubscription(sub) {
+  try {
+    const u = new URL(String(sub?.endpoint ?? ''));
+    const { p256dh, auth } = sub.keys ?? {};
+    const b64 = /^[A-Za-z0-9_-]{8,200}=*$/;
+    if (u.protocol !== 'https:' || !b64.test(p256dh ?? '') || !b64.test(auth ?? '')) return null;
+    return { endpoint: u.toString(), keys: { p256dh, auth } };
+  } catch { return null; }
+}
+
+export function addSubscription(season, sub) {
+  const clean = cleanSubscription(sub);
+  if (!clean) return false;
+  season.push ??= { subs: [], sent: {} };
+  season.push.subs = [...season.push.subs.filter((s) => s.endpoint !== clean.endpoint), { ...clean, addedAt: new Date().toISOString() }].slice(-MAX_SUBS);
+  return true;
+}
+
+export function removeSubscription(season, endpoint) {
+  if (!season.push) return;
+  season.push.subs = season.push.subs.filter((s) => s.endpoint !== endpoint);
+}
+
+// Send the due reminders to every subscribed device. `send(sub, payload)` is web-push's sendNotification
+// (injected so tests never touch the network). Gone subscriptions (404/410) are dropped.
+export async function deliver(season, dates, { send, now = new Date(), url }) {
+  const due = dueReminders(season, dates, now);
+  if (!due.length || !season.push?.subs?.length) return { sent: 0, due: due.length, dropped: 0 };
+  let sent = 0; const gone = new Set();
+  for (const r of due) {
+    const payload = JSON.stringify({ title: r.title, body: r.body, url, tag: r.key });
+    for (const sub of season.push.subs) {
+      if (gone.has(sub.endpoint)) continue;
+      try { await send(sub, payload); sent++; } catch (e) {
+        if (e?.statusCode === 404 || e?.statusCode === 410) gone.add(sub.endpoint);
+      }
+    }
+    season.push.sent[r.key] = now.toISOString();
+  }
+  season.push.subs = season.push.subs.filter((s) => !gone.has(s.endpoint));
+  return { sent, due: due.length, dropped: gone.size };
+}

@@ -178,3 +178,48 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 }
+
+/* ---------- nudges ---------- */
+.nudge { padding: 16px 18px; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 0; }
+
+/* ---------- dates step ---------- */
+.field-label { font-weight: 600; margin: 0 0 8px; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.seg button { flex: 1; min-height: 44px; border: 0; border-radius: 10px; background: transparent; font: 600 .9375rem/1.15 var(--sans); color: var(--ink); cursor: pointer; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; transition: background .15s, box-shadow .15s; }
+.seg button span { font-weight: 400; font-size: .75rem; color: var(--muted); }
+.seg button[aria-checked="true"], .seg button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px #0000001f; }
+.seg.two button { font-size: .9375rem; }
+.cal { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: #fff; }
+.cal { position: relative; }
+.cal-head { position: absolute; top: 40px; right: 8px; display: flex; gap: 2px; }
+.cal-months { display: grid; gap: 20px; }
+@media (min-width: 620px) { .cal-months { grid-template-columns: 1fr 1fr; gap: 28px; } }
+.cal-title { display: block; font-family: var(--serif); font-size: 1.1rem; font-weight: 600; height: 44px; line-height: 44px; }
+.cal-nav { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; font-size: 1.6rem; line-height: 1; color: var(--ink); cursor: pointer; }
+.cal-nav:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.cal-nav:disabled { opacity: .25; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cal-dow { text-align: center; font-size: .75rem; font-weight: 600; color: var(--muted); padding: 4px 0; }
+.cal-day { aspect-ratio: 1; width: 100%; min-width: 0; min-height: 0; max-height: 48px; padding: 0; justify-self: center; border: 0; border-radius: 50%; background: transparent; font: 500 1rem var(--sans); color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums; transition: background .12s, color .12s, transform .1s; }
+.cal-day:not([data-state]):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.cal-day:active:not(:disabled) { transform: scale(.92); }
+.cal-day:disabled { color: color-mix(in srgb, var(--ink) 25%, transparent); cursor: default; }
+.cal-day[data-today] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent); }
+.cal-day[data-state="on"] { background: var(--accent); color: #fff; }
+.cal-day[data-state="busy"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+.cal-key { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.cal-key .k { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-left: 8px; }
+.cal-key .k:first-child { margin-left: 0; }
+.cal-key .k.on { background: var(--accent); }
+.cal-key .k.busy { background: color-mix(in srgb, var(--ink) 15%, transparent); }
+.picked { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.picked li { border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px; background: #fff; }
+.picked-row { display: flex; align-items: center; gap: 10px; }
+.picked-date { font-weight: 600; flex: 1; white-space: nowrap; }
+.picked-row select { width: 9.5rem; flex: none; min-height: 40px; padding: 6px 32px 6px 10px; }
+.x { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: transparent; font-size: 1.4rem; line-height: 1; color: var(--muted); cursor: pointer; }
+.x:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.picked-custom { display: flex; gap: 10px; margin: 8px 0 2px; }
+.picked-custom label { flex: 1; font-weight: 500; font-size: .875rem; margin: 0; }
+.picked-custom input { margin-top: 4px; }
