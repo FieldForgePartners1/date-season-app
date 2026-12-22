@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { store } from './store.js';
+import { notifyDeveloper } from './mail.js';
 
 export const MAX_MEMORIES = 40;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
@@ -105,6 +106,16 @@ export async function addFeedback(season, from, input = {}) {
   season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text, ...(quote && { quote }) });
   await store.put(season);
   await store.flag('feedback', season.id);
+  // Email the developer (toast@...) so pilot notes don't sit unread. Never blocks or fails the user.
+  const f = season.feedback.at(-1);
+  const site = process.env.SITE_URL || 'https://mallowdates.com';
+  await notifyDeveloper(
+    `${f.rating ? '♥'.repeat(f.rating) + ' ' : ''}${{ bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it' }[kind] ?? 'Note'} from the ${from}`,
+    [`Plan: ${season.draft?.title ?? '(still planning)'} · ${season.profile?.home?.label ?? ''}`,
+      f.page ? `Page: ${f.page}` : '', f.rating ? `Rating: ${f.rating}/5` : '', '', f.text || '(no words)', '',
+      f.quote ? `They said you CAN quote them${f.quote.name ? ` as "${f.quote.name}"` : ''}. Approve it on the team page.` : '',
+      `Team inbox: ${site}/team?key=YOUR_TEAM_KEY`].filter((x, i) => x !== '' || i === 3 || i === 5).join('\n'),
+  );
   return { ok: true };
 }
 

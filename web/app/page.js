@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import Brand from '../components/Brand';
+import { currentUser } from '../lib/auth.js';
 import ChatSpeech from '../components/ChatSpeech';
 import WelcomeBack from '../components/Remember';
 import EmailLink from '../components/EmailLink';
@@ -58,6 +59,7 @@ function Tick({ off }) {
 
 export default async function Home({ searchParams }) {
   const deleted = (await searchParams)?.deleted;
+  const user = await currentUser().catch(() => null);
   const quotes = [...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide">
@@ -65,7 +67,7 @@ export default async function Home({ searchParams }) {
         <Brand />
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
-          {!deleted && <div className="find-wrap"><EmailLink api="/api/links" find compact title="Find my dates" blurb="Email + code you saved." /></div>}
+          {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
           <span className="pill">Private pilot</span>
         </div>
       </header>

@@ -6,6 +6,7 @@ import ThemeVars from '../../../components/ThemeVars';
 import { aiConfigured } from '../../../lib/ai.js';
 import { refreshWeather } from '../../../lib/weather.js';
 import { mailConfigured } from '../../../lib/mail.js';
+import { autoClaim } from '../../../lib/auth.js';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
@@ -22,6 +23,7 @@ export default async function PlannerPage({ params }) {
   const { token } = await params;
   const s = await byPlannerToken(token);
   if (!s) notFound();
+  await autoClaim(s, 'planner');
   await refreshWeather(s);
   const theme = THEMES[s.profile.theme];
   return (

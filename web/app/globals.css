@@ -593,3 +593,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .ticket { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: var(--card); }
 .shop-teaser { display: grid; gap: 8px; margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent); }
 .shop-items .btn, .ticket .btn, .wallet { white-space: nowrap; flex: none; }
+.wrap.narrow { max-width: 560px; }
+.me-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.me-list a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-decoration: none; }
+.signin-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }

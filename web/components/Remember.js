@@ -1,5 +1,5 @@
 'use client';
-// No accounts: each plan's private link is the key. This phone remembers the links it has opened,
+// Each plan's private link is the key (accounts just keep a list of them). This phone remembers the links it has opened,
 // so the home page can offer "pick up where you left off". Stored only on this device.
 import { useEffect, useState } from 'react';
 

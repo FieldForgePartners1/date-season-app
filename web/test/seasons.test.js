@@ -498,3 +498,14 @@ test('favor shop: earn by winning, cannot overspend, friends get friendly favors
   assert.ok(catalogue(s).some((x) => x.custom));
   assert.ok(!catalogue({ profile: { vibe: 'friends' }, progress: {} }).some((x) => /back rub|bed/.test(x.text)));
 });
+
+test('sign-in links: valid link becomes a session, forged or expired ones do not', async () => {
+  const { seal, unseal, sessionFromLink, mask } = await import('../lib/session.js');
+  const link = seal({ k: 'login', h: 'abc', m: 'we**@x.com', exp: Date.now() + 60e3 });
+  const sess = unseal(sessionFromLink(link));
+  assert.equal(sess.k, 'session'); assert.equal(sess.h, 'abc');
+  assert.equal(sessionFromLink(link.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))), null, 'tampered signature');
+  assert.equal(sessionFromLink(seal({ k: 'login', h: 'abc', exp: Date.now() - 1 })), null, 'expired');
+  assert.equal(sessionFromLink(seal({ k: 'session', h: 'abc', exp: Date.now() + 60e3 })), null, 'a session is not a login link');
+  assert.equal(mask('wesley@gmail.com'), 'we****@gmail.com');
+});
