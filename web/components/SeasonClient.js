@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import Mascot from './Mascot';
 import Confetti from './Confetti';
 import Memories, { useMemories, PickFile, Feedback } from './Memories';
+import CoupleAsk from './CoupleAsk';
+import { useHold } from './AskMallow';
 import Nudges from './Nudges';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -51,6 +53,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
   }
 
+  const [asking, setAsking] = useState(false);
+  const hold = useHold(() => !preview && token && setAsking(true));
   const mem = useMemories(token, !preview && !!token && v.opened);
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
   return (
@@ -68,7 +72,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       </header>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', margin: '12px 0 24px' }}>
-        <button type="button" onClick={() => { const [m, l] = POKES[Math.floor(Math.random() * POKES.length)]; react(m, l, 1400); }} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five Mallow">
+        <button type="button" {...hold} onClick={() => { const [m, l] = POKES[Math.floor(Math.random() * POKES.length)]; react(m, l, 1400); }} style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }} aria-label="High five Mallow">
           <Mascot theme={v.themeId} palette={palette} mood={mood} />
         </button>
         <div className="speech" key={say} role="status">{say}</div>
@@ -101,6 +105,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           </section>}
           {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} />}
           {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who="you two" />}
+          {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
           {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
         </div>
       )}

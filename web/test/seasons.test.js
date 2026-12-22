@@ -341,3 +341,14 @@ test('Ask Mallow proposes, filters unsafe actions, and applies through the check
   assert.equal(s.results[0].stops[0].name, 'Other Place');
   assert.equal((await askMallow(plannerView(s), 'hi', async () => 'not json')).ok, false);
 });
+
+test('pilot feedback keeps its kind and page; Ask Mallow routes app feedback to a team note', async () => {
+  const s = season(); s.id = 'fb2';
+  assert.equal((await addFeedback(s, 'planner', { kind: 'bug', text: 'Swap button did nothing', page: 'planner page' })).ok, true);
+  assert.equal(s.feedback[0].kind, 'bug'); assert.equal(s.feedback[0].page, 'planner page');
+  await addFeedback(s, 'couple', { kind: 'hack', text: 'x' });
+  assert.equal(s.feedback[1].kind, 'other');
+  const r = await askMallow(plannerView(editable()), 'the swap button is confusing', async () => JSON.stringify({ reply: 'Thanks! Want me to tell the team?', actions: [], teamNote: { kind: 'confusing', text: 'Swap button is confusing' } }));
+  assert.deepEqual(r.teamNote, { kind: 'confusing', text: 'Swap button is confusing' });
+  assert.equal(r.actions.length, 0);
+});

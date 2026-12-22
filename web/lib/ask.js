@@ -9,7 +9,7 @@ const B_KINDS = ['time', 'move', 'remove', 'restore', 'settings'];
 const MAX_ACTIONS = 6;
 
 const SYSTEM = `You are Mallow, the mascot and name of a date-planning app. You help the planner change their season of dates.
-Reply with ONLY a JSON object: {"reply": string, "actions": [action]}.
+Reply with ONLY a JSON object: {"reply": string, "actions": [action], "teamNote": {"kind": "bug"|"idea"|"confusing"|"praise"|"other", "text": string} | null}.
 "reply" is one or two short, warm sentences in plain words: what you will change (or the answer to their question). Never invent places.
 Each action is one of:
 {"kind":"time","date":"YYYY-MM-DD","start":"HH:MM"}  - shift the whole date to a new start time, same length
@@ -19,6 +19,7 @@ Each action is one of:
 {"kind":"rewrite","date":"YYYY-MM-DD"}  - write a fresh puzzle for that date
 {"kind":"remove","date":"YYYY-MM-DD"} / {"kind":"restore","date":"YYYY-MM-DD"}
 {"kind":"settings","clueStyle":"single"|"sequence"} / {"kind":"settings","vibe":"friends"|"playful"|"romantic"} / {"kind":"settings","ages":{"planner":range|null,"partner":range|null}}
+If the planner is talking about the app itself (something broke, an idea, something confusing, praise) rather than their dates, return no actions, put a one-line summary in their words in teamNote, and in reply thank them and offer to pass it to the Mallow team. Otherwise teamNote is null.
 Rules: only touch dates that are not locked. Use only venueIds from the alternatives that fit. At most ${MAX_ACTIONS} actions. If the request is unclear, impossible, or only a question, return no actions and say so in reply. "Easier clue" means a rewrite or a new hint; "earlier"/"later" means a time action. Keep answers as one uppercase word.`;
 
 // What Mallow is told about the season: enough to act, nothing it doesn't need.
@@ -52,7 +53,8 @@ export async function askMallow(view, text, complete) {
   const actions = (Array.isArray(j.actions) ? j.actions : [])
     .filter((a) => a && allowed.includes(a.kind) && (a.kind === 'settings' || dates.has(a.date)))
     .slice(0, MAX_ACTIONS);
-  return { ok: true, reply: String(j.reply ?? '').slice(0, 400) || (actions.length ? 'Here’s what I’d change.' : 'Hmm, I’m not sure what to change.'), actions: actions.map((a) => ({ ...a, label: describe(a, view) })) };
+  const tn = j.teamNote && typeof j.teamNote.text === 'string' && j.teamNote.text.trim() ? { kind: ['bug', 'idea', 'confusing', 'praise', 'other'].includes(j.teamNote.kind) ? j.teamNote.kind : 'other', text: j.teamNote.text.trim().slice(0, 600) } : null;
+  return { ok: true, teamNote: tn, reply: String(j.reply ?? '').slice(0, 400) || (actions.length ? 'Here’s what I’d change.' : 'Hmm, I’m not sure what to change.'), actions: actions.map((a) => ({ ...a, label: describe(a, view) })) };
 }
 
 const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });

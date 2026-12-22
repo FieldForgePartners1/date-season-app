@@ -3,10 +3,13 @@
 // Mallow proposes; you confirm; each change is checked like a hand edit.
 import { useEffect, useRef, useState } from 'react';
 import useSpeech, { MicButton } from './useSpeech';
+import TellTeam from './TellTeam';
 
-const IDEAS = ['Make Saturday start at 7pm', 'Make the clues easier', 'Swap dinner on Friday for somewhere cosier', 'Remove the last date'];
+const IDEAS = ['When does the first clue go out?', 'Make Saturday start at 7pm', 'Make the clues easier', 'Swap dinner on Friday for somewhere cosier'];
 
 export default function AskMallow({ token, open, onOpen, onClose, onView, onMood }) {
+  const [tab, setTab] = useState('dates');
+  const [note, setNote] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
   const [plan, setPlan] = useState(null); // { reply, actions }
@@ -19,7 +22,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
   useEffect(() => { if (open) { setTimeout(() => box.current?.focus(), 50); } else { speech.stop(); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const k = (e) => e.key === 'Escape' && open && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open, onClose]);
 
-  const reset = () => { setPlan(null); setDone(null); setError(''); setText(''); };
+  const reset = () => { setPlan(null); setDone(null); setError(''); setText(''); setNote(null); };
   async function ask() {
     speech.stop(); setBusy('Thinking…'); setError(''); setDone(null); onMood?.('think');
     try {
@@ -54,8 +57,13 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
               <button type="button" className="linkish" onClick={onClose}>Close</button>
             </div>
 
-            {!plan && !done && <>
-              <p className="small muted" style={{ margin: 0 }}>Tell me what to change, in your own words. I’ll show you before I touch anything.</p>
+            <div className="tabs" role="tablist" aria-label="What is this about?">
+              <button type="button" role="tab" aria-selected={tab === 'dates'} onClick={() => setTab('dates')}>About my dates</button>
+              <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Tell the team</button>
+            </div>
+            {tab === 'team' && <TellTeam key={note ? 'n' : 'e'} url={`/api/p/${token}/feedback`} page="planner page" initial={note} onSent={() => onMood?.('love')} />}
+            {tab === 'dates' && !plan && !done && <>
+              <p className="small muted" style={{ margin: 0 }}>Ask about your dates, check something, or tell me what to change. I’ll show you before I touch anything.</p>
               <textarea ref={box} rows={3} value={text + (speech.interim ? ` ${speech.interim}` : '')} onChange={(e) => setText(e.target.value)} placeholder="e.g. Move Friday to Saturday and make it more playful" aria-label="What should Mallow change?" maxLength={1000}
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) ask(); }} />
               <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
@@ -66,7 +74,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
               {!text && <div className="chips">{IDEAS.map((i) => <button key={i} type="button" className="chip" onClick={() => setText(i)}>{i}</button>)}</div>}
             </>}
 
-            {plan && <>
+            {tab === 'dates' && plan && <>
               <p className="speech" style={{ margin: 0 }}>{plan.reply}</p>
               {plan.actions.length > 0 && <>
                 <ul className="plan">{plan.actions.map((a, i) => (
@@ -77,10 +85,11 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
                   <button type="button" className="btn ghost small" disabled={!!busy} onClick={reset}>Ask something else</button>
                 </div>
               </>}
+              {plan.teamNote && <button type="button" className="btn small" onClick={() => { setNote(plan.teamNote); setTab('team'); }}>Send this to the team</button>}
               {plan.actions.length === 0 && <button type="button" className="btn ghost small" onClick={reset}>Ask something else</button>}
             </>}
 
-            {done && <>
+            {tab === 'dates' && done && <>
               <ul className="plan">{done.map((r, i) => (
                 <li key={i} className={r.ok ? 'ok' : 'bad'}><strong>{r.ok ? 'Done' : 'Couldn’t'}</strong> · {r.label}{!r.ok && r.error && <div className="small muted">{r.error}</div>}</li>
               ))}</ul>

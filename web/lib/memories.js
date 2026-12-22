@@ -98,8 +98,9 @@ export async function addFeedback(season, from, input = {}) {
   const text = clip(input.text, 2000);
   if (!(rating >= 1 && rating <= 5) && !text) return { ok: false, error: 'Pick a rating or write a line.' };
   season.feedback ??= [];
-  if (season.feedback.length >= 50) return { ok: false, error: 'Thanks! We have plenty from you for now.' };
-  season.feedback.push({ at: new Date().toISOString(), from, rating: rating >= 1 && rating <= 5 ? rating : null, text });
+  if (season.feedback.length >= 100) return { ok: false, error: 'Thanks! We have plenty from you for now.' };
+  const kind = ['bug', 'idea', 'confusing', 'praise', 'other'].includes(input.kind) ? input.kind : 'other';
+  season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text });
   await store.put(season);
   await store.flag('feedback', season.id);
   return { ok: true };

@@ -4,6 +4,7 @@ import { teamInbox } from '../../lib/memories.js';
 import { teamOk } from '../../lib/team.js';
 
 export const dynamic = 'force-dynamic';
+const KIND = { bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it', other: 'Note' };
 export const metadata = { title: 'Team inbox · Mallow', robots: { index: false } };
 
 export default async function Team({ searchParams }) {
@@ -16,6 +17,7 @@ export default async function Team({ searchParams }) {
     <main className="wrap stack">
       <h1>Team inbox</h1>
       <p className="muted">{all.length} notes from {inbox.length} seasons{rated.length ? ` · average ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} of 5` : ''}.</p>
+      {all.length > 0 && <div className="row" style={{ gap: 8 }}>{Object.entries(KIND).map(([k, l]) => { const n = all.filter((f) => (f.kind ?? 'other') === k).length; return n ? <span key={k} className="pill">{l}: {n}</span> : null; })}</div>}
       {inbox.length === 0 && <p>Nothing yet.</p>}
       {inbox.map((s) => (
         <section key={s.id} className="card stack">
@@ -23,7 +25,8 @@ export default async function Team({ searchParams }) {
           <h3 style={{ margin: 0 }}>{s.title}</h3>
           {s.feedback.map((f, i) => (
             <div key={i} className="stop">
-              <strong>{f.rating ? '♥'.repeat(f.rating) + '♡'.repeat(5 - f.rating) : 'No rating'}</strong> <span className="small muted">{f.from} · {new Date(f.at).toLocaleString('en-US')}</span>
+              <span className={`pill ${f.kind === 'bug' ? 'bad' : f.kind === 'praise' ? 'ok' : f.kind === 'confusing' ? 'warn' : ''}`}>{KIND[f.kind] ?? 'Note'}</span>{' '}
+              {f.rating && <strong>{'♥'.repeat(f.rating) + '♡'.repeat(5 - f.rating)}</strong>} <span className="small muted">{f.from}{f.page ? ` · on ${f.page}` : ''} · {new Date(f.at).toLocaleString('en-US')}</span>
               {f.text && <p className="rich" style={{ margin: '4px 0 0' }}>{f.text}</p>}
             </div>
           ))}

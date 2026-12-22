@@ -281,7 +281,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .mem img, .mem video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mem-badge { position: absolute; left: 6px; bottom: 6px; background: #000a; color: #fff; font-size: .6875rem; padding: 2px 6px; border-radius: 6px; }
 .lightbox { position: fixed; inset: 0; background: #000c; z-index: 80; display: grid; place-items: center; padding: 16px; }
-.lightbox-inner { background: var(--card); border-radius: var(--radius); padding: 12px; max-width: min(720px, 100%); width: 100%; display: grid; gap: 10px; }
+.lightbox-inner { background: var(--bg); border-radius: var(--radius); padding: 12px; max-width: min(720px, 100%); width: 100%; display: grid; gap: 10px; }
 .lightbox-inner img, .lightbox-inner video { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; background: #000; }
 .stars { display: flex; gap: 4px; }
 .stars button { font-size: 1.6rem; line-height: 1; width: 44px; height: 44px; border: 0; background: none; color: color-mix(in srgb, var(--ink) 22%, transparent); cursor: pointer; }
@@ -292,7 +292,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 /* ---------- Ask Mallow ---------- */
 .ask-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50; min-height: 48px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); font: 600 1rem/1 var(--sans); box-shadow: 0 10px 30px -10px #0008; cursor: pointer; }
 .sheet-back { position: fixed; inset: 0; z-index: 70; background: #0006; display: flex; align-items: flex-end; justify-content: center; }
-.sheet { width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: sheet-up .22s ease-out; }
+.sheet { width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--bg); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: sheet-up .22s ease-out; }
 @media (min-width: 640px) { .sheet-back { align-items: center; } .sheet { border-radius: 18px; } }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
@@ -305,3 +305,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .mic.on .mic-dot { opacity: 1; animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.5); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .mic.on .mic-dot { animation: none; } }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.tabs button { min-height: 40px; border: 0; border-radius: 9px; background: none; font: 600 .9375rem var(--sans); color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px #0002; }
