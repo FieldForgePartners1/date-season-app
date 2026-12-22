@@ -551,3 +551,12 @@ test('to-dos: reservations and prep at home are separate, times use one format a
   assert.equal(t.reserve[1].when.text, 'Show at 7:30pm · arrive by 7:15pm');
   assert.deepEqual(t.prep, ['Gather two candles and a cloth for dinner at home']);
 });
+
+test('holidays are flagged on the right days', async () => {
+  const { holidayOn } = await import('../lib/holidays.js');
+  assert.equal(holidayOn('2026-11-26'), 'Thanksgiving');
+  assert.equal(holidayOn('2027-03-28'), 'Easter');
+  assert.equal(holidayOn('2027-02-14'), 'Valentine’s Day');
+  assert.equal(holidayOn('2027-02-13'), null);
+});
+

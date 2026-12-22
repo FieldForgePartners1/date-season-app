@@ -33,7 +33,7 @@ export async function createSeason(input) {
     createdAt: new Date().toISOString(),
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
-    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence' },
+    profile: { ...profile, clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };

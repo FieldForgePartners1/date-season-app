@@ -674,3 +674,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .checks ul { margin: 8px 0; padding-left: 4px; list-style: none; display: grid; gap: 3px; }
 .checks .confirm { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 12px; padding: 10px 12px; }
 .checks .confirm ul { padding-left: 0; }
+
+.cal-day[data-holiday] { position: relative; }
+.cal-day[data-holiday]::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #C2410C; }
+.holiday-note { margin: 0 0 8px; color: #9A3412; }
+.hol-tag { margin-left: 6px; font-size: .7rem; font-weight: 700; color: #9A3412; background: #FFEDD5; padding: 1px 6px; border-radius: 99px; }

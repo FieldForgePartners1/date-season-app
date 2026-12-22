@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-// Drawn shapes, coloured from the theme (emoji render as black blobs on some devices).
+// Drawn shapes, colored from the theme (emoji render as black blobs on some devices).
 const heart = <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.3 5.3 3.2 1.7-1.9 3.1-3.2 5.3-3.2 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z" fill="currentColor" />;
 const flake = <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" /><path d="M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5" /></g>;
 const dot = <circle cx="12" cy="12" r="7" fill="currentColor" />;

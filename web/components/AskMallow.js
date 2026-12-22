@@ -6,9 +6,24 @@ import useSpeech, { MicButton } from './useSpeech';
 import TellTeam from './TellTeam';
 import Sheet from './Sheet';
 
-const IDEAS = ['When does the first clue go out?', 'Make Saturday start at 7pm', 'Make the clues easier', 'Swap dinner on Friday for somewhere cosier'];
+// Suggestions come from the plan's real dates, so a Friday-only plan never offers "Make Saturday...".
+const dayName = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long' });
+const later = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); const t = Math.min(h + 1, 21); return `${((t + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${t < 12 ? 'am' : 'pm'}`; };
+export function ideasFor(dates = []) {
+  const live = dates.filter((d) => d.ok);
+  if (!live.length) return ['When does the first clue go out?', 'Make the clues easier'];
+  const [a, b] = live;
+  const out = [`When does ${dayName(a.date)}’s first clue go out?`];
+  if (a.start) out.push(`Make ${dayName(a.date)} start at ${later(a.start)}`);
+  out.push('Make the clues easier');
+  const dinner = live.find((d) => d.stops?.some((s) => /dinner|restaurant|meal/i.test(`${s.role ?? ''}`)));
+  if (dinner) out.push(`Swap dinner on ${dayName(dinner.date)} for somewhere cozier`);
+  else if (b) out.push(`Move ${dayName(b.date)} to the next day`);
+  return out;
+}
 
-export default function AskMallow({ token, open, onOpen, onClose, onView, onMood }) {
+export default function AskMallow({ token, open, onOpen, onClose, onView, onMood, dates }) {
+  const IDEAS = ideasFor(dates);
   const [tab, setTab] = useState('dates');
   const [note, setNote] = useState(null);
   const [text, setText] = useState('');

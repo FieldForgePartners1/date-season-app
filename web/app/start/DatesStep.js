@@ -4,6 +4,10 @@
 //   busy: say how many dates and which days suit you, tap the days you can't do; we pick for you.
 // One "usually" time covers every date. Each date is one slim row; custom times only when asked for.
 import { useState } from 'react';
+import { holidayOn, holidayNote } from '../../lib/holidays';
+
+export const PLAN_DATES = 2; // the subscription: 2 dates a month
+export const MAX_DAYS = 4;   // days they can offer; we plan the best PLAN_DATES
 
 export const PRESETS = [
   { id: 'morning', label: 'Morning', hint: '9am–1pm', start: '09:00', end: '13:00' },
@@ -26,7 +30,7 @@ export function nextWeekdays(weekday, n, from = new Date()) {
   return Array.from({ length: n }, () => { const s = localIso(d); d.setDate(d.getDate() + 7); return s; });
 }
 
-// Which time of day a window is, for its colour: an exact preset, or the nearest by length and start.
+// Which time of day a window is, for its color: an exact preset, or the nearest by length and start.
 export function slotOf(d) {
   const p = presetOf(d);
   if (p !== 'custom') return p;
@@ -37,7 +41,7 @@ export function slotOf(d) {
 }
 const t12 = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 
-export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
+export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, plan = PLAN_DATES }) {
   const today = localIso(new Date());
   const [month, setMonth] = useState(() => firstOfMonth(today));
   const [usual, setUsual] = useState(() => (dates[0] ? slotOf(dates[0]) : 'evening'));
@@ -48,21 +52,21 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
   const full = dates.length >= max;
   const mk = (date) => ({ date, start: usualP.start, end: usualP.end, farOk: false });
 
-  // Tapping a day adds it at the selected time of day. Tapping it again with a different time
-  // selected switches it to that time; with the same time selected, removes it.
+  // Tap a day to add it at the selected time of day; tap it again to remove it. (Change one day's
+  // time in the list below.)
   const tap = (s) => {
-    const d = picked.get(s);
-    if (!d) { if (!full) onChange([...dates, mk(s)]); return; }
-    if (slotOf(d) !== usual) onChange(dates.map((x) => (x.date === s ? { ...x, start: usualP.start, end: usualP.end } : x)));
-    else onChange(dates.filter((x) => x.date !== s));
+    if (picked.has(s)) onChange(dates.filter((x) => x.date !== s));
+    else if (!full) onChange([...dates, mk(s)]);
   };
   const remove = (s) => onChange(dates.filter((d) => d.date !== s));
   const patch = (s, p) => onChange(dates.map((d) => (d.date === s ? { ...d, ...p } : d)));
+  // Shortcut: fill the free slots with the next few of a weekday (holidays included, but flagged).
   const fill = (wd) => {
-    const add = nextWeekdays(wd, 3).filter((s) => !picked.has(s));
-    if (!add.length) return;
-    onChange([...dates, ...add.map((s) => mk(s))].slice(0, max));
+    const add = nextWeekdays(wd, max).filter((s) => !picked.has(s)).slice(0, max - dates.length);
+    if (add.length) onChange([...dates, ...add.map((s) => mk(s))]);
   };
+  const flagged = sorted.filter((d) => holidayOn(d.date));
+  const planned = Math.min(plan, dates.length);
 
   const canBack = month > firstOfMonth(today);
   const shift = (n) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
@@ -81,8 +85,8 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
       </div>
 
       <div className="cal">
-        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap up to {max} free days</p>
-        <p className="small muted" style={{ margin: '0 0 10px' }}>Your plan has 2 dates. Offer up to 4 days and we’ll plan the best 2.</p>
+        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan} to {max} days you’re both free</p>
+        <p className="small muted" style={{ margin: '0 0 10px' }}>Your plan has {plan} dates. Offer a spare day or two and we’ll plan the best {plan}. Tap a day again to remove it.</p>
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>
           <button type="button" className="cal-nav" onClick={() => shift(1)} aria-label="Later months">›</button>
@@ -101,10 +105,11 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
                     if (s === null) return <span key={`x${i}`} />;
                     const d = picked.get(s);
                     const slot = d ? slotOf(d) : undefined;
+                    const hol = holidayOn(s);
                     return (
-                      <button key={s} type="button" className="cal-day" data-state={d ? 'on' : undefined} data-slot={slot} data-today={s === today || undefined}
-                        aria-pressed={!!d} disabled={s < today || (full && !d)} onClick={() => tap(s)}
-                        aria-label={`${long(s)}${d ? `, picked, ${PRESETS.find((p) => p.id === slot).label.toLowerCase()}` : ''}`}>
+                      <button key={s} type="button" className="cal-day" data-state={d ? 'on' : undefined} data-slot={slot} data-today={s === today || undefined} data-holiday={hol ? 'yes' : undefined}
+                        aria-pressed={!!d} disabled={s < today || (full && !d)} onClick={() => tap(s)} title={hol ?? undefined}
+                        aria-label={`${long(s)}${hol ? `, ${hol}` : ''}${d ? `, picked, ${PRESETS.find((p) => p.id === slot).label.toLowerCase()}` : ''}`}>
                         {Number(s.slice(8))}
                       </button>
                     );
@@ -115,22 +120,25 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
           })}
         </div>
         <div className="row small" style={{ gap: 8, marginTop: 12 }}>
-          <span className="muted">Quick:</span>
-          <button type="button" className="chip" onClick={() => fill(5)} disabled={full}>3 Fridays</button>
-          <button type="button" className="chip" onClick={() => fill(6)} disabled={full}>3 Saturdays</button>
-          <button type="button" className="chip" onClick={() => fill(0)} disabled={full}>3 Sundays</button>
+          <span className="muted">Shortcuts:</span>
+          <button type="button" className="chip" onClick={() => fill(5)} disabled={full}>Suggest Fridays</button>
+          <button type="button" className="chip" onClick={() => fill(6)} disabled={full}>Suggest Saturdays</button>
+          {dates.length > 0 && <button type="button" className="chip" onClick={() => onChange([])}>Clear all</button>}
         </div>
       </div>
 
       <div>
-        <p className="field-label">{dates.length ? `${dates.length} of ${max} days${full ? ' · that’s the most' : ''}` : 'No days yet.'}</p>
+        <p className="field-label" role="status">{dates.length === 0 ? `No days yet. Pick at least ${plan}.`
+          : dates.length < plan ? `${dates.length} day picked. Pick ${plan - dates.length} more: your plan has ${plan} dates.`
+          : `${dates.length} days picked · we’ll plan ${planned} date${planned === 1 ? '' : 's'}${dates.length > plan ? ` and keep ${dates.length - plan} spare` : ''}.`}</p>
+        {flagged.length > 0 && <p className="small holiday-note">{flagged.map((d) => `${fmt(d.date, { month: 'short', day: 'numeric' })} is ${holidayOn(d.date)}: ${holidayNote(holidayOn(d.date))}.`).join(' ')}</p>}
         <ul className="picked">
           {sorted.map((d) => {
             const slot = slotOf(d); const ed = editing === d.date;
             return (
               <li key={d.date} data-slot={slot}>
                 <i className="slot-dot" aria-hidden="true" />
-                <span className="picked-date">{fmt(d.date, ed ? { month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                <span className="picked-date">{fmt(d.date, ed ? { month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })}{holidayOn(d.date) && <span className="hol-tag" title={holidayOn(d.date)}>{holidayOn(d.date)}</span>}</span>
                 {ed ? (
                   <span className="picked-times">
                     <input type="time" aria-label={`Start on ${long(d.date)}`} value={d.start} step={900} onChange={(e) => e.target.value && e.target.value < d.end && patch(d.date, { start: e.target.value })} />

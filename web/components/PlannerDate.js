@@ -7,6 +7,7 @@ const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { wee
 const fmtLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 import { t12, when, releases } from '../lib/scheduleText';
 import { planTasks } from '../lib/tasks';
+import { budgetLabel } from '../lib/labels';
 export { t12 };
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -16,7 +17,7 @@ function linkify(text) {
   return text.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">link</a> : p));
 }
 
-export default function PlannerDate({ d, w, tz, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
+export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
   const [open, setOpen] = useState(defaultOpen || !!warn);
   const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
@@ -91,6 +92,7 @@ export default function PlannerDate({ d, w, tz, surprised, canRewrite, onEdit, o
           <section className="psec">
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
+            {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Estimated spend for two: <strong>{budgetLabel(budget)}</strong> at the places (Mallow’s price is separate).</p>}
             {d.times && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (

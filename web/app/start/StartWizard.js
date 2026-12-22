@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import Brand from '../../components/Brand';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
-import DatesStep, { nextWeekdays, localIso } from './DatesStep';
+import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
+import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, MODE } from '../../lib/labels';
 import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
@@ -23,7 +24,8 @@ const SPEND = [
   ['wellness', 'Spa'],
   ['shopping', 'Shopping'],
 ];
-const STEPS = ['Who', 'Where', 'When', 'Spending', 'You two', 'Theme', 'Review'];
+// Four steps to a first plan. Everything else has a sensible default and lives under Fine-tune on Review.
+const STEPS = ['Where', 'When', 'Budget', 'Review'];
 
 
 // Pilot research: is the buyer one person planning for a partner, or a couple deciding together?
@@ -59,6 +61,8 @@ function TagInput({ value, onChange, placeholder, max = 8, maxLen = 30 }) {
 export default function StartWizard({ themes }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
+  const S = STEPS[step];
+  const [tune, setTune] = useState(false);
   // After Next/Back: show the new step from the top and put keyboard focus on its heading.
   const firstStep = useRef(true);
   useEffect(() => {
@@ -75,7 +79,7 @@ export default function StartWizard({ themes }) {
   const [f, setF] = useState(() => ({
     mode: 'A', plannerName: '', partnerName: '', buyer: '',
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: true, farMinutes: 75, farTripsPerMonth: 1,
-    dates: nextWeekdays(5, 3).map((date) => ({ date, start: '18:00', end: '22:00', farOk: false })),
+    dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
     interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', vibe: 'romantic', spice: 'flirty',
     theme: themes[0].id,
@@ -91,8 +95,8 @@ export default function StartWizard({ themes }) {
       if (saved?.f && Date.now() - (saved.at ?? 0) < 30 * 864e5) {
         const today = localIso(new Date());
         const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
-        setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.length ? dates : x.dates }));
-        setStep(Math.min(Number(saved.step) || 0, 3));
+        setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
+        setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
         setResumed(true);
       }
     } catch { /* nothing saved */ }
@@ -100,7 +104,7 @@ export default function StartWizard({ themes }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded.current) return;
-    try { localStorage.setItem('mallow:signup', JSON.stringify({ f, step, at: Date.now() })); } catch { /* private mode */ }
+    try { localStorage.setItem('mallow:signup', JSON.stringify({ f, step, v: 2, at: Date.now() })); } catch { /* private mode */ }
   }, [f, step]);
   const startFresh = () => { try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ } window.location.reload(); };
   const theme = useMemo(() => themes.find((t) => t.id === f.theme), [themes, f.theme]);
@@ -121,10 +125,10 @@ export default function StartWizard({ themes }) {
   const farDates = f.dates.filter((d) => d.farOk).length;
   const blockers = [
     !f.mode && 'Pick who plans.',
-    step >= 1 && placeState !== 'found' && 'Find your town first.',
-    step >= 2 && f.dates.length === 0 && 'Add at least one date.',
-    step >= 2 && f.dates.some((d) => !d.date || d.end <= d.start) && 'Each date needs an end time after its start.',
-    step >= 2 && f.dayTrip && farDates > f.farTripsPerMonth && `You marked ${farDates} day trips but allowed ${f.farTripsPerMonth}.`,
+    placeState !== 'found' && 'Find your town first.',
+    step >= 1 && f.dates.length < f.planCount && (f.planCount === 1 ? 'Pick a day.' : `Pick at least ${f.planCount} days: your plan has ${f.planCount} dates.`),
+    step >= 1 && f.dates.some((d) => !d.date || d.end <= d.start) && 'Each date needs an end time after its start.',
+    step >= 1 && f.dayTrip && farDates > f.farTripsPerMonth && `You marked ${farDates} day trips but allowed ${f.farTripsPerMonth}.`,
   ].filter(Boolean);
   const canNext = blockers.length === 0;
 
@@ -148,33 +152,43 @@ export default function StartWizard({ themes }) {
   }
 
   const lines = [
-    f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favorite kind.',
     placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
-    'Pick 2 to 4 evenings. I plan the best 2.',
-    f.budget === 'free' ? 'Free dates are my speciality.' : 'Only things you said yes to. Promise.',
-    f.keywords.length ? `"${f.keywords[0]}"... I'm hiding that somewhere.` : 'Inside jokes make the best clues.',
-    `${theme.name}? I'll need my ${theme.costume.split(' and ')[0].replace(/^an? /, '')}.`,
+    f.planCount === 1 ? 'Pick a day. One date, done properly.' : `Pick ${f.planCount} to ${MAX_DAYS} evenings. I plan the best ${f.planCount}.`,
+    f.budget === 'free' ? 'Free dates are my specialty.' : 'Only things you said yes to. Promise.',
     'Ready when you are.',
   ];
 
   return (
     <main className="wrap">
-      <ThemeVars palette={step >= 5 ? theme.palette : null} />
+      <ThemeVars palette={S === 'Review' ? theme.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
-        <Brand theme={f.theme} palette={step >= 5 ? theme.palette : undefined} />
+        <Brand theme={f.theme} palette={S === 'Review' ? theme.palette : undefined} />
         <span className="muted small">{step + 1}/{STEPS.length} · {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
       {resumed && <p className="note small" role="status" style={{ marginTop: -12, marginBottom: 20 }}>Picked up where you left off. <button type="button" className="linkish" onClick={startFresh}>Start fresh</button></p>}
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 24, flexWrap: 'nowrap' }}>
         <Mascot theme={f.theme} palette={theme.palette} interactive
-          mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 1 && placeState === 'looking' ? 'think' : step === 1 && placeState === 'found' ? 'wow' : step === 1 && placeState === 'missing' ? 'oops' : 'idle'} />
+          mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 0 && placeState === 'looking' ? 'think' : step === 0 && placeState === 'found' ? 'wow' : step === 0 && placeState === 'missing' ? 'oops' : 'idle'} />
         <div className="speech" key={`${step}-${placeState}`}>{lines[step]}</div>
       </div>
 
       <div className="card stack wizard-card">
-        {step === 0 && <>
-          <h2>Who is this for?</h2>
+        {S === 'Review' && <>
+          <h2>Ready?</h2>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>{MODE[f.mode]}{f.mode === 'B' ? ' (free, no bookings)' : ''}.</li>
+            <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
+            <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
+            <li>Budget: {budgetLabel(f.budget)} for two, per date{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
+            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}. Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. Theme: {theme.name}.</li>
+          </ul>
+          <p className="muted small">Takes about 2 minutes.</p>
+          {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
+        </>}
+        {S === 'Review' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} aria-expanded={tune} onClick={() => setTune(!tune)}>{tune ? 'Hide fine-tuning' : 'Fine-tune (optional): who plans, puzzles, vibe, theme'}</button>}
+        {S === 'Review' && tune && <>
+          <h3>Who is this for?</h3>
           <div className="grid2 tight">
             <Choice on={f.mode === 'A'} onClick={() => set('mode', 'A')} title="I'm planning">You see the plan. They get the clues.</Choice>
             <Choice on={f.mode === 'B'} onClick={() => set('mode', 'B')} title="Surprise us both">Nobody sees the plan. Free dates.</Choice>
@@ -190,7 +204,7 @@ export default function StartWizard({ themes }) {
           <p className="muted small" style={{ margin: 0 }}>Names never go to the AI.</p>
         </>}
 
-        {step === 1 && <>
+        {S === 'Where' && <>
           <h2>Where are you?</h2>
           <div className="field">
             <label htmlFor="area">Town or city</label>
@@ -207,7 +221,7 @@ export default function StartWizard({ themes }) {
           </div>
           <div className="field">
             <label>Getting around</label>
-            <div className="chips">{[['car', 'Car'], ['transit', 'Public transport']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.travelMode === v} onClick={() => set('travelMode', v)}>{l}</button>)}</div>
+            <div className="chips">{[['car', 'Car'], ['transit', 'Public transit']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.travelMode === v} onClick={() => set('travelMode', v)}>{l}</button>)}</div>
           </div>
           <div className="field">
             <label className="check"><input type="checkbox" checked={f.dayTrip} onChange={(e) => set('dayTrip', e.target.checked)} /><span>Allow one longer day trip</span></label>
@@ -218,29 +232,36 @@ export default function StartWizard({ themes }) {
           </div>
         </>}
 
-        {step === 2 && <>
+        {S === 'When' && <>
           <h2>When are you both free?</h2>
-          <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} />
+          <div className="chips" role="radiogroup" aria-label="How many dates">
+            {[[PLAN_DATES, `A month: ${PLAN_DATES} dates`], [1, 'Just one date']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
+          </div>
+          <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} plan={f.planCount} />
         </>}
 
-        {step === 3 && <>
-          <h2>Budget</h2>
+        {S === 'Budget' && <>
+          <h2>Budget for two, per date</h2>
+          <p className="small muted" style={{ margin: 0 }}>{BUDGET_NOTE}</p>
           <div className="grid2 tight">
-            {[['free', 'Free', 'Parks, views, free events'], ['low', 'A little', 'Coffee, dessert'], ['mid', 'Some', 'Dinner, a movie'], ['high', 'Treat us', 'Shows, nice dinners']].map(([v, t, d]) => (
+            {BUDGETS.map(([v, t, d]) => (
               <Choice key={v} on={f.budget === v} onClick={() => set('budget', v)} title={t}>{d}</Choice>
             ))}
           </div>
           {f.budget !== 'free' && <div className="field"><label>Happy to pay for</label><Chips options={SPEND} value={f.spendOn} onChange={(v) => set('spendOn', v)} /></div>}
+          <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. heights, seafood, crowds" /></div>
+          <div className="field"><label htmlFor="joke">An inside joke or special word <span className="muted">(optional)</span></label>
+            <input id="joke" maxLength={30} value={f.keywords[0] ?? ''} placeholder="e.g. pancakes" onChange={(e) => set('keywords', [e.target.value, ...f.keywords.slice(1)].filter((x, i) => i > 0 || x))} />
+            <p className="small muted" style={{ margin: '6px 0 0' }}>Mallow hides it in a riddle.</p></div>
         </>}
 
-        {step === 4 && <>
-          <h2>About you two</h2>
+        {S === 'Review' && tune && <>
+          <h3>About you two</h3>
           <SpeakAbout onAdd={(x) => setF((o) => ({ ...o, interests: [...new Set([...o.interests, ...x.interests])], keywords: [...new Set([...o.keywords, ...x.keywords])].slice(0, 8), limits: [...new Set([...o.limits, ...x.limits])].slice(0, 8), about: [o.about, x.about].filter(Boolean).join(' ').slice(0, 600) }))} />
           {f.about && <p className="note small" style={{ margin: 0 }}>{f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>
           <div className="field"><label>Inside jokes &amp; special words</label><TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes" /></div>
           <div className="field"><label>Bonus photo spots <span className="muted small">(optional, extra points)</span></label><TagInput value={f.bonusSpots ?? []} onChange={(v) => set('bonusSpots', v)} max={6} maxLen={80} placeholder="e.g. You Are Loved bench" /></div>
-          <div className="field"><label>Avoid</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. heights" /></div>
           <div className="field"><label>Puzzle difficulty</label><div className="grid3">
             {[['easy', 'Easy', 'Under a minute'], ['cryptic', 'Cryptic', 'A riddle'], ['hard', 'Hard', 'Ciphers & anagrams']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
           </div></div>
@@ -248,13 +269,13 @@ export default function StartWizard({ themes }) {
             {[['sequence', 'Three clues (best)', 'Code, riddle, then easy'], ['single', 'One clue', 'The morning of the date']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
           </div></div>
           <div className="field"><label>Vibe</label><div className="grid3">
-            {[['romantic', 'Romantic', 'Cosy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
+            {[['romantic', 'Romantic', 'Cozy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
           </div></div>
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 
-        {step === 5 && <>
-          <h2>Pick a theme</h2>
+        {S === 'Review' && tune && <>
+          <h3>Pick a theme</h3>
           <div className="grid2">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
               <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />
@@ -263,23 +284,12 @@ export default function StartWizard({ themes }) {
           ))}</div>
         </>}
 
-        {step === 6 && <>
-          <h2>Ready?</h2>
-          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            <li>{f.mode === 'A' ? 'You plan; your partner is surprised.' : 'Both of you are surprised. Free, no bookings.'}</li>
-            <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transport'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
-            <li>{f.dates.length > 2 ? `Best 2 of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{f.dates.map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}.</li>
-            <li>Budget: {f.budget}{f.budget !== 'free' ? ` (${f.spendOn.length} kinds of spending)` : ''}. Puzzles: {f.difficulty}, {f.clueStyle === 'sequence' ? 'in a sequence' : 'one clue each'}. Theme: {theme.name}.</li>
-          </ul>
-          <p className="muted small">Takes about 2 minutes.</p>
-          {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
-        </>}
       </div>
 
-      <p className="small" style={{ color: '#A3221A', marginTop: 12, minHeight: '1.5em' }} role="status">{tried && step > 0 && step < 6 && !canNext ? blockers[0] : ''}</p>
+      <p className="small" style={{ color: '#A3221A', marginTop: 12, minHeight: '1.5em' }} role="status">{tried && step < STEPS.length - 1 && !canNext ? blockers[0] : ''}</p>
       <div className="row" style={{ justifyContent: 'space-between', marginTop: 18 }}>
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</button>
-        {step < 6
+        {step < STEPS.length - 1
           ? <button type="button" className="btn" onClick={() => { if (!canNext) { setTried(true); return; } setTried(false); setStep(step + 1); }} aria-disabled={!canNext}>Next</button>
           : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : 'Plan our dates'}</button>}
       </div>

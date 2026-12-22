@@ -168,7 +168,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
+              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
             ))}
           </div>
           {v.removed?.length > 0 && (
@@ -194,7 +194,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             }}>Delete for good</button>
           </details>
           {toast && <div className="toast" role="status">{toast}</div>}
-          {['ready', 'live'].includes(v.status) && <AskMallow token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}
+          {['ready', 'live'].includes(v.status) && <AskMallow dates={v.dates} token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}
         </>
       )}
     </main>
