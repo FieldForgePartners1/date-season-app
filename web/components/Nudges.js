@@ -13,7 +13,7 @@ const COPY = {
   couple: {
     on: 'Nudges are on for this phone: the evening before each date (with what to wear if the weather turns), and when its clue opens.',
     title: 'Want a nudge?',
-    body: "We'll tap you the evening before each date, and again when its clue opens at 7am. Never the place or the answer.",
+    body: "We'll tap you the evening before each date, and again when each clue arrives. Never the place or the answer.",
     button: 'Nudge this phone',
   },
   planner: {

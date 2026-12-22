@@ -46,7 +46,8 @@ export function seasonIcs(profile, shortlist, draft, results, version = 'couple'
     let location = 'Somewhere secret (revealed on the day)';
     if (version === 'planner') {
       desc += '\n\nPLANNER ONLY:\n' + res.stops.map((s) => `${s.arrive}-${s.leave} ${s.name}, ${s.address}`).join('\n');
-      if (d.bookingTasks?.length) desc += '\n\nTo book:\n- ' + d.bookingTasks.join('\n- ');
+      if (d.bookingTasks?.length) desc += '\n\nTo reserve:\n- ' + d.bookingTasks.join('\n- ');
+      if (d.prepTasks?.length) desc += '\n\nPrep at home:\n- ' + d.prepTasks.join('\n- ');
       location = res.stops[0] ? `${res.stops[0].name}, ${res.stops[0].address}` : location;
     }
     lines.push(

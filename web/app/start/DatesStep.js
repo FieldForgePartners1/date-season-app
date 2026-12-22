@@ -82,7 +82,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
 
       <div className="cal">
         <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap up to {max} free days</p>
-        <p className="small muted" style={{ margin: '0 0 10px' }}>We’ll plan the best 4.</p>
+        <p className="small muted" style={{ margin: '0 0 10px' }}>Your plan has 2 dates. Offer up to 4 days and we’ll plan the best 2.</p>
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>
           <button type="button" className="cal-nav" onClick={() => shift(1)} aria-label="Later months">›</button>

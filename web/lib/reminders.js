@@ -1,12 +1,12 @@
 // Push reminders for the couple. Two nudges per date:
 //   eve:  6pm local the evening before ("keep tomorrow free")
-//   open: when the clue opens (7am local on the day)
+//   open: when the riddle opens (see lib/schedule.js)
 // The text never names a place, a clue or an answer: a lock screen is not a secret.
 // Subscriptions live on the season (season.push.subs); sent reminders are recorded in season.push.sent,
 // so a reminder goes out once even if the cron job runs late or twice.
-import { stageTimes } from './cipher.js';
+import { scheduleFor } from './schedule.js';
+import { planTasks } from './tasks.js';
 import { offsetFor } from '@date-season/engine/tz';
-import { opensAt } from './release.js';
 
 export const EVE_HOUR = 18;
 export const GRACE_MS = 6 * 36e5; // a reminder more than 6h late is skipped, not sent at a silly hour
@@ -32,18 +32,19 @@ export function dueReminders(season, dates, now = new Date()) {
   const out = [];
   for (const d of dates) {
     const day = weekday(d.date);
+    const t = scheduleFor(d.date, d.start, tz);
+    const seq = season.profile.clueStyle === 'sequence';
+    const riddleWhen = t.morning ? 'at 7pm tonight' : 'at 7am';
     const items = [
-      { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: `${day}'s clue arrives at 7am. No peeking until then.` },
-      { kind: 'open', at: opensAt(d.date, tz), title: `${day}'s clue is open`, body: 'Solve it to find out where you are going.' },
+      { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: seq ? `${day}'s riddle arrives ${riddleWhen}. Cracked the code yet?` : `${day}'s clue arrives ${riddleWhen}. No peeking until then.` },
+      { kind: 'open', at: t.riddle, title: `${day}'s ${seq ? 'riddle' : 'clue'} is open`, body: 'Solve it to find out where you are going.' },
     ];
-    if (season.profile.clueStyle === 'sequence') {
-      const t = stageTimes(d.date, d.start, tz);
-      items.push(
-        { kind: 'cipher', at: t.cipher, title: 'A coded message just arrived', body: `Crack it before ${day} for 20 points. It only gets easier from here.` },
-        { kind: 'easy', at: t.easy, title: `${day}'s easy clue is out`, body: 'Last chance. Still worth 5 points.' },
-      );
-      items[0].body = `${day}'s cryptic clue arrives at 7am. Cracked the code yet?`;
-    }
+    if (seq) items.push(
+      { kind: 'cipher', at: t.code, title: 'A coded message just arrived', body: `Crack it before ${day} for 20 points. It only gets easier from here.` },
+      { kind: 'easy', at: t.easy, title: `${day}'s easy clue is out`, body: 'Last chance. Still worth 5 points.' },
+    );
+    // Morning dates: the riddle goes out the evening before, so the eve note would land after it.
+    if (t.morning) items[0].at = new Date(t.riddle.getTime() - 60 * 60e3);
     if (d.wear) items[0].body += ` ${d.wear}`;
     for (const it of items) {
       const key = `${d.date}:${it.kind}`;
@@ -120,11 +121,11 @@ export function plannerReminders(season, notes, now = new Date()) {
   for (const d of season.draft?.dates ?? []) {
     if ((season.removed ?? []).some((r) => r.date === d.date)) continue;
     const day = weekday(d.date);
-    const tasks = d.bookingTasks?.length ?? 0;
+    const tasks = planTasks({ bookingTasks: d.bookingTasks }).reserve.length;
     if (season.profile.mode !== 'B' && tasks) {
       const at = eveAt(d.date, tz); at.setUTCDate(at.getUTCDate() - 4); at.setUTCHours(at.getUTCHours() - 8); // 10am, 5 days before
       const key = `${d.date}:p-book`;
-      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s date: ${tasks} thing${tasks > 1 ? 's' : ''} to book`, body: 'Open your planner page to see what to book. Your partner sees nothing.' });
+      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s date: ${tasks} thing${tasks > 1 ? 's' : ''} to reserve`, body: 'Open your planner page to see what to reserve. Your partner sees nothing.' });
     }
     const w = notes[d.date];
     if (w?.issue && !w.dismissed && !w.locked) {

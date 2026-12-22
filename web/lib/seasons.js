@@ -10,7 +10,7 @@ import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
 import { weatherNotes, wearNote, forecastFor7 } from './weather.js';
-import { isOpen, opensAt } from './release.js';
+import { scheduleFor, localAt } from './schedule.js';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
@@ -128,8 +128,8 @@ const windowFor = (season, date) => season.shortlist.dates.find((d) => d.date ==
 export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
 // Stage of a date right now, for both clue styles. 'sealed' = nothing to see yet.
 export function stageOf(season, d, now = new Date()) {
-  if (!isSequence(season)) return isOpen(d.date, season.profile.timezone, now) ? 'cryptic' : 'sealed';
   const w = windowFor(season, d.date);
+  if (!isSequence(season)) return now >= scheduleFor(d.date, w.start, season.profile.timezone).riddle ? 'cryptic' : 'sealed';
   return stageNow(stageTimes(d.date, w.start, season.profile.timezone), now, !!season.progress.hints[d.date]);
 }
 
@@ -179,12 +179,14 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     const seq = isSequence(season);
     const stage = preview ? (seq ? 'easy' : 'cryptic') : stageOf(season, d, now);
     const open = stage !== 'sealed';
-    const dayOpen = preview || isOpen(d.date, season.profile.timezone, now);
+    const sched = scheduleFor(d.date, win.start, season.profile.timezone);
+    const dayOpen = preview || now >= sched.place;
     const solved = !!p.unlocked[d.date];
     const unlocked = solved && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
       date: d.date, start: win.start, end: win.end, sequence: seq, stage,
-      opensAt: opensAt(d.date, season.profile.timezone).toISOString(),
+      opensAt: sched.riddle.toISOString(), placeAt: sched.place.toISOString(), morning: sched.morning,
+      ...(seq ? {} : { times: { cryptic: sched.riddle.toISOString() } }),
       teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
       solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
       ...(wear ? { weather: wear } : {}),
@@ -218,7 +220,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       });
       view.guessOffs = guessOffs(season, d).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`]));
       view.verdict = p.verdicts?.[d.date] ?? null;
-      view.over = now >= new Date(opensAt(d.date, season.profile.timezone).getTime() + (Number(win.end.slice(0, 2)) - 7) * 36e5);
+      view.over = now >= localAt(d.date, win.end, season.profile.timezone);
     }
     return view;
   });
@@ -226,6 +228,15 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   base.sequence = isSequence(season);
   base.timezone = season.profile.timezone ?? null;
   return { ...base, dates, finale: allDone ? season.draft.finale : null };
+}
+
+// Release times for a date, shaped like the couple view so both pages label them the same way.
+function releaseFields(season, date, win) {
+  if (!win?.start) return {};
+  const t = scheduleFor(date, win.start, season.profile.timezone);
+  const seq = isSequence(season);
+  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(),
+    times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.riddle.toISOString() } };
 }
 
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
@@ -247,7 +258,7 @@ export function plannerView(season) {
       const d = season.draft.dates.find((x) => x.date === r.date) ?? {};
       const win = windowFor(season, r.date) ?? {};
       return {
-        date: r.date, start: win.start, end: win.end, ok: r.ok, errors: r.errors.map(plain), warnings: r.warnings,
+        date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: r.errors.map(plain), warnings: r.warnings,
         template: win.templateName ?? d.template,
         farTrip: !!win.farTrip, needsApproval: !!win.needsApproval,
         locked: lockedReason(season, r.date),
@@ -264,7 +275,7 @@ export function plannerView(season) {
               alternatives: lockedReason(season, r.date) ? [] : swapOptions(season, r.date, i),
             };
           }),
-          bookingTasks: d.bookingTasks ?? [],
+          bookingTasks: d.bookingTasks ?? [], prepTasks: d.prepTasks ?? [],
           bonus: (d.challenges ?? []).filter((c) => c.bonusKey).map((c) => {
             const spot = (win?.bonus ?? []).find((b) => b.key === c.bonusKey);
             return { name: spot?.name ?? 'A spot nearby', fromYou: spot?.source === 'planner', text: c.text, points: c.points };
@@ -308,7 +319,7 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
     }
     if (right && isSequence(season)) {
       await store.put(season);
-      return { ok: true, reason: null, stage, points: STAGE_POINTS[stage], early: !isOpen(d.date, season.profile.timezone, now) };
+      return { ok: true, reason: null, stage, points: STAGE_POINTS[stage], early: now < scheduleFor(d.date, windowFor(season, d.date).start, season.profile.timezone).place };
     }
   }
   await store.put(season);

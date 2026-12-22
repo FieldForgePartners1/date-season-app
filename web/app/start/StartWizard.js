@@ -150,7 +150,7 @@ export default function StartWizard({ themes }) {
   const lines = [
     f.mode === 'A' ? `Hi${f.plannerName ? ` ${f.plannerName}` : ''}! Let's surprise someone.` : 'Ooh, a surprise for both of you. My favorite kind.',
     placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
-    'Give me up to 6 days. I pick the best 4.',
+    'Pick 2 to 4 evenings. I plan the best 2.',
     f.budget === 'free' ? 'Free dates are my speciality.' : 'Only things you said yes to. Promise.',
     f.keywords.length ? `"${f.keywords[0]}"... I'm hiding that somewhere.` : 'Inside jokes make the best clues.',
     `${theme.name}? I'll need my ${theme.costume.split(' and ')[0].replace(/^an? /, '')}.`,
@@ -245,7 +245,7 @@ export default function StartWizard({ themes }) {
             {[['easy', 'Easy', 'Under a minute'], ['cryptic', 'Cryptic', 'A riddle'], ['hard', 'Hard', 'Ciphers & anagrams']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
           </div></div>
           <div className="field"><label>How clues arrive</label><div className="grid2 tight">
-            {[['sequence', 'Three clues (best)', 'Code, riddle, then easy'], ['single', 'One clue', '7am on the day']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
+            {[['sequence', 'Three clues (best)', 'Code, riddle, then easy'], ['single', 'One clue', 'The morning of the date']].map(([v, t, d]) => <Choice key={v} on={f.clueStyle === v} onClick={() => set('clueStyle', v)} title={t}>{d}</Choice>)}
           </div></div>
           <div className="field"><label>Vibe</label><div className="grid3">
             {[['romantic', 'Romantic', 'Cosy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
@@ -268,7 +268,7 @@ export default function StartWizard({ themes }) {
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             <li>{f.mode === 'A' ? 'You plan; your partner is surprised.' : 'Both of you are surprised. Free, no bookings.'}</li>
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transport'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
-            <li>{f.dates.length > 4 ? `Best 4 of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{f.dates.map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}.</li>
+            <li>{f.dates.length > 2 ? `Best 2 of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{f.dates.map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(', ')}.</li>
             <li>Budget: {f.budget}{f.budget !== 'free' ? ` (${f.spendOn.length} kinds of spending)` : ''}. Puzzles: {f.difficulty}, {f.clueStyle === 'sequence' ? 'in a sequence' : 'one clue each'}. Theme: {theme.name}.</li>
           </ul>
           <p className="muted small">Takes about 2 minutes.</p>

@@ -5,7 +5,9 @@ import { useState } from 'react';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fmtLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-export const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
+import { t12, when, releases } from '../lib/scheduleText';
+import { planTasks } from '../lib/tasks';
+export { t12 };
 const mins = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const todayIso = () => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -14,7 +16,7 @@ function linkify(text) {
   return text.split(/(https?:\/\/\S+)/g).map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">link</a> : p));
 }
 
-export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
+export default function PlannerDate({ d, w, tz, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
   const [open, setOpen] = useState(defaultOpen || !!warn);
   const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
@@ -36,7 +38,8 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
   const len = d.start && d.end ? mins(d.end) - mins(d.start) : 240;
   const startTimes = [];
   for (let m = 7 * 60; m + len <= 23 * 60 + 30; m += 30) startTimes.push(hhmm(m));
-  const tasks = d.bookingTasks?.length ?? 0;
+  const todo = planTasks({ bookingTasks: d.bookingTasks ?? [], prepTasks: d.prepTasks ?? [], stops: d.stops ?? [] });
+  const tasks = todo.reserve.length + todo.prep.length;
 
   const Actions = ({ children }) => <div className="row" style={{ gap: 8, marginTop: 10 }}>{children}</div>;
   const SaveCancel = ({ onSave, label = 'Save', disabled }) => (
@@ -57,7 +60,7 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
           {warn && <span className="pill warn">{warn.kind === 'wet' ? 'Rain likely' : warn.kind === 'hot' ? 'Very hot' : 'Freezing'}</span>}
           {!warn && w?.forecast && <span className="pill">{w.forecast.lowF}–{w.forecast.highF}°F{w.forecast.wet ? ', wet' : ''}</span>}
           {locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
-          {!locked && d.ok && tasks > 0 && <span className="pill warn">Book {tasks}</span>}
+          {!locked && d.ok && tasks > 0 && <span className="pill warn">{todo.reserve[0]?.label ?? 'Prep at home'}{tasks > 1 ? ` +${tasks - 1}` : ''}</span>}
           {d.farTrip && <span className="pill">Day trip</span>}
         </span>
         <span className="chev" aria-hidden="true">›</span>
@@ -88,6 +91,8 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
           <section className="psec">
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
+            {d.times && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
+              {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (
               <div className="peditor">
                 <label htmlFor={`st-${d.date}`}>Start at</label>
@@ -120,7 +125,7 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
               {d.teaserMayBeStale && !locked && <p className="note" style={{ marginTop: 0 }}>You swapped a stop. Check the teaser and the booking list don’t still point at the old place.</p>}
               {editing === 'puzzle' ? (
                 <div className="peditor stack" style={{ gap: 10 }}>
-                  {[['teaser', 'Teaser (what they see first)', 3], ['clue', 'Clue (opens at 7am that day)', 3], ['hint', 'Hint (costs them 2 points)', 2]].map(([k, l, rows]) => (
+                  {[['teaser', 'Teaser (what they see first)', 3], ['clue', 'Riddle (opens on the schedule above)', 3], ['hint', 'Hint (costs them 2 points)', 2]].map(([k, l, rows]) => (
                     <div key={k}><label htmlFor={`${k}-${d.date}`}>{l}</label><textarea id={`${k}-${d.date}`} rows={rows} value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></div>
                   ))}
                   <div><label htmlFor={`kw-${d.date}`}>Answer (one word)</label><input id={`kw-${d.date}`} className="mono" value={form.keyword ?? ''} onChange={(e) => setForm({ ...form, keyword: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} /></div>
@@ -199,14 +204,21 @@ export default function PlannerDate({ d, w, surprised, canRewrite, onEdit, onDis
             {/* Booking */}
             {(tasks > 0 || editing === 'book') && (
               <section className="psec">
-                <div className="psec-head"><h4>You need to book</h4><Edit k="book" init={{ value: d.bookingTasks.join('\n') }} /></div>
+                <div className="psec-head"><h4>Before the date</h4><Edit k="book" init={{ value: (d.bookingTasks ?? []).join('\n'), prep: (d.prepTasks ?? []).join('\n') }} /></div>
                 {editing === 'book' ? (
                   <div className="peditor">
-                    <textarea rows={4} aria-label="Booking tasks, one per line" value={form.value} onChange={(e) => setForm({ value: e.target.value })} />
-                    <p className="small muted" style={{ margin: '4px 0 0' }}>One per line.</p>
-                    <SaveCancel onSave={() => run({ kind: 'text', field: 'bookingTasks', value: form.value.split('\n') }, 'Saving…')} />
+                    <label htmlFor={`rv-${d.date}`}>Reserve or buy ahead (one per line)</label>
+                    <textarea id={`rv-${d.date}`} rows={3} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
+                    <label htmlFor={`pp-${d.date}`}>Prep at home (one per line)</label>
+                    <textarea id={`pp-${d.date}`} rows={2} value={form.prep ?? ''} onChange={(e) => setForm({ ...form, prep: e.target.value })} />
+                    <SaveCancel onSave={async () => { const r = await run({ kind: 'text', field: 'bookingTasks', value: form.value.split('\n') }, 'Saving…'); if (r.ok) await run({ kind: 'text', field: 'prepTasks', value: (form.prep ?? '').split('\n') }, 'Saving…'); }} />
                   </div>
-                ) : <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{d.bookingTasks.map((b) => <li key={b}>{linkify(b)}</li>)}</ul>}
+                ) : <>
+                  {todo.reserve.length > 0 && <ul className="todo">{todo.reserve.map((b) => (
+                    <li key={b.text}><span className="todo-tag">{b.label}</span><span>{linkify(b.text)}{b.when && <span className={`todo-when ${b.when.kind}`}>{b.when.text}</span>}</span></li>))}</ul>}
+                  {todo.prep.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>Prep at home</p>
+                    <ul className="todo">{todo.prep.map((b) => <li key={b}><span className="todo-tag prep">Bring</span><span>{linkify(b)}</span></li>)}</ul></>}
+                </>}
               </section>
             )}
           </>}

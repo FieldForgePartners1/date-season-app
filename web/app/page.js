@@ -26,7 +26,7 @@ const SAYS = [
 
 const STEPS = [
   ['Pick your free days', 'Up to 6. Mornings, evenings or all day.'],
-  ['Mallow plans the best 4', 'Real places, open and close by.'],
+  ['Mallow plans the best 2', 'Real places, open and close by.'],
   ['Solve the clue on the day', 'Each date stays a surprise.'],
   ['It gets better', 'Say “more of this” and next month leans your way.'],
 ];
@@ -41,7 +41,7 @@ const MONTH = [
 
 const EARN = [
   ['+20', 'Crack the code early', 'Two days before the date'],
-  ['+10', 'Solve the riddle', '7am on the day'],
+  ['+10', 'Solve the riddle', 'The morning of the date'],
   ['+2–10', 'Photo & video challenges', 'During the date'],
   ['+5–10', 'Bonus spots', 'Murals, famous benches, hidden views'],
   ['+5', 'Guess-offs', 'Closest guess wins, and earns 🍡 to spend'],
@@ -177,7 +177,7 @@ export default async function Home({ searchParams }) {
       <section className="closer">
         <div>
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
-          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 4 great dates later.</p>
+          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later.</p>
         </div>
         <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
       </section>

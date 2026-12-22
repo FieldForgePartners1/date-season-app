@@ -1,4 +1,5 @@
 'use client';
+import { RULES } from '../lib/scheduleText';
 // Planner page: season settings that shape what comes next. Age ranges and how clues arrive.
 import { useState } from 'react';
 
@@ -54,11 +55,11 @@ export default function AboutUs({ v, token, onView }) {
         <p className="small" style={{ margin: '0 0 8px' }}><strong>How clues arrive</strong></p>
         <div className="chips" role="radiogroup" aria-label="How clues arrive">
           {[['sequence', 'Three clues'], ['single', 'One clue']].map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={style === k} className="chip" aria-pressed={style === k} onClick={() => style !== k && save({ clueStyle: k }, k === 'sequence' ? 'Sequence on. Codes go out two days before each date.' : 'One clue per date, at 7am.')}>{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={style === k} className="chip" aria-pressed={style === k} onClick={() => style !== k && save({ clueStyle: k }, k === 'sequence' ? 'Three clues on. Codes go out two days before each date.' : 'One clue per date, the morning of.')}>{l}</button>
           ))}
         </div>
         <p className="small muted" style={{ margin: '8px 0 0' }}>
-          {style === 'sequence' ? 'Code 2 days before (20 pts), riddle at 7am (10), easy clue 3 hrs before (5).' : 'Opens 7am on the day.'}
+          {RULES[style === 'sequence' ? 'sequence' : 'single']}
         </p>
       </div>
     </section>

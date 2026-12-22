@@ -245,6 +245,7 @@ test('pickBest keeps 4 of 6, drops unfillable days, spreads weeks', async () => 
   assert.ok(out.dates.some((d) => d.date === '2027-01-15'), 'the day with a show is kept');
   assert.equal(out.spareDates.length, 2);
   assert.equal(pickBest({ dates: sl.dates.slice(0, 3) }, 4).dates.length, 3, 'four or fewer: untouched');
+  assert.equal(pickBest(sl).dates.length, 2, 'default plan keeps 2: the subscription is 2 dates a month');
 });
 
 test('kindOf groups art benches together', async () => {

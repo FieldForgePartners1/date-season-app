@@ -68,10 +68,11 @@ export function shortlistVersion(sl) {
   return createHash('sha1').update(JSON.stringify(mapping)).digest('hex').slice(0, 12);
 }
 
-// They may offer up to 6 days; we plan the best 4. "Best": the day could be filled at all, needs no
-// approval, has a real show, isn't rained out, and the four are spread across different weeks.
-export const KEEP_DATES = 4;
-export const MAX_OFFERED = 6;
+// The subscription is 2 dates a month. They may offer up to 4 days; we plan the best 2. "Best": the day
+// could be filled at all, needs no approval, has a real show, isn't rained out, and the two are in
+// different weeks.
+export const KEEP_DATES = 2;
+export const MAX_OFFERED = 4;
 const weekOf = (iso) => Math.floor((Date.parse(`${iso}T12:00:00Z`) / 864e5 + 3) / 7); // Monday-start weeks
 export function dateScore(d) {
   if (!d.template) return -1;

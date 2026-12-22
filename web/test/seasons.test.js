@@ -7,6 +7,7 @@ import path from 'node:path';
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'season-test-')));
 const { coupleView, plannerView, tryUnlock, useHint, toggleChallenge, points, previewGuess } = await import('../lib/seasons.js');
+const { scheduleFor } = await import('../lib/schedule.js');
 const { store } = await import('../lib/store.js');
 
 function season(mode = 'A') {
@@ -224,7 +225,17 @@ test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () =>
   assert.equal(t.cipher.toISOString(), '2026-12-31T13:00:00.000Z');
   assert.equal(t.cryptic.toISOString(), '2027-01-02T13:00:00.000Z');
   assert.equal(t.easy.toISOString(), '2027-01-02T21:00:00.000Z'); // 3pm Chicago
-  assert.equal(stageTimes('2027-01-02', '10:00', 'America/Chicago').easy.toISOString(), '2027-01-02T14:00:00.000Z'); // never before 8am
+  // Morning date (before noon): riddle at 7pm the evening before, easy clue 1 hour before the start,
+  // so the order is always code < riddle < easy < start.
+  const m = stageTimes('2027-01-02', '10:00', 'America/Chicago');
+  assert.equal(m.cryptic.toISOString(), '2027-01-02T01:00:00.000Z'); // 7pm Jan 1 Chicago
+  assert.equal(m.easy.toISOString(), '2027-01-02T15:00:00.000Z');    // 9am
+  for (const start of ['07:00', '08:30', '09:00', '10:00', '11:30', '12:00', '13:00', '18:00', '21:30']) {
+    const t = stageTimes('2027-01-02', start, 'America/Chicago');
+    assert.ok(t.cipher < t.cryptic && t.cryptic < t.easy, `order holds for ${start}`);
+    const s2 = scheduleFor('2027-01-02', start, 'America/Chicago');
+    assert.ok(s2.place <= s2.easy && s2.easy < s2.start, `place opens by the easy clue, before ${start}`);
+  }
   const s = seq();
   const stage = (now) => coupleView(s, { now }).dates[0].stage;
   assert.equal(stage(new Date('2026-12-31T12:59:00Z')), 'sealed');
@@ -526,4 +537,17 @@ test('preview: when the planner is surprised too, the place stays hidden even on
   const s = season('B');
   const r = previewGuess(s, '2027-01-02', 'POLAROID', { reveal: true });
   assert.equal(r.ok, true); assert.ok(!JSON.stringify(r.view).includes('Secret Bistro'));
+});
+
+test('to-dos: reservations and prep at home are separate, times use one format and flag differences', async () => {
+  const { planTasks } = await import('../lib/tasks.js');
+  const t = planTasks({
+    bookingTasks: ['Reserve a table for 2 at 18:30 at Luigi Trattoria', 'Buy 2 tickets for the 7:30 PM show at Main Street Theater', 'Gather two candles and a cloth for dinner at home'],
+    stops: [{ name: 'Luigi Trattoria', arrive: '18:15' }, { name: 'Main Street Theater', arrive: '19:15' }],
+  });
+  assert.deepEqual(t.reserve.map((x) => x.label), ['Reserve a table', 'Buy tickets']);
+  assert.ok(t.reserve[0].text.includes('6:30pm') && !t.reserve[0].text.includes('18:30'));
+  assert.equal(t.reserve[0].when.text, 'Reservation at 6:30pm · arrive by 6:15pm');
+  assert.equal(t.reserve[1].when.text, 'Show at 7:30pm · arrive by 7:15pm');
+  assert.deepEqual(t.prep, ['Gather two candles and a cloth for dinner at home']);
 });

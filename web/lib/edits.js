@@ -5,8 +5,7 @@
 import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
 import { SYSTEM } from '@date-season/engine/prompt';
 import { store } from './store.js';
-import { isOpen } from './release.js';
-import { stageTimes } from './cipher.js';
+import { scheduleFor } from './schedule.js';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -57,11 +56,11 @@ export function swapOptions(season, date, i) {
 export function lockedReason(season, date, now = new Date()) {
   if (season.status !== 'live') return null;
   if (season.progress?.unlocked?.[date]) return 'Already solved, so it is locked.';
-  if (isOpen(date, season.profile.timezone, now)) return 'Its clue is already open, so it is locked.';
-  if (season.profile.clueStyle === 'sequence') {
-    const win = season.shortlist?.dates?.find((x) => x.date === date);
-    if (win && now >= stageTimes(date, win.start, season.profile.timezone).cipher) return 'Its coded message has already gone out, so it is locked.';
-  }
+  const win = season.shortlist?.dates?.find((x) => x.date === date);
+  if (!win) return null;
+  const t = scheduleFor(date, win.start, season.profile.timezone);
+  if (now >= t.riddle) return 'Its clue is already open, so it is locked.';
+  if (season.profile.clueStyle === 'sequence' && now >= t.code) return 'Its coded message has already gone out, so it is locked.';
   return null;
 }
 
@@ -130,7 +129,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
     case 'text': {
       const f = edit.field;
       if (f === 'whatToDo') { const s = d.stops[Number(edit.stop)]; if (!s) return fail('No such stop.'); s.whatToDo = clipText(edit.value); }
-      else if (f === 'bookingTasks') d.bookingTasks = [].concat(edit.value ?? []).map((t) => clipText(t, 300)).filter(Boolean).slice(0, 6);
+      else if (f === 'bookingTasks' || f === 'prepTasks') d[f] = [].concat(edit.value ?? []).map((t) => clipText(t, 300)).filter(Boolean).slice(0, 8);
       else if (f === 'keyword') d.keyword = String(edit.value ?? '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 20);
       else if (['teaser', 'clue', 'hint'].includes(f)) { d[f] = clipText(edit.value); if (f === 'teaser') delete d.teaserMayBeStale; }
       else return fail('That cannot be edited.');

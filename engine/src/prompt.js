@@ -16,7 +16,7 @@ HARD RULES (a validator rejects any violation):
    - hard: real wordplay, such as an anagram, an acrostic, a hidden word or a simple letter-shift cipher (state the shift), solvable with no outside knowledge.
    Always also give "hint": a much easier version of the same puzzle, so the app can lower the difficulty without asking you again. Never put the answer in the teaser, clue or hint.
 5. Mode B (both surprised): no bookings, no tickets. Required stops are free. Stops marked optionalSpend are where they MAY buy something; say so as a choice ("grab something if you like"), never a requirement.
-6. Mode A: you may add bookingTasks for the planner (e.g. "Reserve a table for 2 at 19:00"). Keep them concrete.
+6. Mode A: you may add bookingTasks for the planner: only things that need a reservation or a purchase ahead. Start each with a plain action ("Reserve a table for 2 at 7pm at ...", "Buy 2 tickets for ..."). Write times in 12-hour form (7pm, 6:30pm). A reservation time must equal that stop's arrive time. Things to gather or prepare at home (candles, a cloth, pantry staples, a playlist) go in prepTasks, never in bookingTasks. In mode B prepTasks may hold only free things they already have.
 7. Outdoor candidates (outdoor: true) must be finished by the date's sunset time.
 8. Never mention alcohol or drinking, unless the couple's willSpendOn includes "drinks" (then keep it light and grown-up: a tasting, a drink after; never drinking games, getting drunk or pressure to drink). Never plan anything involving firearms.
 9. Spice level is a ceiling: sweet = PG, flirty = PG-13 (teasing, suggestive at most). Write challenges at or below it.
@@ -46,7 +46,8 @@ Reply with ONLY a JSON object, no prose, matching this shape:
       "clueAnswer": string,
       "keyword": string,
       "challenges": [ { "text": string, "points": number, "capture": "photo" | "video" | null, "bonusKey"?: string } ],
-      "bookingTasks": [ string ]
+      "bookingTasks": [ string ],
+      "prepTasks": [ string ]
     }
   ],
   "finale": { "text": string, "nextSeasonTeaser": string }

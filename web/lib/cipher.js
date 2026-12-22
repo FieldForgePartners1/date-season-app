@@ -1,13 +1,12 @@
 // Clue sequences: hard to easy. Each date can reveal in three stages:
-//   cipher  - 2 days before, 7am: the answer itself, encoded. Made here in code from the keyword, so it is
+//   cipher  - the answer itself, encoded (timing for all stages: lib/schedule.js). Made here in code from the keyword, so it is
 //             always solvable and never leaks the place.
-//   cryptic - 7am on the day: the written clue.
-//   easy    - 3 hours before the start (never before 8am): the plain hint.
-// Solving earlier scores more. Solving early never reveals the place early: stops still unlock at 7am on the day.
-import { opensAt } from './release.js';
-import { offsetFor } from '@date-season/engine/tz';
+//   cryptic - the written clue.
+//   easy    - the plain hint.
+// Solving earlier scores more. Solving early never reveals the place early: stops still unlock at the schedule's place time.
+import { scheduleFor } from './schedule.js';
 
-export const STAGE_POINTS = { cipher: 20, cryptic: 10, easy: 5 };
+export { STAGE_POINTS } from './schedule.js';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export const KINDS = {
@@ -38,22 +37,11 @@ export function cipherFor(keyword, date) {
   return { kind, name: KINDS[kind].name, text: KINDS[kind].make(w, n), key: KINDS[kind].key(n) };
 }
 
-const at = (isoDate, hhmm, tz) => {
-  const off = tz ? offsetFor(tz, isoDate) : 0;
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const [h, mi] = hhmm.split(':').map(Number);
-  return new Date(Date.UTC(y, m - 1, d, h - off, mi));
-};
-const minusDays = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
+// Times for the three stages, from the shared schedule.
 export function stageTimes(isoDate, start, tz) {
-  const s = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
-  const easy = Math.max(8 * 60, s - 180);
-  return {
-    cipher: opensAt(minusDays(isoDate, 2), tz),
-    cryptic: opensAt(isoDate, tz),
-    easy: at(isoDate, `${String(Math.floor(easy / 60)).padStart(2, '0')}:${String(easy % 60).padStart(2, '0')}`, tz),
-  };
+  const t = scheduleFor(isoDate, start, tz);
+  return { cipher: t.code, cryptic: t.riddle, easy: t.easy };
 }
 
 // The stage showing right now (hint bought early counts as easy).

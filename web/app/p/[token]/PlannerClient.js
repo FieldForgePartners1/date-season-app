@@ -4,6 +4,7 @@ import Brand from '../../../components/Brand';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
 import PlannerDate from '../../../components/PlannerDate';
+import ChecksPanel from '../../../components/ChecksPanel';
 import AboutUs from '../../../components/AboutUs';
 import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
@@ -146,7 +147,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           ) : (
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div><strong>{passed.length} of {v.dates.length} dates passed every check.</strong><br /><span className="muted small">Only those go to {v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} /><span className="muted small">Only dates that pass go to {v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <a className="btn ghost small" href={`/p/${token}/preview`}>Preview their view</a>
                 <button className="btn ghost small" onClick={regenerate}>Start over</button>
@@ -167,7 +168,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
+              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
             ))}
           </div>
           {v.removed?.length > 0 && (

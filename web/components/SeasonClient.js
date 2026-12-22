@@ -12,9 +12,9 @@ import Brand from './Brand';
 import GuessOff from './GuessOff';
 import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
+import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 const CHEERS = ['You cracked it!', 'Ha! Too clever.', 'Seal broken. Go on, look.', 'High five!'];
 const OOPS = ['Not quite. Try again?', 'Close... maybe?', 'Nope! Want a hint?'];
 const POKES = [['five', 'Up top!'], ['giggle', 'Hee! That tickles.'], ['love', 'You two are cute.'], ['wow', 'Oh! Hello.']];
@@ -30,7 +30,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const [revealed, setRevealed] = useState([]);
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
-  const [say, setSay] = useState(initial.opened ? 'Each letter opens on the morning of its date.' : 'Someone left you a riddle...');
+  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
   const [burst, setBurst] = useState(0);
   const [shake, setShake] = useState('');
   const [now, setNow] = useState(() => new Date());
@@ -71,7 +71,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     catch { return { kind: 'err', text: 'No connection. Try again?' }; }
     if (!r.ok) return { kind: 'err', text: 'Hmm, that didn’t go through. Try again?' };
     const j = await r.json(); setV(j.view);
-    if (j.ok && j.early) { react('wow', `Code cracked! +${j.points} points.`, 3200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: `Cracked! +${j.points} points. The place stays secret until 7am on the day.` }; }
+    if (j.ok && j.early) { const placeAt = j.view.dates.find((x) => x.date === which)?.placeAt; react('wow', `Code cracked! +${j.points} points.`, 3200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: `Cracked! +${j.points} points. The place stays secret until ${placeAt ? when(placeAt, j.view.timezone) : 'the day'}.` }; }
     if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: which === 'opener' ? 'You’re in!' : 'Correct! Scroll down: here’s where you’re going.' }; }
     if (j.reason === 'slow-down') { react('oops', 'Whoa, lots of guesses.'); return { kind: 'err', text: 'Lots of guesses! Take a breath and try again in a few minutes.' }; }
     if (j.reason === 'not-open') return { kind: 'err', text: 'Not open yet. Check the times above.' };
@@ -158,7 +158,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   );
 }
 
-const LADDER_NAMES = { cipher: 'code', cryptic: 'cryptic', easy: 'easy' };
+const LADDER_NAMES = { cipher: 'coded message', cryptic: 'riddle', easy: 'easy clue' };
 const weekday = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long' });
 // Times shown in the season's own time zone, so "7am" means 7am where the date happens.
 const whenLabel = (iso, now, tz) => {
@@ -179,7 +179,7 @@ function Ladder({ d, now, tz }) {
       {steps.map((k, i) => (
         <li key={k} className={i === at ? 'now' : i < at ? 'past' : ''} aria-current={i === at ? 'step' : undefined}>
           <b>{d.stagePoints[k]}</b>
-          <span>{k === 'cipher' ? 'Code' : k === 'cryptic' ? 'Cryptic' : 'Easy'}</span>
+          <span>{STAGE_NAMES[k]}</span>
           <small>{i < at || (i === at && d.stage !== 'sealed') ? (i === at ? (d.solved ? 'solved' : 'now') : 'passed') : whenLabel(d.times[k], now, tz)}</small>
         </li>
       ))}
@@ -231,7 +231,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChal
 
       {d.sequence && !d.unlocked && <Ladder d={d} now={now} tz={tz} />}
       {d.sequence && d.solved && !d.unlocked && (
-        <p className="note" style={{ margin: 0 }}>Solved at the {LADDER_NAMES[d.solvedStage]} stage, +{d.stagePoints[d.solvedStage]} points. Where you’re going unlocks at 7am {weekday(d.date)}. Keep {t12(d.start)} to {t12(d.end)} free.</p>
+        <p className="note" style={{ margin: 0 }}>Solved at the {LADDER_NAMES[d.solvedStage]} stage, +{d.stagePoints[d.solvedStage]} points. Where you’re going unlocks {when(d.placeAt, tz)}. Keep {t12(d.start)} to {t12(d.end)} free.</p>
       )}
       {d.open && !d.solved && <>
         {d.sequence && d.cipher && d.stage === 'cipher' && (
@@ -252,7 +252,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onChal
           onHint={d.hint ? null : d.sequence ? (d.stage === 'cryptic' ? onHint : null) : onHint}
           hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
       </>}
-      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {d.sequence ? 'A coded message arrives two days before.' : 'The clue arrives at 7am that day.'}</p>}
+      {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {releases(d).filter((r) => r.key !== 'place').map((r) => `${r.label}: ${when(r.at, tz)}`).join(' · ')}.</p>}
 
       {d.unlocked && <>
         <div className="stack">{d.stops.map((s, i) => (
