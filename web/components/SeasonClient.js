@@ -12,6 +12,7 @@ import EmailLink from './EmailLink';
 import Brand from './Brand';
 import GuessOff from './GuessOff';
 import ToastMeter from './ToastMeter';
+import { GiftWrapped, GiftNote, GiftNoteFolded } from './Gift';
 import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
@@ -86,6 +87,12 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const hold = useHold(() => !preview && token && setAsking(true));
   const mem = useMemories(token, !preview && !!token && v.opened, { theme: v.themeId, palette });
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
+  if (v.gift?.sealed) return (
+    <main id="main" className="wrap">
+      <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
+      <GiftWrapped g={v.gift} tz={v.timezone} />
+    </main>
+  );
   return (
     <main id="main" className="wrap">
       {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
@@ -114,14 +121,18 @@ export default function SeasonClient({ token, initial, preview = false, backHref
         <div className="speech" key={say} role="status">{say}</div>
       </div>
 
-      {!v.opened ? (
-        <section className={`card stack envelope locked ${shake === 'opener' ? 'shake' : ''}`}>
-          <p className="eyebrow">A sealed letter</p>
-          <p className="serif rich" style={{ fontSize: '1.25rem', lineHeight: 1.45 }}>{v.opener.teaser}</p>
-          <GuessForm onGuess={(w) => guess('opener', w)} label="Your answer" />
-        </section>
-      ) : (
+      {!v.opened ? (() => {
+        const letter = (
+          <section className={`card stack envelope locked ${shake === 'opener' ? 'shake' : ''}`}>
+            <p className="eyebrow">A sealed letter</p>
+            <p className="serif rich" style={{ fontSize: '1.25rem', lineHeight: 1.45 }}>{v.opener.teaser}</p>
+            <GuessForm onGuess={(w) => guess('opener', w)} label="Your answer" />
+          </section>
+        );
+        return v.gift ? <GiftNote g={v.gift} token={token}>{letter}</GiftNote> : letter;
+      })() : (
         <div className="stack">
+          {v.gift && <GiftNoteFolded g={v.gift} />}
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
           {!preview && token && <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>}
           {v.dates.map((d) => (

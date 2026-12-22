@@ -44,7 +44,7 @@ export default function Pricing() {
         <h3>Can we move, skip or pause?</h3>
         <p>Yes. Move a date to another day, or drop one, from your planner page. You can do both today in the pilot. On a paid plan you’ll also be able to pause for a month or cancel in two taps. No calls, no forms.</p>
         <h3>How does the gift work?</h3>
-        <p>One month is a single payment that never renews. You add a personal message, pick the day the invitation arrives, and they open a ready-made invitation. It costs more per date than Monthly because it’s made to give.</p>
+        <p>One month is a single payment that never renews. You write a personal note and pick the day it opens. Send the link whenever you like: it stays wrapped until then. There’s a printable gift card with a QR code too. It costs more per date than Monthly because it’s made to give.</p>
         <h3>Does the price include the dates themselves?</h3>
         <p>No. You pay the places directly: coffee, tickets, dinner. You set the budget and Mallow plans inside it.</p>
       </section>

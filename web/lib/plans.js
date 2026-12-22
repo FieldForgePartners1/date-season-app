@@ -12,7 +12,7 @@ export const PLANS = [
     includes: ['Everything in Monthly', '24 dates over the year', 'Add a date any month for $10'] },
   { id: 'gift', name: 'One month', price: 69, per: 'once', perOuting: 34.5, oneTime: true,
     blurb: 'One month, two dates, paid once. Nothing renews. Made to give.',
-    includes: ['2 dates, planned and checked', 'A personal message on the invitation', 'Pick the day it arrives', 'Never renews or charges again'] },
+    includes: ['2 dates, planned and checked', 'A personal message on the invitation', 'Pick the day it opens, plus a printable gift card', 'Never renews or charges again'] },
 ];
 export const PLAN_IDS = [...PLANS.map((p) => p.id), 'none'];
 export const planById = (id) => PLANS.find((p) => p.id === id) ?? null;

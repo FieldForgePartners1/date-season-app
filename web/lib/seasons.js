@@ -13,6 +13,7 @@ import { completion } from './ai.js';
 import { store } from './store.js';
 import { weatherNotes, wearNote, forecastFor7 } from './weather.js';
 import { scheduleFor, localAt } from './schedule.js';
+import { offsetFor } from '@date-season/engine/tz';
 import { addSubscription, removeSubscription } from './reminders.js';
 import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
@@ -181,12 +182,30 @@ export function points(season) {
 }
 
 // What the couple's browser receives. preview=true lets the planner see it as if every clue were open.
+// Gifts: the giver writes a message and picks the day it opens. Until midnight that day (the season's time
+// zone) the link shows only a wrapped gift: no title, no letter, no clues. It must open by the first clue.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+export const giftOpensAt = (season) => (season.gift?.opensOn ? localAt(season.gift.opensOn, '00:00', season.profile.timezone) : null);
+export const giftSealed = (season, now = new Date()) => { const at = giftOpensAt(season); return !!at && now < at; };
+// The last day a gift may open: the day the first clue (or coded message) arrives.
+export function giftLatest(season) {
+  const tz = season.profile.timezone;
+  const firsts = liveDates(season).map((d) => {
+    const w = windowFor(season, d.date);
+    return isSequence(season) ? stageTimes(d.date, w.start, tz).cipher : scheduleFor(d.date, w.start, tz).riddle;
+  }).sort((a, b) => a - b);
+  if (!firsts.length) return null;
+  const off = tz ? offsetFor(tz, firsts[0].toISOString().slice(0, 10)) : 0;
+  return new Date(firsts[0].getTime() + off * 36e5).toISOString().slice(0, 10);
+}
+
 export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
   const base = {
     title: season.draft?.title ?? `Your ${words(season.profile).many}`,
     vibe: season.profile.vibe ?? 'romantic',
+    timezone: season.profile.timezone ?? null,
     themeId: season.profile.theme,
     theme: { name: theme.name, palette: theme.palette, mascot: theme.mascot, confetti: theme.confetti, wrongAnswer: theme.wrongAnswer },
     mode: season.profile.mode,
@@ -202,6 +221,14 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     players: players(season),
     me: isGroup(season) ? (season.viewerKey ?? 'planner') : null,
   };
+  if (season.gift) {
+    const sealed = !preview && giftSealed(season, now);
+    const g = season.gift;
+    base.gift = { from: g.from || season.names?.planner || '', to: g.to || season.names?.partner || '', opensOn: g.opensOn ?? null,
+      opensAt: giftOpensAt(season)?.toISOString() ?? null, sealed, message: sealed ? null : g.message || '' };
+    // Wrapped: show the gift tag only. Nothing about the plan leaves the server.
+    if (sealed) return { ...base, title: 'A gift for you', opener: { teaser: '' }, opened: false, dates: [], breakdown: [], points: 0 };
+  }
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d, idx) => {
     const win = windowFor(season, d.date);
@@ -292,6 +319,9 @@ export function plannerView(season) {
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
     usage: usageFor(season),
     planPick: season.planPick?.plan ?? null,
+    gift: season.gift ?? null,
+    giftLatest: season.draft ? giftLatest(season) : null,
+    buyer: season.profile.buyer ?? null,
     toast: season.status === 'live' ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
     group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
@@ -362,6 +392,7 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };
   if (!allowGuess(season, now.getTime())) { await store.put(season); return { ok: false, reason: 'slow-down' }; }
   let right;
+  if (giftSealed(season, now)) return { ok: false, reason: 'gift-sealed' };
   if (which === 'opener') {
     right = norm(guess) === norm(season.draft.opener?.keyword);
     if (right) season.progress.opened = true;
@@ -482,6 +513,19 @@ export async function updateSettings(season, input = {}) {
   if ('puzzleStyle' in input) {
     if (!PUZZLE_KEYS.includes(input.puzzleStyle)) return { ok: false, error: 'Unknown puzzle style.' };
     season.profile.puzzleStyle = input.puzzleStyle; changed.push(`puzzles: ${input.puzzleStyle}`);
+  }
+  if ('gift' in input) {
+    if (input.gift === null) { delete season.gift; changed.push('gift removed'); }
+    else {
+      const g = input.gift ?? {};
+      const opensOn = g.opensOn ? String(g.opensOn) : null;
+      if (opensOn && !ISO_DAY.test(opensOn)) return { ok: false, error: 'Pick a day for it to open.' };
+      const latest = giftLatest(season);
+      if (opensOn && latest && opensOn > latest) return { ok: false, error: `It has to open by ${latest}, the day the first clue arrives.` };
+      const message = String(g.message ?? '').trim().slice(0, 600);
+      season.gift = { from: clip(g.from), to: clip(g.to), message, opensOn };
+      changed.push('gift saved');
+    }
   }
   if ('planPick' in input) {
     // Pricing test: which plan would they pick after the pilot? Recorded, never charged.

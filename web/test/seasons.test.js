@@ -622,3 +622,12 @@ test('plans: usage prices the pilot month without charging, extras at $10', asyn
   assert.equal(usageFor({ draft: { dates: [{ date: 'a' }] }, progress: {} }).monthly, 39);
   assert.deepEqual(PLANS.map((p) => p.price), [39, 390, 69]);
 });
+
+test('gifts: wrapped until midnight on the day, in the season time zone', async () => {
+  const { giftOpensAt, giftSealed } = await import('../lib/seasons.js');
+  const s = { profile: { timezone: 'America/Chicago' }, gift: { opensOn: '2026-12-30' } };
+  assert.equal(giftOpensAt(s).toISOString(), '2026-12-30T06:00:00.000Z');
+  assert.equal(giftSealed(s, new Date('2026-12-30T05:59:00Z')), true);
+  assert.equal(giftSealed(s, new Date('2026-12-30T06:00:00Z')), false);
+  assert.equal(giftSealed({ profile: {}, gift: { opensOn: null } }), false);
+});
