@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
 import DatesStep, { nextWeekdays } from './DatesStep';
+import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
 const SPEND = [['restaurants', 'Restaurants'], ['coffee-dessert', 'Coffee & dessert'], ['movies', 'Movies'], ['museums', 'Museums'], ['shows', 'Shows & concerts'], ['activities', 'Activities'], ['shopping', 'Shopping']];
@@ -177,6 +178,8 @@ export default function StartWizard({ themes }) {
 
         {step === 4 && <>
           <h2>Tell us about you two</h2>
+          <SpeakAbout onAdd={(x) => setF((o) => ({ ...o, interests: [...new Set([...o.interests, ...x.interests])], keywords: [...new Set([...o.keywords, ...x.keywords])].slice(0, 8), limits: [...new Set([...o.limits, ...x.limits])].slice(0, 8), about: [o.about, x.about].filter(Boolean).join(' ').slice(0, 600) }))} />
+          {f.about && <p className="note small" style={{ margin: 0 }}>Note for the planner: {f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>
           <div className="field"><label>Words or phrases that mean something to you</label><p className="muted small">Inside jokes, a pet's name, where you met. We hide them in the puzzles. We never explain them.</p><TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes" /></div>
           <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. no spicy food, no heights" /></div>

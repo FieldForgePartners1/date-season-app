@@ -62,6 +62,7 @@ export function userMessage(profile, shortlist) {
     keywords: profile.keywords ?? [],
     willSpendOn: profile.spendOn ?? null,
     ...(profile.ages ? { ages: profile.ages } : {}),
+    ...(profile.about ? { aboutThem: profile.about } : {}),
     ...(profile.moreOf?.length ? { moreOf: profile.moreOf } : {}),
     ...(profile.lessOf?.length ? { lessOf: profile.lessOf } : {}),
     area: profile.home.label,

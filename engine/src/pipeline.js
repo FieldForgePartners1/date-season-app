@@ -49,6 +49,7 @@ export function profileFromSignup(input, place) {
     keywords,
     difficulty: ['easy', 'cryptic', 'hard'].includes(input.difficulty) ? input.difficulty : 'cryptic',
     limits: (input.limits ?? []).slice(0, 8),
+    about: String(input.about ?? '').trim().slice(0, 600),
     theme: THEMES[input.theme] ? input.theme : 'valentines',
     vibe: ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
     spice: input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
