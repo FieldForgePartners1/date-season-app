@@ -262,7 +262,7 @@ function Done({ v, act, busy, token, mailOn }) {
         <a className="btn ghost" href={p.directions} target="_blank" rel="noopener">Get directions</a>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Meeting someone new? Tell a friend where you’ll be.</p>
-      {!after && <Longer v={v} act={act} busy={busy} />}
+      {(v.canLonger || (v.longer && !after)) && <Longer v={v} act={act} busy={busy} />}
       {!after && mailOn && <Remind v={v} act={act} busy={busy} />}
       {after && (
         <div className="stack" style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>

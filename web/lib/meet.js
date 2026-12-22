@@ -28,7 +28,16 @@ export const MEET_MINUTES = 60; // the $10 first try: one spot, about an hour
 // The $19 "make it longer" add-on: up to two more stops after the first, each a short hop away.
 export const STOP_MINUTES = 60, HOP_MINUTES = 10, MAX_EXTRA = 2, HOP_KM = 2.5;
 export const PRICES = { meet: 10, longer: 19 }; // after the pilot; nothing is charged during it
-export const endMinutes = (m) => MEET_MINUTES + (m.extend?.agreed ? m.extend.stops.length * (HOP_MINUTES + STOP_MINUTES) : 0);
+// "Going well?" usually gets asked during the meet, so the add-on stays open until an hour after
+// the first spot's planned end.
+export const LONGER_GRACE_MINUTES = 60;
+export function canLonger(m, now = new Date()) {
+  const st = stage(m, now);
+  if (st === 'confirmed') return true;
+  if (st !== 'after' || m.extend?.agreed) return false;
+  return now.getTime() < localAt(m.time.date, m.time.time, m.tz).getTime() + (MEET_MINUTES + LONGER_GRACE_MINUTES) * 6e4;
+}
+export const endMinutes = (m) => (m.extend?.agreed && m.extend.stops.length ? m.extend.stops.at(-1).start + STOP_MINUTES - parseHHMM(m.time.time) : MEET_MINUTES);
 export const MAX_PICKS = 6;
 const DAILY_SEARCHES = 300; // a free, no-account link: cap the paid venue searches per day
 
@@ -143,13 +152,13 @@ export function choose(pool, a, b, time, { exclude = [], now = new Date() } = {}
 
 // Pure: the stops after the first one. Each is a different kind of place from the stops before it,
 // within HOP_KM of the previous stop, open for the whole STOP_MINUTES, well reviewed and inside both budgets.
-export function chooseMore(pool, first, a, b, time, { now = new Date() } = {}) {
+export function chooseMore(pool, first, a, b, time, { now = new Date(), from = 0 } = {}) {
   const drinksOk = !a.noBars && !b.noBars;
   const ceiling = Math.min(a.budget, b.budget);
   const minVotes = a.areaType === 'small-town' || b.areaType === 'small-town' ? 15 : 30;
   const stops = [];
   let prev = { lat: first.venue.lat, lng: first.venue.lng }, used = [first.kind], ids = [first.venue.id];
-  let at = parseHHMM(time.time) + MEET_MINUTES;
+  let at = Math.max(parseHHMM(time.time) + MEET_MINUTES, from); // asked late: start from now, not the planned end
   for (let i = 0; i < MAX_EXTRA; i++) {
     const start = at + HOP_MINUTES, end = start + STOP_MINUTES;
     if (end > 23 * 60 + 30) break;
@@ -323,7 +332,7 @@ export function meetView(m, role, now = new Date()) {
     },
     accept: { me: m.accept[role], them: m.accept[them] },
     longer: m.extend && { stops: m.extend.stops, agreed: m.extend.agreed, askedBy: m.extend.by === role ? 'me' : 'them' },
-    starts: fmtMin(parseHHMM(m.time.time)), ends: fmtMin((parseHHMM(m.time.time) + endMinutes(m)) % 1440), prices: PRICES, meetMinutes: MEET_MINUTES,
+    canLonger: canLonger(m, now), starts: fmtMin(parseHHMM(m.time.time)), ends: fmtMin((parseHHMM(m.time.time) + endMinutes(m)) % 1440), prices: PRICES, meetMinutes: MEET_MINUTES,
     none: m.none, picksLeft: MAX_PICKS - m.round,
     met: { me: m.met[role], them: m.met[them] },
     remind: m.remind?.[role] ? { to: mask(m.remind[role].email), sent: !!m.remind[role].sentAt } : null,
@@ -393,11 +402,13 @@ export async function meetAction(m, role, input, deps = {}) {
     return save();
   }
   if (act === 'longer') {
-    if (stage(m) !== 'confirmed') return { error: 'Once you’re both set on the first spot, you can make it longer.' };
+    if (!canLonger(m)) return { error: stage(m) === 'after' ? 'That date has already wrapped up.' : 'Once you’re both set on the first spot, you can make it longer.' };
     if (m.extend) return { error: m.extend.agreed ? 'It’s already a longer date.' : 'There’s already a longer plan waiting for a yes.' };
     const res = await morePoolFor(m, deps);
     if (res.busy) return { error: 'Mallow is busy right now. Try again in a bit.' };
-    const stops = chooseMore(res.pool, m.pick, m.people.a, m.people.b, m.time);
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: m.tz });
+    const nowMin = today === m.time.date ? Math.ceil(parseHHMM(new Date().toLocaleTimeString('en-GB', { timeZone: m.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) / 5) * 5 : 0;
+    const stops = chooseMore(res.pool, m.pick, m.people.a, m.people.b, m.time, { from: nowMin });
     if (!stops.length) return { error: `Nothing good near ${m.pick.venue.name} is open after you finish. The first spot is still on.` };
     m.extend = { by: me, stops, agreed: false, at: new Date().toISOString() };
     await track(m, 'longer-asked');
@@ -406,6 +417,7 @@ export async function meetAction(m, role, input, deps = {}) {
   if (act === 'longerYes') {
     if (!m.extend || m.extend.agreed) return { error: 'Nothing waiting for a yes.' };
     if (m.extend.by === me) return { error: 'Waiting on them for this one.' };
+    if (!canLonger(m)) return { error: 'That date has already wrapped up.' };
     m.extend.agreed = true;
     await track(m, 'longer');
     return save();

@@ -176,3 +176,23 @@ test('longer date: up to two more stops nearby, different kinds, needs the other
   await meetAction(m, 'a', { action: 'another', round: 1 }, d2);
   assert.equal(m.extend, null);
 });
+
+test('longer date can still be asked for during the hour after the first spot ends, not after', async () => {
+  const { canLonger, LONGER_GRACE_MINUTES, MEET_MINUTES } = await import('../lib/meet.js');
+  const { localAt } = await import('../lib/schedule.js');
+  const m = { people: { a: {}, b: {} }, time: { date: day, time: '18:00', agreed: true }, tz: 'America/Chicago', pick: { venue: {} }, accept: { a: true, b: true }, extend: null };
+  const start = localAt(day, '18:00', m.tz).getTime();
+  assert.equal(canLonger(m, new Date(start - 6e4)), true, 'before');
+  assert.equal(canLonger(m, new Date(start + (MEET_MINUTES + 30) * 6e4)), true, 'half an hour after the hour');
+  assert.equal(canLonger(m, new Date(start + (MEET_MINUTES + LONGER_GRACE_MINUTES + 1) * 6e4)), false, 'too late');
+});
+
+test('more stops asked for late start from now, and the end time follows the last stop', async () => {
+  const { chooseMore, endMinutes } = await import('../lib/meet.js');
+  const pool = [{ ...venue('Near Sweets', 'dessert_shop', { lat: 30.121, lng: -95.451 }), kind: 'sweet' }];
+  const first = { kind: 'coffee', venue: { id: 'x', lat: 30.12, lng: -95.45 } };
+  const p = { budget: 40, areaType: 'suburb' };
+  const late = chooseMore(pool, first, p, p, { date: day, time: '18:00' }, { from: 19 * 60 + 30 });
+  assert.equal(late[0].at, '7:40 PM');
+  assert.equal(endMinutes({ time: { time: '18:00' }, extend: { agreed: true, stops: late } }), 160);
+});
