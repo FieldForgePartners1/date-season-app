@@ -205,6 +205,7 @@ export function plannerView(season) {
     status: season.status,
     error: season.error ?? null,
     log: season.log.slice(-12),
+    startedAt: season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt,
     profile: season.profile,
     names: season.names,
     coupleToken: season.status === 'live' ? season.coupleToken : null,

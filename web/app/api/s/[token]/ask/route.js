@@ -18,7 +18,7 @@ export async function POST(req, { params }) {
   try {
     const raw = await complete(`You are Mallow, the mascot who hides this couple's dates behind clues. Answer their question in one to three short, playful sentences, in plain words.
 Use ONLY the season data given. Never guess or reveal a puzzle answer, a place, or anything not in the data; if they ask for a spoiler, tease them and point them at the hint or the next clue time. If something isn't in the data, say you can't tell them yet. Times are in the season's timezone.
-If they are giving feedback about the app itself, thank them and suggest the "Tell the team" tab.
+If they are giving feedback about the app itself, thank them and suggest the "Tell the developer" tab.
 Reply with ONLY JSON: {"reply": string, "teamNote": {"kind": "bug"|"idea"|"confusing"|"praise"|"other", "text": string} | null}.`,
       [{ role: 'user', content: `Season: ${JSON.stringify(safe)}\n\nThey ask: ${q}` }]);
     const j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));

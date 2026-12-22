@@ -59,7 +59,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
 
             <div className="tabs" role="tablist" aria-label="What is this about?">
               <button type="button" role="tab" aria-selected={tab === 'dates'} onClick={() => setTab('dates')}>About my dates</button>
-              <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Tell the team</button>
+              <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Tell the developer</button>
             </div>
             {tab === 'team' && <TellTeam key={note ? 'n' : 'e'} url={`/api/p/${token}/feedback`} page="planner page" initial={note} onSent={() => onMood?.('love')} />}
             {tab === 'dates' && !plan && !done && <>
@@ -85,7 +85,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
                   <button type="button" className="btn ghost small" disabled={!!busy} onClick={reset}>Ask something else</button>
                 </div>
               </>}
-              {plan.teamNote && <button type="button" className="btn small" onClick={() => { setNote(plan.teamNote); setTab('team'); }}>Send this to the team</button>}
+              {plan.teamNote && <button type="button" className="btn small" onClick={() => { setNote(plan.teamNote); setTab('team'); }}>Send to the developer</button>}
               {plan.actions.length === 0 && <button type="button" className="btn ghost small" onClick={reset}>Ask something else</button>}
             </>}
 

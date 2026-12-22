@@ -29,7 +29,7 @@ export default function AboutUs({ v, token, onView }) {
         <span className="small muted" role="status">{msg}</span>
       </div>
       <div>
-        <p className="small" style={{ margin: '0 0 8px' }}><strong>Ages</strong> <span className="muted">Optional. It helps us pitch the places, the jokes and the pace.</span></p>
+        <p className="small" style={{ margin: '0 0 8px' }}><strong>Ages</strong> <span className="muted">(optional)</span></p>
         <div className="stack" style={{ gap: 10 }}>
           {who.map(([k, name]) => (
             <div key={k} className="agerow">
@@ -53,12 +53,12 @@ export default function AboutUs({ v, token, onView }) {
       <div>
         <p className="small" style={{ margin: '0 0 8px' }}><strong>How clues arrive</strong></p>
         <div className="chips" role="radiogroup" aria-label="How clues arrive">
-          {[['sequence', 'Sequence: code → cryptic → easy'], ['single', 'One clue on the morning']].map(([k, l]) => (
+          {[['sequence', 'Three clues'], ['single', 'One clue']].map(([k, l]) => (
             <button key={k} type="button" role="radio" aria-checked={style === k} className="chip" aria-pressed={style === k} onClick={() => style !== k && save({ clueStyle: k }, k === 'sequence' ? 'Sequence on. Codes go out two days before each date.' : 'One clue per date, at 7am.')}>{l}</button>
           ))}
         </div>
         <p className="small muted" style={{ margin: '8px 0 0' }}>
-          {style === 'sequence' ? 'Two days before: a coded version of the answer (20 points). 7am on the day: the cryptic clue (10). Three hours before: the easy clue (5). Solving early never gives away the place before the day.' : 'Each clue opens at 7am on the day. A hint costs 2 points.'}
+          {style === 'sequence' ? 'Code 2 days before (20 pts), riddle at 7am (10), easy clue 3 hrs before (5).' : 'Opens 7am on the day.'}
         </p>
       </div>
     </section>

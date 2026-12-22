@@ -31,12 +31,12 @@ export default function CoupleAsk({ token, open, onOpen, onClose, onMood }) {
             </div>
             <div className="tabs" role="tablist" aria-label="What is this about?">
               <button type="button" role="tab" aria-selected={tab === 'ask'} onClick={() => setTab('ask')}>About our dates</button>
-              <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Tell the team</button>
+              <button type="button" role="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>Tell the developer</button>
             </div>
             {tab === 'team' && <TellTeam key={note ? 'n' : 'e'} url={`/api/s/${token}/feedback`} page="couple page" initial={note} onSent={() => onMood?.('love')} />}
             {tab === 'ask' && <>
               {answer && <p className="speech" style={{ margin: 0 }}>{answer.reply}</p>}
-              {answer?.teamNote && <button type="button" className="btn small" style={{ justifySelf: 'start' }} onClick={() => { setNote(answer.teamNote); setTab('team'); }}>Send this to the team</button>}
+              {answer?.teamNote && <button type="button" className="btn small" style={{ justifySelf: 'start' }} onClick={() => { setNote(answer.teamNote); setTab('team'); }}>Send to the developer</button>}
               <textarea rows={2} value={text + (speech.interim ? ` ${speech.interim}` : '')} onChange={(e) => setText(e.target.value)} maxLength={600} aria-label="Your question for Mallow" placeholder="What time does the next clue arrive? What should we wear?" />
               <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
                 <MicButton speech={speech} label="Speak instead" />

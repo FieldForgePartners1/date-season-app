@@ -70,8 +70,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div>
-        <p className="field-label" style={{ marginBottom: 2 }}>Pick a time, then tap the days</p>
-        <p className="small muted" style={{ margin: '0 0 8px' }}>Each colour is a time of day. To change a day, pick another time and tap it again.</p>
+        <p className="field-label" style={{ marginBottom: 8 }}>1. Pick a time</p>
         <div className="seg four slots" role="radiogroup" aria-label="Time of day for the days you tap">
           {PRESETS.map((p) => (
             <button key={p.id} type="button" role="radio" data-slot={p.id} aria-checked={usual === p.id} onClick={() => setUsual(p.id)}>
@@ -82,7 +81,8 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
       </div>
 
       <div className="cal">
-        <p className="small muted" style={{ margin: '0 0 10px' }}>Tap the days you’re both free.</p>
+        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap up to {max} free days</p>
+        <p className="small muted" style={{ margin: '0 0 10px' }}>We’ll plan the best 4.</p>
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>
           <button type="button" className="cal-nav" onClick={() => shift(1)} aria-label="Later months">›</button>
@@ -123,7 +123,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
       </div>
 
       <div>
-        <p className="field-label">{dates.length ? `Your dates: ${dates.length}${full ? ' (the most for one month)' : ''}` : 'No dates yet.'}</p>
+        <p className="field-label">{dates.length ? `${dates.length} of ${max} days${full ? ' · that’s the most' : ''}` : 'No days yet.'}</p>
         <ul className="picked">
           {sorted.map((d) => {
             const slot = slotOf(d); const ed = editing === d.date;
@@ -154,7 +154,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = 6 }) {
       {dayTrip && sorted.length > 0 && (
         <div>
           <p className="field-label" style={{ marginBottom: 2 }}>Which day could be a longer trip?</p>
-          <p className="small muted" style={{ margin: '0 0 8px' }}>Optional. The others stay close to home.</p>
+          <p className="small muted" style={{ margin: '0 0 8px' }}>Optional.</p>
           <div className="chips">
             {sorted.map((d) => (
               <button key={d.date} type="button" className="chip" aria-pressed={d.farOk} onClick={() => patch(d.date, { farOk: !d.farOk })}>

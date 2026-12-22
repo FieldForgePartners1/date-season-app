@@ -143,7 +143,7 @@ export function Feedback({ url, who = 'you' }) {
       </div>
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you love? What was confusing? What should we add?" aria-label="Your feedback" maxLength={2000} />
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="small muted">{state && state !== 'sending' ? state : 'Goes to the people building this.'}</span>
+        <span className="small muted">{state && state !== 'sending' ? state : 'Goes to the developer.'}</span>
         <button type="button" className="btn small" disabled={state === 'sending' || (!rating && !text.trim())} onClick={async () => {
           setState('sending');
           try {

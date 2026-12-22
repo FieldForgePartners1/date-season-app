@@ -234,3 +234,15 @@ test('forecast reads Open-Meteo column arrays and marks wet days', async () => {
   assert.deepEqual(out['2027-01-02'], { highF: 68, lowF: 50, rainMm: 0, wet: false, code: 3 });
   assert.equal(out['2027-01-03'].wet, true);
 });
+
+test('pickBest keeps 4 of 6, drops unfillable days, spreads weeks', async () => {
+  const { pickBest } = await import('../src/pipeline.js');
+  const mk = (date, extra = {}) => ({ date, template: 't', slots: [{ candidates: [{}, {}] }], ...extra });
+  const sl = { dates: [mk('2027-01-08'), mk('2027-01-09'), { date: '2027-01-10', template: null }, mk('2027-01-15', { slots: [{ candidates: [{ show: {} }] }] }), mk('2027-01-22'), mk('2027-01-29', { needsApproval: true })] };
+  const out = pickBest(sl, 4);
+  assert.equal(out.dates.length, 4);
+  assert.ok(!out.dates.some((d) => d.date === '2027-01-10'));
+  assert.ok(out.dates.some((d) => d.date === '2027-01-15'), 'the day with a show is kept');
+  assert.equal(out.spareDates.length, 2);
+  assert.equal(pickBest({ dates: sl.dates.slice(0, 3) }, 4).dates.length, 3, 'four or fewer: untouched');
+});

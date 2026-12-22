@@ -8,11 +8,12 @@ import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
 import Nudges from '../../../components/Nudges';
 import EmailLink from '../../../components/EmailLink';
+import PlanningProgress from '../../../components/PlanningProgress';
 import { RememberMe, forget } from '../../../components/Remember';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
-  new: 'Getting started', shortlisting: 'Finding open places and real events near you', drafting: 'Writing your clues',
+  new: 'Starting', shortlisting: 'Scouting', drafting: 'Writing clues',
   'awaiting-draft': 'Waiting for clues (development mode)', ready: 'Ready for your review', live: 'Shared',
   failed: 'Something went wrong',
 };
@@ -81,13 +82,13 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
         <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
-        <span className="muted small">Keep this page's link private. It shows {v.surprised ? 'how your dates are going' : 'every answer'}.</span>
+        <span className="muted small">🔒 Private page{v.surprised ? '' : ': it shows the answers'}</span>
       </div>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', marginBottom: 20 }}>
         <div {...hold} title="Hold me to ask for a change" style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}><Mascot theme={theme.id} palette={theme.palette} interactive mood={askMood ?? (busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle')} /></div>
         <div className="speech">
-          {busy && 'Scouting. Checking opening hours, reviews and drive times…'}
+          {busy && 'I’m on it. No peeking at the clues!'}
           {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} date${passed.length === 1 ? '' : 's'}. Have a look before I share.`)}
           {v.status === 'live' && 'Shared! Now act natural. Hold me if you want something changed.'}
           {v.status === 'failed' && 'That did not work. Let me try again.'}
@@ -103,10 +104,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       </p>
 
       {busy && (
-        <div className="card stack" aria-live="polite">
-          <div className="progress"><span style={{ width: v.status === 'drafting' ? '75%' : '35%' }} /></div>
-          <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>{v.log.slice(-5).map((l, i) => <li key={i}>{l.msg}</li>)}</ul>
-        </div>
+        <PlanningProgress status={v.status} startedAt={v.startedAt} area={v.profile.label?.split(',')[0]} />
       )}
 
       {v.status === 'failed' && (
@@ -128,7 +126,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 
       {err && <div className="error" role="alert" style={{ margin: '12px 0' }}>{err}</div>}
 
-      <div className="card" style={{ marginBottom: 20 }}><EmailLink api={`/api/p/${token}/email`} compact title="Save my place" blurb="Your email and a 4-digit code let you get back to this page from any phone or computer. Keep the code from your partner." /></div>
+      <div className="save-place"><EmailLink api={`/api/p/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device. Keep the code secret." /></div>
       {['ready', 'live'].includes(v.status) && (
         <>
           {v.status === 'live' ? (
@@ -138,10 +136,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
                 <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => { navigator.clipboard.writeText(coupleUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
-              <p className="small muted" style={{ margin: 0 }}>Block the time now: subscribe both your calendars. Subscribed calendars update by themselves when you change a date here. Your partner's version says only "somewhere secret".</p>
+              <p className="small muted" style={{ margin: 0 }}>Add to calendars. Theirs just says “somewhere secret”.</p>
               <div className="row">
-                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>Calendar for {v.surprised ? 'both of you' : 'your partner'}</a>
-                {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>Your calendar (with places and bookings)</a>}
+                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : 'Their calendar'}</a>
+                {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a>}
               </div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
             </div>
@@ -156,16 +154,14 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           )}
 
-          {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
-          {v.opener && <div className="card" style={{ marginBottom: 16 }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
 
           <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>
             <h2 style={{ margin: 0 }}>Dates</h2>
-            <span className="small muted">Tap a date to change it.</span>
+            <span className="small muted">Tap to edit</span>
           </div>
           {weatherWarnings.length > 0 && (
             <p className="weather-banner" role="status">
-              <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => `${w.issue.text.toLowerCase()} on ${new Date(`${date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`).join('; ')}. Open the date below to swap or re-plan, or keep it as it is.
+              <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => `${w.issue.text.toLowerCase()} on ${new Date(`${date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`).join('; ')}. Open the date to fix it.
             </p>
           )}
           <div className="pdates">
@@ -182,6 +178,9 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               ))}
             </div>
           )}
+          <div style={{ marginTop: 24 }} />
+          {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
+          {v.opener && <div className="card" style={{ margin: '16px 0' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <details className="danger small" style={{ marginTop: 24 }}>
             <summary>Delete these dates</summary>

@@ -23,7 +23,7 @@ export function profileFromSignup(input, place) {
   const dates = (input.dates ?? []).filter((d) => d?.date);
   if (!['A', 'B'].includes(input.mode)) p.push('Choose who plans: one of you (A) or both surprised (B).');
   if (!place) p.push('We could not find that town or city.');
-  if (dates.length < 1 || dates.length > 8) p.push('Pick between 1 and 8 dates.');
+  if (dates.length < 1 || dates.length > MAX_OFFERED) p.push(`Pick between 1 and ${MAX_OFFERED} days.`);
   for (const d of dates) {
     if (!ISO.test(d.date) || !HHMM.test(d.start) || !HHMM.test(d.end)) p.push(`Date ${d.date}: needs a day, a start and an end time.`);
     else if (d.end <= d.start) p.push(`Date ${d.date}: the end time must be after the start.`);
@@ -68,12 +68,42 @@ export function shortlistVersion(sl) {
   return createHash('sha1').update(JSON.stringify(mapping)).digest('hex').slice(0, 12);
 }
 
+// They may offer up to 6 days; we plan the best 4. "Best": the day could be filled at all, needs no
+// approval, has a real show, isn't rained out, and the four are spread across different weeks.
+export const KEEP_DATES = 4;
+export const MAX_OFFERED = 6;
+const weekOf = (iso) => Math.floor(Date.parse(`${iso}T12:00:00Z`) / (7 * 864e5));
+export function dateScore(d) {
+  if (!d.template) return -1;
+  let s = 100;
+  if (d.needsApproval) s -= 30;
+  if (d.farTrip) s -= 5;
+  s += 6 * (d.slots ?? []).filter((x) => x.candidates?.some((c) => c.show)).length;
+  if (d.weather?.wet) s -= 8;
+  s += Math.min(10, (d.slots ?? []).reduce((n, x) => n + (x.candidates?.length ?? 0), 0)); // more choice = sturdier plan
+  return s;
+}
+export function pickBest(sl, keep = KEEP_DATES, log = () => {}) {
+  const usable = sl.dates.filter((d) => d.template);
+  if (usable.length <= keep) return sl;
+  const chosen = [];
+  const pool = [...usable];
+  while (chosen.length < keep && pool.length) {
+    const weeks = new Set(chosen.map((d) => weekOf(d.date)));
+    pool.sort((a, b) => (dateScore(b) - (weeks.has(weekOf(b.date)) ? 25 : 0)) - (dateScore(a) - (weeks.has(weekOf(a.date)) ? 25 : 0)));
+    chosen.push(pool.shift());
+  }
+  const keepSet = new Set(chosen.map((d) => d.date));
+  log(`Kept the best ${keep} of ${sl.dates.length} days: ${[...keepSet].sort().join(', ')}`);
+  return { ...sl, dates: sl.dates.filter((d) => keepSet.has(d.date)), spareDates: sl.dates.filter((d) => !keepSet.has(d.date)).map((d) => d.date) };
+}
+
 export async function shortlistFor(profile, log = () => {}) {
   // Weather first: wet dates within the forecast window lose their outdoor stops.
   let weather = {};
   try { weather = await forecastFor(profile.home, profile.dates.map((d) => d.date), profile.timezone); } catch (e) { log(`  weather unavailable: ${e.message}`); }
   const withWeather = { ...profile, dates: profile.dates.map((d) => ({ ...d, ...(weather[d.date] ? { weather: weather[d.date], indoorOnly: weather[d.date].wet } : {}) })) };
-  const sl = await buildShortlist(withWeather, log);
+  const sl = pickBest(await buildShortlist(withWeather, log), profile.keepDates ?? KEEP_DATES, log);
   await addBonusSpots(withWeather, sl, radiusKm(withWeather.travel.minutes, withWeather.travel.mode), log);
   sl.version = shortlistVersion(sl);
   return sl;

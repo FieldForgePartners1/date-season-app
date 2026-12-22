@@ -92,7 +92,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       ) : (
         <div className="stack">
           {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
-          {!preview && token && <div className="card"><EmailLink api={`/api/s/${token}/email`} compact title="Save my place" blurb="Your email and a 4-digit code get you back here from any phone or computer." /></div>}
+          {!preview && token && <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>}
           {preview && plannerToken && v.dates.length > 1 && <ClueTweak plannerToken={plannerToken} all onView={setV} />}
           {v.dates.map((d) => (
             <div key={d.date} className="stack" style={{ gap: 8 }}>
@@ -116,7 +116,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} />}
           {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who="you two" />}
           {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
-          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>Add the season to your calendar</a> · places stay secret</p>}
+          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>📅 Add to my calendar</a></p>}
         </div>
       )}
     </main>
