@@ -6,6 +6,7 @@ export default function SiteFooter() {
     <footer className="foot small muted">
       <span>Mallow · private pilot · free, no card</span>
       <nav aria-label="Footer" className="foot-links">
+        <Link href="/pricing">Pricing</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Pilot terms</Link>
         <a href="mailto:toast@mallowdates.com">Contact &amp; feedback</a>

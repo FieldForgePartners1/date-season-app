@@ -102,7 +102,7 @@ export default async function Home({ searchParams }) {
         </ol>
         <div className="how-cta">
           <Link className="btn" href="/start">Start planning <span className="arrow" aria-hidden="true">→</span></Link>
-          <span className="small muted">Free during the pilot · No card required</span>
+          <span className="small muted">Free during the pilot · No card required · <Link href="/pricing">Prices after the pilot</Link></span>
         </div>
       </section>
 
@@ -141,7 +141,7 @@ export default async function Home({ searchParams }) {
       <section className="closer">
         <div>
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
-          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required.</p>
+          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, from $39 a month: <Link href="/pricing">see pricing</Link>.</p>
         </div>
         <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
       </section>

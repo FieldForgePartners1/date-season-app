@@ -1,6 +1,6 @@
 // Feedback inbox for the Mallow team: /team?key=TEAM_KEY. Shows feedback and only the memories couples chose to share.
 import { notFound } from 'next/navigation';
-import { teamInbox, signupStats } from '../../lib/memories.js';
+import { teamInbox, signupStats, planStats } from '../../lib/memories.js';
 import { teamOk } from '../../lib/team.js';
 import QuoteApprove from './QuoteApprove';
 
@@ -12,12 +12,16 @@ export const metadata = { title: 'Team inbox · Mallow', robots: { index: false 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;
   if (!teamOk(key)) notFound();
-  const [inbox, stats] = await Promise.all([teamInbox(), signupStats()]);
+  const [inbox, stats, plans] = await Promise.all([teamInbox(), signupStats(), planStats()]);
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
     <main id="main" className="wrap stack">
       <h1>Team inbox</h1>
+      <section className="card stack" aria-labelledby="plans-h">
+        <h2 id="plans-h" style={{ margin: 0 }}>Plan picks (pricing test): {plans.total}</h2>
+        <div className="row" style={{ gap: 8 }}>{Object.entries(plans.picks).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{k}: {n}</span>)}{plans.total === 0 && <span className="small muted">No picks yet.</span>}</div>
+      </section>
       <section className="card stack" aria-labelledby="who-h">
         <h2 id="who-h" style={{ margin: 0 }}>Signups: {stats.total}</h2>
         {[['Whose idea was this?', stats.buyer, BUYER], ['How they plan', stats.mode, {}], ['Kind of dates', stats.vibe, {}]].map(([t, m, names]) => (

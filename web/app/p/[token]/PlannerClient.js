@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { words } from '../../../lib/labels';
 import ToastMeter from '../../../components/ToastMeter';
+import PlanCard from '../../../components/PlanCard';
 import Brand from '../../../components/Brand';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
@@ -181,7 +182,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 
 
           <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>
-            <h2 style={{ margin: 0 }}>{n.Many}</h2>
+            <h2 id="dates" style={{ margin: 0, scrollMarginTop: 16 }}>{n.Many}</h2>
             <span className="small muted">Tap to edit</span>
           </div>
           {weatherWarnings.length > 0 && (
@@ -208,6 +209,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
+          {['ready', 'live'].includes(v.status) && <PlanCard v={v} token={token} onView={setV} n={n} />}
           {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
           {v.opener && <div className="card" style={{ margin: '16px 0' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}

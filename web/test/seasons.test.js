@@ -614,3 +614,11 @@ test('guess-offs: groups reveal when all are in or closed early, closest wins, t
   assert.deepEqual(winners({ guesses: { planner: 5, a: 5, b: 9, c: 1 }, actual: 5 }, 5, ids), ['planner', 'a']);
   assert.deepEqual(winners({ guesses: { planner: 4, partner: 6 } }, 6), ['partner']);
 });
+
+test('plans: usage prices the pilot month without charging, extras at $10', async () => {
+  const { usageFor, PLANS } = await import('../lib/plans.js');
+  const s = { draft: { dates: [{ date: 'a' }, { date: 'b' }, { date: 'c' }, { date: 'd' }] }, removed: ['d'], progress: { unlocked: { a: 'x' } } };
+  assert.deepEqual(usageFor(s), { dates: 3, opened: 1, extra: 1, monthly: 49, oneMonthFits: false });
+  assert.equal(usageFor({ draft: { dates: [{ date: 'a' }] }, progress: {} }).monthly, 39);
+  assert.deepEqual(PLANS.map((p) => p.price), [39, 390, 69]);
+});

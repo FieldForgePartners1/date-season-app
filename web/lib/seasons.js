@@ -19,6 +19,7 @@ import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
+import { PLAN_IDS, usageFor } from './plans.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -289,6 +290,8 @@ export function plannerView(season) {
     names: season.names,
     coupleToken: season.status === 'live' ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
+    usage: usageFor(season),
+    planPick: season.planPick?.plan ?? null,
     toast: season.status === 'live' ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
     group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
@@ -479,6 +482,13 @@ export async function updateSettings(season, input = {}) {
   if ('puzzleStyle' in input) {
     if (!PUZZLE_KEYS.includes(input.puzzleStyle)) return { ok: false, error: 'Unknown puzzle style.' };
     season.profile.puzzleStyle = input.puzzleStyle; changed.push(`puzzles: ${input.puzzleStyle}`);
+  }
+  if ('planPick' in input) {
+    // Pricing test: which plan would they pick after the pilot? Recorded, never charged.
+    if (!PLAN_IDS.includes(input.planPick)) return { ok: false, error: 'Unknown plan.' };
+    season.planPick = { plan: input.planPick, at: new Date().toISOString() };
+    await store.flag('plans', season.id).catch(() => {});
+    changed.push(`plan pick: ${input.planPick}`);
   }
   if ('vibe' in input) {
     if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };

@@ -131,6 +131,13 @@ export async function teamInbox() {
 }
 
 // For the team page: who the buyer is, across every season signed up (pilot research).
+// Pricing test: which plan pilot planners say they'd pick, and how many dates they actually planned.
+export async function planStats() {
+  const ids = await store.flagged('plans');
+  const seasons = (await Promise.all(ids.map((id) => store.get(id).catch(() => null)))).filter((s) => s?.planPick);
+  const picks = seasons.reduce((m, s) => { m[s.planPick.plan] = (m[s.planPick.plan] ?? 0) + 1; return m; }, {});
+  return { total: seasons.length, picks };
+}
 export async function signupStats() {
   const ids = await store.flagged('signups');
   const seasons = (await Promise.all(ids.map((id) => store.get(id).catch(() => null)))).filter(Boolean);

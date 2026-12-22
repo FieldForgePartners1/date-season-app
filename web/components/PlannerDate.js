@@ -253,7 +253,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Re-plan ${fmtLong(d.date)} with new places${surprised ? '' : ' and a new clue'}? Takes about a minute.`)) run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
                 {busy.startsWith('Re-planning') ? busy : `Re-plan this ${n.one}`}
               </button>
-              <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove date</button>
+              <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove {n.one}</button>
             </div>
           )}
         </div>

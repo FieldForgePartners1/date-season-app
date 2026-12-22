@@ -125,7 +125,7 @@ function blobStore() {
     },
     async remove(s) {
       const { list, del } = await blob();
-      const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`, `flags/signups/${s.id}.json`,
+      const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`, `flags/signups/${s.id}.json`, `flags/plans/${s.id}.json`,
         ...(s.emailLinks ?? []).map((e) => `flags/email-${e.hash}/${s.id}.json`)];
       let cursor;
       do {
