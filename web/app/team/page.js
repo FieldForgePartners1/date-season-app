@@ -1,6 +1,7 @@
 // Feedback inbox for the Mallow team: /team?key=TEAM_KEY. Shows feedback and only the memories couples chose to share.
 import { notFound } from 'next/navigation';
 import { teamInbox, signupStats, planStats } from '../../lib/memories.js';
+import { funnel } from '../../lib/meet.js';
 import { teamOk } from '../../lib/team.js';
 import QuoteApprove from './QuoteApprove';
 
@@ -12,7 +13,7 @@ export const metadata = { title: 'Team inbox · Mallow', robots: { index: false 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;
   if (!teamOk(key)) notFound();
-  const [inbox, stats, plans] = await Promise.all([teamInbox(), signupStats(), planStats()]);
+  const [inbox, stats, plans, meets] = await Promise.all([teamInbox(), signupStats(), planStats(), funnel()]);
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
@@ -21,6 +22,11 @@ export default async function Team({ searchParams }) {
       <section className="card stack" aria-labelledby="plans-h">
         <h2 id="plans-h" style={{ margin: 0 }}>Plan picks (pricing test): {plans.total}</h2>
         <div className="row" style={{ gap: 8 }}>{Object.entries(plans.picks).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{k}: {n}</span>)}{plans.total === 0 && <span className="small muted">No picks yet.</span>}</div>
+      </section>
+      <section className="card stack" aria-labelledby="meet-h">
+        <h2 id="meet-h" style={{ margin: 0 }}>Pick a spot for us</h2>
+        <p style={{ margin: 0 }}><strong>{meets.prefs ? Math.round((100 * meets.met) / meets.prefs) : 0}%</strong> of pairs who both shared preferences said they met ({meets.met} of {meets.prefs}). Self-reported, so a floor.</p>
+        <div className="row" style={{ gap: 8 }}>{[['created', 'Links made'], ['prefs', 'They joined'], ['shown', 'Saw a pick'], ['replaced', 'Asked for another'], ['both', 'Both said yes'], ['met', 'Met'], ['next', 'Started a month']].map(([k, l]) => <span key={k} className="pill">{l}: {meets[k]}</span>)}</div>
       </section>
       <section className="card stack" aria-labelledby="who-h">
         <h2 id="who-h" style={{ margin: 0 }}>Signups: {stats.total}</h2>

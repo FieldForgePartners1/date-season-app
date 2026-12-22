@@ -1,0 +1,102 @@
+// "Pick a spot for us": the matching rules and the two-person flow, with no network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+process.chdir(mkdtempSync(path.join(tmpdir(), 'meet-test-')));
+delete process.env.BLOB_READ_WRITE_TOKEN;
+const { createMeet, meetAction, meetView, stage, choose, kindsFor } = await import('../lib/meet.js');
+
+const PLACES = {
+  'The Woodlands, TX': { label: 'The Woodlands, Texas', lat: 30.158, lng: -95.489, timezone: 'America/Chicago', areaType: 'suburb' },
+  'Spring, TX': { label: 'Spring, Texas', lat: 30.08, lng: -95.417, timezone: 'America/Chicago', areaType: 'suburb' },
+  'Austin, TX': { label: 'Austin, Texas', lat: 30.267, lng: -97.743, timezone: 'America/Chicago', areaType: 'city' },
+};
+const geocodeImpl = async (q) => PLACES[q] ?? null;
+const open = (o, c) => ({ open: { hour: o, minute: 0 }, close: { hour: c, minute: 0 } });
+const week = (o, c) => Object.fromEntries(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].map((d) => [d, [open(o, c)]]));
+const venue = (id, cat, over = {}) => ({ id, name: id, category: cat, categoryIds: [cat], address: '1 Main St', lat: 30.12, lng: -95.45, rating: 4.6, votes: 500, priceLevel: 'moderate', timetable: week(7, 22), topics: [], mapsUrl: null, ...over });
+const VENUES = {
+  coffee_shop: [venue('Early Coffee', 'coffee_shop', { timetable: week(6, 17), votes: 2000 }), venue('Late Coffee', 'coffee_shop', { priceLevel: 'inexpensive' })],
+  pizza_restaurant: [venue('Pricey Pizza', 'pizza_restaurant', { priceLevel: 'expensive', votes: 3000 }), venue('Good Pizza', 'pizza_restaurant')],
+  dessert_shop: [venue('Far Sweets', 'dessert_shop', { lat: 30.4, lng: -95.7 })],
+};
+let searches = 0;
+const search = async ({ category }) => { searches++; return VENUES[category] ?? []; };
+const deps = { geocodeImpl, search };
+const day = (() => { const d = new Date(Date.now() + 3 * 864e5); return d.toISOString().slice(0, 10); })();
+
+test('kinds: shared picks win, drinks only if nobody ruled out bars', () => {
+  assert.deepEqual(kindsFor({ likes: ['coffee', 'food'] }, { likes: ['food'] }).kinds, ['food']);
+  assert.deepEqual(kindsFor({ likes: ['drinks'] }, { likes: [], noBars: true }).kinds, ['coffee', 'sweet', 'food']);
+  assert.equal(kindsFor({ likes: ['coffee'] }, { likes: ['sweet'] }).shared, false);
+});
+
+test('choose: lower budget, both travel limits, open the whole hour and a half', () => {
+  const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 40, likes: [], areaType: 'suburb' };
+  const b = { area: PLACES['Spring, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
+  const pool = Object.values(VENUES).flat().map((v) => ({ ...v, kind: v.categoryIds[0] === 'coffee_shop' ? 'coffee' : v.categoryIds[0] === 'dessert_shop' ? 'sweet' : 'food' }));
+  const got = choose(pool, a, b, { date: day, time: '18:00' });
+  // Early Coffee closes at 5, Pricey Pizza is over $25, Far Sweets is too far: Good Pizza or Late Coffee.
+  assert.ok(['Good Pizza', 'Late Coffee'].includes(got.pick.venue.name), got.pick.venue.name);
+  assert.ok(got.pick.est[1] <= 25);
+  assert.match(got.pick.why, /fits both budgets/);
+  assert.doesNotMatch(got.pick.why, /\$/);
+  assert.equal(choose(pool, a, { ...b, budget: 10 }, { date: day, time: '18:00' }).none, 'budget');
+});
+
+test('the whole flow: invite, private inputs, swap needs two fresh yeses, calendar', async () => {
+  const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  assert.equal(stage(m), 'invite');
+  assert.equal(meetView(m, 'a').invite, m.tokens.b);
+  assert.equal(meetView(m, 'b').invite, undefined);
+  assert.equal((await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Nowhere', travel: 20, budget: 25 }, deps)).error?.includes('couldn’t find'), true);
+  assert.match((await meetAction(m, 'b', { action: 'prefs', area: '12 Oak Street, Spring', travel: 20, budget: 25 }, deps)).error, /street address/);
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 25, likes: [], timeOk: true }, deps);
+  assert.equal(stage(m), 'pick');
+  const va = meetView(m, 'a'), vb = meetView(m, 'b');
+  assert.equal(va.pick.venue.id, vb.pick.venue.id);
+  assert.ok(va.pick.est[1] <= 25);
+  // Neither view carries the other person's area, travel limit or budget.
+  assert.doesNotMatch(JSON.stringify(va), /Spring|"budget":25/);
+  assert.doesNotMatch(JSON.stringify(vb), /Woodlands|"budget":40/);
+  const first = va.pick.venue.id;
+  await meetAction(m, 'a', { action: 'yes', round: 1 }, deps);
+  const n = searches;
+  await meetAction(m, 'b', { action: 'another', round: 1 }, deps);
+  assert.equal(searches, n, 'a second pick reuses the saved places');
+  assert.notEqual(m.pick.venue.id, first);
+  assert.deepEqual(m.accept, { a: false, b: false });
+  assert.equal(meetView(m, 'a').pick.askedBy, 'them');
+  assert.equal((await meetAction(m, 'a', { action: 'yes', round: 1 }, deps)).stale, true, 'a yes to the old pick does not count');
+  await meetAction(m, 'a', { action: 'yes', round: 2 }, deps);
+  assert.equal(stage(m), 'pick');
+  await meetAction(m, 'b', { action: 'yes', round: 2 }, deps);
+  assert.equal(stage(m), 'confirmed');
+  const { meetIcs } = await import('../lib/meet.js');
+  const ics = meetIcs(m, 'b', 'https://mallowdates.com');
+  assert.match(ics, new RegExp(`SUMMARY:Meet Wes at ${m.pick.venue.name}`));
+  assert.match(ics, new RegExp(`/m/${m.tokens.b}`));
+  assert.doesNotMatch(ics, new RegExp(m.tokens.a));
+  assert.equal(stage(m, new Date(Date.now() + 10 * 864e5)), 'after');
+});
+
+test('a different time needs the organizer to agree before anything is picked', async () => {
+  const { meet: m } = await createMeet({ area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '18:00' }, deps);
+  await meetAction(m, 'b', { action: 'prefs', area: 'Spring, TX', travel: 20, budget: 25, timeOk: false, counter: { date: day, time: '19:00' } }, deps);
+  assert.equal(stage(m), 'time');
+  assert.equal(m.pick, null);
+  assert.match((await meetAction(m, 'b', { action: 'time', accept: true }, deps)).error, /Waiting on them/);
+  await meetAction(m, 'a', { action: 'time', accept: true }, deps);
+  assert.equal(stage(m), 'pick');
+  assert.equal(m.time.time, '19:00');
+});
+
+test('too far apart: say so, and let either side change their own preferences', async () => {
+  const { meet: m } = await createMeet({ area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '18:00' }, deps);
+  await meetAction(m, 'b', { action: 'prefs', area: 'Austin, TX', travel: 20, budget: 25, timeOk: true }, deps);
+  assert.equal(stage(m), 'none');
+  assert.equal(meetView(m, 'b').none, 'apart');
+});

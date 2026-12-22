@@ -1,0 +1,339 @@
+// "Pick a spot for us": two people who already plan to meet each share a few preferences on a
+// private link, then Mallow picks one public place that fits both. Person "a" started the link,
+// "b" was invited. Each person's area, travel limit and budget stay private: views only ever
+// carry the viewer's own inputs, and the pick card says "fits both budgets", never a number.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { geocode } from '@date-season/engine';
+import { searchListings } from '@date-season/engine/dfs';
+import { travelMinutes, radiusKm, haversineKm } from '@date-season/engine/geo';
+import { openOverlap, hoursSummary, fmt as fmtMin, parseHHMM } from '@date-season/engine/hours';
+import { forbiddenReason, MIN_RATING } from '@date-season/engine/rules';
+import { localAt } from './schedule.js';
+import { meetStore } from './meetStore.js';
+import { store } from './store.js';
+
+export const KINDS = {
+  coffee: { label: 'Coffee or tea', ids: ['coffee_shop', 'tea_house'], spend: [5, 12], noun: 'coffee spot' },
+  sweet: { label: 'Something sweet', ids: ['dessert_shop', 'bakery'], spend: [5, 12], noun: 'dessert spot' },
+  food: { label: 'Casual food', ids: ['mexican_restaurant', 'pizza_restaurant', 'american_restaurant'], spend: [12, 25], noun: 'casual restaurant' },
+  drinks: { label: 'Drinks', ids: ['wine_bar', 'cocktail_bar'], spend: [15, 30], noun: 'bar', drinks: true },
+};
+const OPEN_TO_ANYTHING = ['coffee', 'sweet', 'food'];
+// Google's price level, per person. Coffee and dessert at "inexpensive" or unlisted use their own range.
+const PRICE = { inexpensive: [8, 15], moderate: [15, 25], expensive: [30, 50], very_expensive: [50, 100] };
+export const TRAVEL = [10, 15, 20, 30, 45];
+export const BUDGETS = [10, 15, 25, 40, 60, 100];
+export const MEET_MINUTES = 90;
+export const MAX_PICKS = 6;
+const DAILY_SEARCHES = 300; // a free, no-account link: cap the paid venue searches per day
+
+const clip = (s, n) => String(s ?? '').trim().slice(0, n);
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const other = (r) => (r === 'a' ? 'b' : 'a');
+const token = () => randomBytes(12).toString('base64url');
+const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
+
+// ---------- input ----------
+
+// Area is a town or a ZIP, never a street address: the pick card shows each person their own
+// travel time, and a coarse area keeps that from pinpointing anyone's home.
+async function readPrefs(input, { geocodeImpl = geocode } = {}) {
+  const area = clip(input.area, 60);
+  if (!area || /\d+\s+\w+\s+(st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|ct|way)\b/i.test(area)) {
+    return { error: area ? 'Just a town or ZIP code is plenty. No street address needed.' : 'Where are you coming from? A town or ZIP code.' };
+  }
+  const place = await geocodeImpl(/^\d{5}$/.test(area) ? area : area.includes(',') ? area : `${area}`).catch(() => null);
+  if (!place) return { error: `We couldn’t find “${area}”. Try a nearby town, like “Spring, TX”, or a ZIP code.` };
+  const travel = Number(input.travel);
+  const budget = Number(input.budget);
+  if (!TRAVEL.includes(travel)) return { error: 'Pick how far you’re happy to travel.' };
+  if (!BUDGETS.includes(budget)) return { error: 'Pick what you’re comfortable spending.' };
+  const likes = [...new Set((input.likes ?? []).filter((k) => KINDS[k]))];
+  return {
+    prefs: {
+      name: clip(input.name, 30) || null,
+      area: { label: place.label, lat: place.lat, lng: place.lng, typed: area },
+      tz: place.timezone, areaType: place.areaType,
+      travel, budget, likes, noBars: !!input.noBars, at: new Date().toISOString(),
+    },
+  };
+}
+
+function readTime(t, tz, now = new Date()) {
+  if (!ISO_DAY.test(t?.date ?? '') || !HHMM.test(t?.time ?? '')) return { error: 'Pick a day and a time.' };
+  const at = localAt(t.date, t.time, tz);
+  if (at < now) return { error: 'That time has already passed. Pick a later one.' };
+  if (at - now > 90 * 864e5) return { error: 'Pick a day in the next three months.' };
+  return { date: t.date, time: t.time };
+}
+
+// ---------- the pick ----------
+
+export function kindsFor(a, b) {
+  const want = (p) => (p.likes.length ? p.likes : OPEN_TO_ANYTHING);
+  const wa = want(a), wb = want(b);
+  let kinds = wa.filter((k) => wb.includes(k));
+  const shared = kinds.length > 0;
+  if (!shared) kinds = [...new Set([...wa, ...wb])];
+  const drinksOk = !a.noBars && !b.noBars;
+  return { kinds: kinds.filter((k) => drinksOk || !KINDS[k].drinks), shared, drinksOk };
+}
+
+export function estimate(kind, priceLevel) {
+  if (!priceLevel || (priceLevel === 'inexpensive' && (kind === 'coffee' || kind === 'sweet'))) return KINDS[kind].spend;
+  return PRICE[priceLevel] ?? KINDS[kind].spend;
+}
+
+// Pure: choose the best venue in a pool for both people. Returns { pick } or { none: reason }.
+export function choose(pool, a, b, time, { exclude = [], now = new Date() } = {}) {
+  const { kinds, shared, drinksOk } = kindsFor(a, b);
+  if (!kinds.length) return { none: 'kinds' };
+  const start = parseHHMM(time.time), end = start + MEET_MINUTES;
+  const ceiling = Math.min(a.budget, b.budget);
+  const minVotes = a.areaType === 'small-town' || b.areaType === 'small-town' ? 15 : 40;
+  const tally = { travel: 0, budget: 0, hours: 0, quality: 0 };
+  let best = null;
+  for (const v of pool) {
+    if (!kinds.includes(v.kind) || exclude.includes(v.id)) continue;
+    if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
+    if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes) { tally.quality++; continue; }
+    if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) { tally.quality++; continue; }
+    const ta = travelMinutes(a.area, v), tb = travelMinutes(b.area, v);
+    if (ta > a.travel || tb > b.travel) { tally.travel++; continue; }
+    const est = estimate(v.kind, v.priceLevel);
+    if (est[1] > ceiling) { tally.budget++; continue; }
+    const overlap = openOverlap(v.timetable, time.date, start, end);
+    if (overlap === null || overlap < MEET_MINUTES) { tally.hours++; continue; }
+    // Past ~1,000 reviews, more reviews stop counting: a fair trip for both matters more on a first meet.
+    const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.06 * Math.max(ta, tb) - 0.06 * Math.abs(ta - tb);
+    if (!best || score > best.score) best = { v, ta, tb, est, score };
+  }
+  if (!best) {
+    const top = Object.entries(tally).sort((x, y) => y[1] - x[1])[0];
+    return { none: top[1] ? top[0] : 'empty' };
+  }
+  const { v, ta, tb, est } = best;
+  const close = v.timetable?.[new Date(`${time.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase()]
+    ?.map((s) => (s.close.hour * 60 + s.close.minute) || 1440).find((c) => c >= end);
+  const why = [
+    `${v.rating.toFixed(1)}★ from ${v.votes.toLocaleString('en-US')} reviews`,
+    close ? `open until ${fmtMin(close % 1440)} that night` : 'open the whole time you’ll be there',
+    Math.abs(ta - tb) <= 6 ? 'about the same trip for both of you' : null,
+    'and it fits both budgets',
+  ].filter(Boolean);
+  const checks = [];
+  if (v.kind === 'food' && (start >= 17 * 60 || v.priceLevel === 'expensive')) checks.push('Dinner time can get busy. Worth calling ahead to ask about a table.');
+  if (!shared) checks.push('You two picked different things, so this one is a bit of both lists.');
+  checks.push('Hours come from Google Maps. A quick check before you go never hurts.');
+  return {
+    pick: {
+      venue: { id: v.id, name: v.name, category: v.category, address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, mapsUrl: v.mapsUrl, hoursThatDay: hoursSummary(v.timetable, time.date) },
+      kind: v.kind, est, minutes: { a: ta, b: tb },
+      why: `A well-loved ${KINDS[v.kind].noun}: ${why.join(', ')}.`,
+      checks,
+    },
+  };
+}
+
+// Search once per area pair and keep the pool on the link, so "Pick another spot" costs nothing.
+async function poolFor(m, { search = searchListings } = {}) {
+  const { a, b } = m.people;
+  const { kinds } = kindsFor(a, b);
+  const d = haversineKm(a.area, b.area);
+  const ra = radiusKm(a.travel), rb = radiusKm(b.travel);
+  if (d > ra + rb) return { none: 'apart' };
+  const center = { lat: (a.area.lat + b.area.lat) / 2, lng: (a.area.lng + b.area.lng) / 2 };
+  const radius = Math.min(40, Math.ceil(d / 2 + Math.min(ra, rb)));
+  const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)},${radius},${kinds.join('+')}`;
+  if (m.pool?.key === key) return { pool: m.pool.venues };
+  const day = new Date().toISOString().slice(0, 10);
+  const used = await store.flagged(`meet-search-${day}`).catch(() => []);
+  if (used.length >= DAILY_SEARCHES) return { busy: true };
+  const venues = [];
+  for (const kind of kinds) {
+    for (const category of KINDS[kind].ids) {
+      const items = await search({ category, lat: center.lat, lng: center.lng, radiusKm: radius, limit: 40 });
+      await store.flag(`meet-search-${day}`, `${m.id}-${category}-${radius}`).catch(() => {});
+      for (const v of items) {
+        if (!v.id || v.lat == null || venues.some((x) => x.id === v.id)) continue;
+        if (!KINDS[kind].ids.includes(v.categoryIds?.[0])) continue; // the main category has to fit
+        venues.push({ id: v.id, kind, name: v.name, category: v.category, categoryIds: v.categoryIds, address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, priceLevel: v.priceLevel, timetable: v.timetable, lastUpdated: v.lastUpdated, mapsUrl: v.mapsUrl, topics: v.topics });
+      }
+    }
+  }
+  m.pool = { key, venues, at: new Date().toISOString() };
+  return { pool: venues };
+}
+
+async function runPick(m, deps) {
+  m.pick = null; m.none = null; m.accept = { a: false, b: false };
+  const res = await poolFor(m, deps);
+  if (res.busy) { m.none = 'busy'; return; }
+  if (res.none) { m.none = res.none; return; }
+  const got = choose(res.pool, m.people.a, m.people.b, m.time, { exclude: m.seen });
+  if (got.none) { m.none = m.seen.length && got.none === 'empty' ? 'seen' : got.none; return; }
+  m.round += 1;
+  m.pick = { ...got.pick, round: m.round, at: new Date().toISOString() };
+  m.seen.push(got.pick.venue.id);
+  await track(m, 'shown');
+}
+
+const ready = (m) => m.people.b && m.time.agreed;
+
+// ---------- tracking ----------
+// Each funnel step is a flag per link, so the team page can count links that reached it.
+export const STEPS = ['created', 'prefs', 'shown', 'replaced', 'both', 'met', 'next'];
+async function track(m, step) {
+  m.events[step] ??= new Date().toISOString();
+  await store.flag(`meet-${step}`, m.id).catch(() => {});
+}
+export async function funnel() {
+  const out = {};
+  for (const s of STEPS) out[s] = (await store.flagged(`meet-${s}`).catch(() => [])).length;
+  return out;
+}
+
+// ---------- create, read, act ----------
+
+export async function createMeet(input, deps = {}) {
+  const got = await readPrefs(input, deps);
+  if (got.error) return { error: got.error };
+  const t = readTime(input, got.prefs.tz);
+  if (t.error) return { error: t.error };
+  const m = {
+    id: randomUUID(), createdAt: new Date().toISOString(), tz: got.prefs.tz,
+    tokens: { a: token(), b: token() },
+    people: { a: got.prefs, b: null },
+    time: { ...t, by: 'a', agreed: false },
+    round: 0, seen: [], pick: null, none: null, accept: { a: false, b: false },
+    met: { a: null, b: null }, events: {}, log: [],
+  };
+  await track(m, 'created');
+  await meetStore.put(m);
+  return { meet: m };
+}
+
+export const roleOf = (m, tok) => (m.tokens.a === tok ? 'a' : m.tokens.b === tok ? 'b' : null);
+
+export function stage(m, now = new Date()) {
+  if (!m.people.b) return 'invite';
+  if (!m.time.agreed) return 'time';
+  if (m.pick && m.accept.a && m.accept.b) return localAt(m.time.date, m.time.time, m.tz).getTime() + MEET_MINUTES * 6e4 < now.getTime() ? 'after' : 'confirmed';
+  if (m.pick) return 'pick';
+  return 'none';
+}
+
+const ownPrefs = (p) => p && { name: p.name, area: p.area.typed, areaLabel: p.area.label, travel: p.travel, budget: p.budget, likes: p.likes, noBars: p.noBars };
+
+export function meetView(m, role, now = new Date()) {
+  const them = other(role);
+  const p = m.pick;
+  return {
+    role, stage: stage(m, now), tz: m.tz,
+    me: ownPrefs(m.people[role]),
+    them: { name: m.people[them]?.name ?? null, joined: !!m.people[them] },
+    time: { date: m.time.date, time: m.time.time, agreed: m.time.agreed, mine: m.time.by === role },
+    pick: p && {
+      round: p.round, venue: p.venue, kind: p.kind, kindLabel: KINDS[p.kind].label, est: p.est,
+      minutes: round5(p.minutes[role]), why: p.why, checks: p.checks,
+      askedBy: p.askedBy ? (p.askedBy === role ? 'me' : 'them') : null,
+      directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${p.venue.name}, ${p.venue.address ?? ''}`)}`,
+    },
+    accept: { me: m.accept[role], them: m.accept[them] },
+    none: m.none, picksLeft: MAX_PICKS - m.round,
+    met: { me: m.met[role], them: m.met[them] },
+    invite: role === 'a' ? m.tokens.b : undefined,
+  };
+}
+
+export async function meetAction(m, role, input, deps = {}) {
+  const me = role, them = other(role);
+  const act = input.action;
+  const save = async (extra = {}) => { await meetStore.put(m); return { ok: true, ...extra }; };
+  const stale = () => input.round != null && m.pick && Number(input.round) !== m.pick.round;
+
+  if (act === 'prefs') {
+    if (stage(m) === 'confirmed' || stage(m) === 'after') return { error: 'You’re both set. To change it, ask for another spot first.' };
+    const got = await readPrefs(input, deps);
+    if (got.error) return { error: got.error };
+    const first = !m.people[me];
+    m.people[me] = got.prefs;
+    if (first && me === 'b') {
+      await track(m, 'prefs');
+      if (input.timeOk === false) {
+        const t = readTime(input.counter ?? {}, m.tz);
+        if (t.error) return { error: t.error };
+        m.time = { ...t, by: 'b', agreed: false };
+      } else m.time.agreed = true;
+    }
+    if (ready(m)) await runPick(m, deps);
+    return save();
+  }
+  if (act === 'time') {
+    if (!m.people.b) return { error: 'They haven’t joined yet.' };
+    if (input.accept) {
+      if (m.time.by === me) return { error: 'Waiting on them for this one.' };
+      m.time.agreed = true;
+    } else {
+      const t = readTime(input, m.tz);
+      if (t.error) return { error: t.error };
+      m.time = { ...t, by: me, agreed: false };
+      m.pick = null; m.none = null; m.accept = { a: false, b: false };
+      return save();
+    }
+    if (ready(m)) await runPick(m, deps);
+    return save();
+  }
+  if (act === 'yes') {
+    if (!m.pick) return { error: 'There’s no spot to say yes to yet.' };
+    if (stale()) return { error: 'There’s a newer pick. Take a look first.', stale: true };
+    m.accept[me] = true;
+    if (m.accept[them]) await track(m, 'both');
+    return save();
+  }
+  if (act === 'another') {
+    if (!m.pick && m.none !== 'busy') return { error: 'There’s no spot to swap yet.' };
+    if (stale()) return { error: 'There’s already a newer pick. Take a look first.', stale: true };
+    if (m.round >= MAX_PICKS) return { error: `That’s all ${MAX_PICKS} picks for this link. Changing your preferences opens up new places.` };
+    await track(m, 'replaced');
+    await runPick(m, deps);
+    if (m.pick) m.pick.askedBy = me;
+    return save();
+  }
+  if (act === 'retry') {
+    if (!ready(m) || m.pick) return { error: 'Nothing to retry.' };
+    m.seen = m.none === 'seen' ? [] : m.seen;
+    await runPick(m, deps);
+    return save();
+  }
+  if (act === 'met') {
+    if (stage(m) !== 'after') return { error: 'Ask me after you’ve met.' };
+    m.met[me] = !!input.yes;
+    if (input.yes) await track(m, 'met');
+    return save();
+  }
+  if (act === 'next') {
+    await track(m, 'next');
+    return save({ go: '/start' });
+  }
+  return { error: 'Unknown action.' };
+}
+
+export const meetByToken = (t) => meetStore.byToken(t);
+
+// One calendar event for the confirmed spot. The link in it goes back to the reader's own page.
+export function meetIcs(m, role, origin) {
+  const p = m.pick;
+  const start = localAt(m.time.date, m.time.time, m.tz);
+  const end = new Date(start.getTime() + MEET_MINUTES * 6e4);
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const themName = m.people[other(role)]?.name;
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mallow//meet//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${m.id}-${p.round}@mallowdates.com`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
+    `SUMMARY:${esc(`${themName ? `Meet ${themName}` : 'Meet up'} at ${p.venue.name}`)}`,
+    `LOCATION:${esc([p.venue.name, p.venue.address].filter(Boolean).join(', '))}`,
+    `DESCRIPTION:${esc(`Picked by Mallow. Your page: ${origin}/m/${m.tokens[role]}`)}`,
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}

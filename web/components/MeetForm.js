@@ -1,0 +1,74 @@
+'use client';
+// The few preferences each person shares for "Pick a spot for us". Same fields for both people;
+// what one person enters is never shown to the other.
+import { useState } from 'react';
+
+export const LIKES = [['coffee', 'Coffee or tea'], ['sweet', 'Something sweet'], ['food', 'Casual food'], ['drinks', 'Drinks']];
+export const TRAVEL = [10, 15, 20, 30, 45];
+export const BUDGETS = [10, 15, 25, 40, 60, 100];
+
+export const whenText = (date, time) => {
+  if (!date || !time) return '';
+  const d = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const [h, m] = time.split(':').map(Number);
+  return `${d} at ${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+};
+
+export const blankPrefs = { name: '', area: '', travel: 20, budget: 25, likes: [], noBars: false };
+
+export function Chips({ label, options, value, onChange, fmt = (x) => x }) {
+  const id = `l-${label.replace(/\W+/g, '-')}`;
+  return (
+    <div className="field">
+      <span className="lbl" id={id}>{label}</span>
+      <div className="chips" role="radiogroup" aria-labelledby={id}>
+        {options.map((o) => (
+          <button key={o} type="button" role="radio" className="chip" aria-checked={value === o} aria-pressed={value === o} onClick={() => onChange(o)}>{fmt(o)}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PrefsFields({ v, set, askName = true }) {
+  const toggle = (k) => set({ likes: v.likes.includes(k) ? v.likes.filter((x) => x !== k) : [...v.likes, k] });
+  return (
+    <>
+      {askName && (
+        <div className="field">
+          <label htmlFor="m-name">Your first name <span className="muted small">(optional)</span></label>
+          <input id="m-name" value={v.name} maxLength={30} autoComplete="given-name" onChange={(e) => set({ name: e.target.value })} placeholder="So they know it’s you" />
+        </div>
+      )}
+      <div className="field">
+        <label htmlFor="m-area">Where you’ll be coming from</label>
+        <input id="m-area" value={v.area} maxLength={60} required autoComplete="address-level2" onChange={(e) => set({ area: e.target.value })} placeholder="Town or ZIP, like The Woodlands, TX" />
+        <p className="small muted" style={{ margin: '4px 0 0' }}>Just a town or ZIP. They never see it.</p>
+      </div>
+      <Chips label="Most I’ll travel" options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
+      <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={(n) => `$${n}${n === 100 ? '+' : ''}`} />
+      <p className="small muted" style={{ margin: '4px 0 0' }}>Private too. Mallow only tells you both a place fits.</p>
+      <div className="field">
+        <span className="lbl" id="l-likes">In the mood for <span className="muted small">(optional)</span></span>
+        <div className="chips" aria-labelledby="l-likes">
+          {LIKES.map(([k, l]) => <button key={k} type="button" className="chip" aria-pressed={v.likes.includes(k)} onClick={() => toggle(k)}>{l}</button>)}
+          <button type="button" className="chip" aria-pressed={v.likes.length === 0} onClick={() => set({ likes: [] })}>Open to anything</button>
+        </div>
+      </div>
+      <label className="row small" style={{ fontWeight: 500, gap: 8, marginTop: 12, flexWrap: 'nowrap' }}>
+        <input type="checkbox" checked={v.noBars} onChange={(e) => set({ noBars: e.target.checked })} style={{ width: 'auto' }} />
+        No bars or alcohol-focused places
+      </label>
+    </>
+  );
+}
+
+export function usePrefs(initial) {
+  const [v, setV] = useState({ ...blankPrefs, ...initial });
+  return [v, (patch) => setV((x) => ({ ...x, ...patch }))];
+}
+
+export async function post(url, data) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  return r.json().catch(() => ({ error: 'Something went wrong. Try again?' }));
+}

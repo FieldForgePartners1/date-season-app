@@ -73,6 +73,11 @@ export default async function Home({ searchParams }) {
             <Link className="btn" href="/start">Plan my month <span className="arrow" aria-hidden="true">→</span></Link>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
+          <Link className="hero-meet" href="/meet">
+            <span aria-hidden="true" style={{ fontSize: '1.4rem' }}>📍</span>
+            <span><strong>Pick a spot for us</strong><span className="small muted">You each share a few preferences. Mallow picks where to meet.</span></span>
+            <span className="arrow" aria-hidden="true">→</span>
+          </Link>
         </div>
 
         <div className="stage">
