@@ -1,0 +1,45 @@
+{
+  "id": "fredericksburg",
+  "label": "Fredericksburg, TX (small town)",
+  "areaType": "small-town",
+  "home": {
+    "lat": 30.2752,
+    "lng": -98.872,
+    "label": "Fredericksburg, Texas"
+  },
+  "travel": {
+    "minutes": 30,
+    "mode": "car"
+  },
+  "mode": "B",
+  "budget": "low",
+  "interests": [
+    "outdoors",
+    "food",
+    "walking",
+    "puzzles",
+    "shopping"
+  ],
+  "limits": [],
+  "theme": "valentines",
+  "spice": "sweet",
+  "insideRefs": "",
+  "dates": [
+    {
+      "date": "2027-02-06",
+      "start": "10:00",
+      "end": "14:00"
+    },
+    {
+      "date": "2027-02-07",
+      "start": "14:00",
+      "end": "18:00"
+    },
+    {
+      "date": "2027-02-14",
+      "start": "11:00",
+      "end": "15:00"
+    }
+  ],
+  "utcOffset": -6
+}

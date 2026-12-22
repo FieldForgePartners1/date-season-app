@@ -1,0 +1,11 @@
+{
+  "name": "date-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Prototype season engine: real venues -> shortlist -> Claude draft -> validation",
+  "scripts": {
+    "shortlist": "NODE_USE_ENV_PROXY=1 node bin/shortlist.js",
+    "validate": "node bin/validate.js"
+  }
+}

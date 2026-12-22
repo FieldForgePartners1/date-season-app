@@ -1,0 +1,6 @@
+node_modules/
+.env*
+!.env.example
+engine/cache/
+.DS_Store
+engine/out/

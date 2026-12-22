@@ -1,0 +1,45 @@
+{
+  "id": "woodlands",
+  "label": "The Woodlands, TX (suburb)",
+  "areaType": "suburb",
+  "home": {
+    "lat": 30.1658,
+    "lng": -95.4613,
+    "label": "The Woodlands, Texas"
+  },
+  "travel": {
+    "minutes": 25,
+    "mode": "car"
+  },
+  "mode": "A",
+  "budget": "mid",
+  "interests": [
+    "outdoors",
+    "food",
+    "games",
+    "live music",
+    "romance"
+  ],
+  "limits": [],
+  "theme": "valentines",
+  "spice": "flirty",
+  "insideRefs": "",
+  "dates": [
+    {
+      "date": "2027-02-05",
+      "start": "18:00",
+      "end": "22:00"
+    },
+    {
+      "date": "2027-02-07",
+      "start": "13:00",
+      "end": "17:30"
+    },
+    {
+      "date": "2027-02-13",
+      "start": "17:00",
+      "end": "22:00"
+    }
+  ],
+  "utcOffset": -6
+}

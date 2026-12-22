@@ -1,0 +1,66 @@
+// DataForSEO Business Listings (Google Maps data) with a disk cache.
+// Auth is injected by the environment's proxy; the Basic header here is a dummy.
+
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+
+const ENDPOINT = 'https://api.dataforseo.com/v3/business_data/business_listings/search/live';
+const CACHE_DIR = new URL('../cache/', import.meta.url);
+let spent = 0;
+
+export const costSoFar = () => Math.round(spent * 10000) / 10000;
+
+export async function searchListings({ category, title, lat, lng, radiusKm, limit = 25 }) {
+  // By category (venue pools) or by name (geocoding an event venue).
+  const body = [{
+    ...(category ? { categories: [category] } : {}),
+    ...(title ? { filters: [['title', 'like', `%${title.replace(/%/g, '')}%`]] } : {}),
+    location_coordinate: `${lat},${lng},${radiusKm}`,
+    limit,
+    order_by: ['rating.votes_count,desc'],
+  }];
+  category = category ?? 'title';
+  const key = createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 16);
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const file = new URL(`${category}-${key}.json`, CACHE_DIR);
+  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+
+  const res = await fetch(ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Basic ' + Buffer.from('proxy:injected').toString('base64'),
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`DataForSEO HTTP ${res.status} for ${category}`);
+  const data = await res.json();
+  const task = data.tasks?.[0];
+  if (!task || task.status_code !== 20000) {
+    throw new Error(`DataForSEO task error for ${category}: ${task?.status_message ?? data.status_message}`);
+  }
+  spent += task.cost ?? 0;
+  const items = (task.result?.[0]?.items ?? []).map(slim);
+  writeFileSync(file, JSON.stringify(items, null, 1));
+  return items;
+}
+
+// Keep only what the engine needs.
+function slim(i) {
+  return {
+    id: i.place_id || i.cid,
+    name: i.title,
+    category: i.category,
+    categoryIds: i.category_ids ?? [],
+    address: i.address,
+    lat: i.latitude,
+    lng: i.longitude,
+    rating: i.rating?.value ?? null,
+    votes: i.rating?.votes_count ?? 0,
+    priceLevel: i.price_level ?? null,
+    timetable: i.work_time?.work_hours?.timetable ?? null,
+    lastUpdated: i.last_updated_time ?? null,
+    mapsUrl: i.check_url ?? null,
+    topics: Object.keys(i.place_topics ?? {}).slice(0, 6),
+  };
+}

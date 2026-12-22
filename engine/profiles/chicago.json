@@ -1,0 +1,44 @@
+{
+  "id": "chicago",
+  "label": "Chicago Loop, IL (big city, transit)",
+  "areaType": "city",
+  "home": {
+    "lat": 41.8837,
+    "lng": -87.6278,
+    "label": "Chicago, Illinois (the Loop)"
+  },
+  "travel": {
+    "minutes": 20,
+    "mode": "transit"
+  },
+  "mode": "A",
+  "budget": "high",
+  "interests": [
+    "arts",
+    "food",
+    "live music",
+    "learning"
+  ],
+  "limits": [],
+  "theme": "valentines",
+  "spice": "flirty",
+  "insideRefs": "",
+  "dates": [
+    {
+      "date": "2027-02-05",
+      "start": "18:30",
+      "end": "22:30"
+    },
+    {
+      "date": "2027-02-06",
+      "start": "13:00",
+      "end": "17:00"
+    },
+    {
+      "date": "2027-02-12",
+      "start": "18:00",
+      "end": "22:30"
+    }
+  ],
+  "utcOffset": -6
+}

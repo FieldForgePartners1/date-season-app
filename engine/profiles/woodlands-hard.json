@@ -1,0 +1,22 @@
+{
+  "id": "woodlands-hard",
+  "label": "The Woodlands, TX: hard puzzles, keywords, one day trip",
+  "areaType": "suburb",
+  "home": { "lat": 30.1658, "lng": -95.4613, "label": "The Woodlands, Texas" },
+  "utcOffset": -6,
+  "travel": { "minutes": 25, "mode": "car", "farMinutes": 70, "farTripsPerMonth": 1 },
+  "mode": "A",
+  "budget": "mid",
+  "spendOn": ["restaurants", "coffee-dessert", "museums", "movies"],
+  "interests": ["outdoors", "food", "movies", "arts", "romance"],
+  "keywords": ["pancakes", "polaroid", "lighthouse", "maple"],
+  "difficulty": "hard",
+  "limits": [],
+  "theme": "snow",
+  "spice": "flirty",
+  "dates": [
+    { "date": "2027-01-09", "start": "10:00", "end": "17:00", "farOk": true },
+    { "date": "2027-01-15", "start": "18:00", "end": "22:30" },
+    { "date": "2027-01-24", "start": "13:00", "end": "17:30" }
+  ]
+}

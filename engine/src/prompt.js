@@ -1,0 +1,88 @@
+// Step 2: the prompt that asks Claude to assemble a season from the shortlist only.
+
+import { themeFor } from './themes.js';
+
+const endOf = (e) => { const m = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)) + e.durationMin; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+
+export const SYSTEM = `You plan date-night "seasons" for couples: a run of themed dates, each hidden behind a cryptic teaser and unlocked with a one-word keyword.
+
+HARD RULES (a validator rejects any violation):
+1. Use ONLY venues from the candidate lists, referenced by their exact venueId, one venue per slot, in the slot order given.
+2. Every stop's arrive/leave times (24h "HH:MM") must sit inside that venue's hoursThatDay and inside the date's window. Each later-slot candidate lists minutesFromPrev: drive minutes from each previous-slot venueId it can be paired with. Only pair a venue with a previous venue that appears in its minutesFromPrev, and leave at least that many minutes (plus 5 to park) between stops.
+3. Teasers and clues must be CRYPTIC: never name a venue, street, brand or city. Hint at the experience, not the place.
+4. Each date has a puzzle whose one-word answer (keyword: letters only, uppercase) unlocks the details. Write it at the couple's difficulty:
+   - easy: a plain, friendly hint; most people get it in under a minute.
+   - cryptic: a short riddle with a twist (the default).
+   - hard: real wordplay, such as an anagram, an acrostic, a hidden word or a simple letter-shift cipher (state the shift), solvable with no outside knowledge.
+   Always also give "hint": a much easier version of the same puzzle, so the app can lower the difficulty without asking you again. Never put the answer in the teaser, clue or hint.
+5. Mode B (both surprised): no bookings, no tickets. Required stops are free. Stops marked optionalSpend are where they MAY buy something; say so as a choice ("grab something if you like"), never a requirement.
+6. Mode A: you may add bookingTasks for the planner (e.g. "Reserve a table for 2 at 19:00"). Keep them concrete.
+7. Outdoor candidates (outdoor: true) must be finished by the date's sunset time.
+8. Never mention alcohol or drinking. Never plan anything involving firearms.
+9. Spice level is a ceiling: sweet = PG, flirty = PG-13 (teasing, suggestive at most). Write challenges at or below it.
+10. Challenges: 2-4 per date, each worth 2-10 points, doable on the date.
+11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
+12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the season, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
+13. Write all copy in the theme's voice and lean on its motifs. The mascot can appear in teasers as a character (it is the one leaving clues).
+
+Reply with ONLY a JSON object, no prose, matching this shape:
+{
+  "title": string,
+  "opener": { "teaser": string, "keyword": string },
+  "dates": [
+    {
+      "date": "YYYY-MM-DD",
+      "template": string,
+      "stops": [ { "slot": string, "venueId": string, "arrive": "HH:MM", "leave": "HH:MM", "whatToDo": string, "optionalSpend": boolean } ],
+      "teaser": string,
+      "clue": string,
+      "hint": string,
+      "clueAnswer": string,
+      "keyword": string,
+      "challenges": [ { "text": string, "points": number } ],
+      "bookingTasks": [ string ]
+    }
+  ],
+  "finale": { "text": string, "nextSeasonTeaser": string }
+}`;
+
+export function userMessage(profile, shortlist) {
+  const couple = {
+    theme: { name: themeFor(profile.theme).name, voice: themeFor(profile.theme).voice, motifs: themeFor(profile.theme).motifs, mascot: themeFor(profile.theme).mascot.costume },
+    mode: profile.mode,
+    spice: profile.spice,
+    budget: profile.budget,
+    interests: profile.interests,
+    limits: profile.limits,
+    difficulty: profile.difficulty ?? 'cryptic',
+    keywords: profile.keywords ?? [],
+    willSpendOn: profile.spendOn ?? null,
+    area: profile.home.label,
+  };
+  const dates = shortlist.dates
+    .filter((d) => d.template)
+    .map((d) => ({
+      date: d.date,
+      window: `${d.start}-${d.end}`,
+      sunset: d.sunset,
+      template: d.templateName,
+      slots: d.slots.map((s) => ({
+        slot: s.role,
+        suggestedMinutes: s.minutes,
+        free: s.free,
+        optionalSpend: s.optionalSpend,
+        eventDependent: s.eventDependent,
+        candidates: s.candidates.map((c) => ({
+          venueId: c.key,
+          name: c.name,
+          category: c.category,
+          hoursThatDay: c.hoursThatDay,
+          outdoor: c.outdoor,
+          knownFor: c.topics.slice(0, 4),
+          ...(c.event ? { show: { title: c.event.title, start: c.event.start, endsAbout: endOf(c.event), priceFrom: c.event.priceFrom, link: c.event.url } } : {}),
+          ...(c.minutesFromPrev ? { minutesFromPrev: c.minutesFromPrev } : {}),
+        })),
+      })),
+    }));
+  return `Plan this couple's season.\n\nCOUPLE:\n${JSON.stringify(couple)}\n\nDATES AND CANDIDATES:\n${JSON.stringify(dates)}`;
+}

@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { coversWindow, dayName, parseHHMM } from '../src/hours.js';
+import { sunsetLocalMinutes } from '../src/sun.js';
+import { forbiddenReason } from '../src/rules.js';
+import { validateSeason } from '../src/validate.js';
+
+const tt = {
+  friday: [{ open: { hour: 17, minute: 0 }, close: { hour: 2, minute: 0 } }], // past midnight
+  saturday: [{ open: { hour: 0, minute: 0 }, close: { hour: 0, minute: 0 } }], // 24h
+};
+
+test('weekday from ISO date', () => assert.equal(dayName('2027-02-14'), 'sunday'));
+test('closing after midnight still covers a late window', () =>
+  assert.equal(coversWindow(tt, '2027-02-12', parseHHMM('22:00'), parseHHMM('23:30')).status, 'open'));
+test('open-24h day covers anything', () =>
+  assert.equal(coversWindow(tt, '2027-02-13', parseHHMM('03:00'), parseHHMM('04:00')).status, 'open'));
+test('day missing from a timetable means closed', () =>
+  assert.equal(coversWindow(tt, '2027-02-14', 600, 660).status, 'closed'));
+test('no timetable at all means unknown, not open', () =>
+  assert.equal(coversWindow(null, '2027-02-14', 600, 660).status, 'unknown'));
+test('window starting before opening is closed', () =>
+  assert.equal(coversWindow(tt, '2027-02-12', parseHHMM('16:30'), parseHHMM('18:00')).status, 'closed'));
+
+test('sunset Houston area in Feb is around 6 PM CST', () => {
+  const m = sunsetLocalMinutes(30.17, -95.46, '2027-02-05', -6);
+  assert.ok(m > 17 * 60 + 50 && m < 18 * 60 + 15, `got ${m}`);
+});
+
+test('drinking venues are screened by name, category and topics', () => {
+  assert.ok(forbiddenReason({ name: 'The Blue Lion Pub', category: 'Breakfast restaurant', categoryIds: ['breakfast_restaurant'] }));
+  assert.ok(forbiddenReason({ name: 'City Winery', category: 'Live music venue', categoryIds: ['live_music_venue'] }));
+  assert.ok(forbiddenReason({ name: 'Wake N Bakery', category: 'Coffee shop', categoryIds: ['coffee_shop'], topics: ['infused drinks'] }));
+  assert.equal(forbiddenReason({ name: 'Somisomi', category: 'Dessert shop', categoryIds: ['dessert_shop'], topics: ['taiyaki'] }), null);
+});
+
+// Minimal two-stop shortlist for validator tests.
+const venue = (key, lat, lng, extra = {}) => ({
+  key, venueId: 'id-' + key, name: 'Venue ' + key.toUpperCase() + ' Place', address: 'x', lat, lng,
+  minutesFromHome: 5, timetable: { friday: [{ open: { hour: 10, minute: 0 }, close: { hour: 22, minute: 0 } }] },
+  hoursThatDay: '10-22', outdoor: false, flags: [], ...extra,
+});
+const shortlist = { dates: [{ date: '2027-02-05', start: '18:00', end: '22:00', sunset: '18:02', template: 't',
+  slots: [{ role: 'a', free: true, candidates: [venue('v1', 30.17, -95.46)] },
+          { role: 'b', optionalSpend: true, candidates: [venue('v2', 30.175, -95.465)] }] }] };
+const profile = { mode: 'A', travel: { minutes: 25, mode: 'car' } };
+const good = { date: '2027-02-05', stops: [
+  { venueId: 'v1', arrive: '18:00', leave: '19:00', whatToDo: 'look' },
+  { venueId: 'v2', arrive: '19:15', leave: '20:30', whatToDo: 'eat' }],
+  teaser: 'something sweet', clue: 'riddle', keyword: 'WORD',
+  challenges: [{ text: 'a', points: 3 }, { text: 'b', points: 5 }], bookingTasks: [] };
+
+test('a valid date passes', () => assert.equal(validateSeason(profile, shortlist, { dates: [good] })[0].ok, true));
+test('an invented venue fails', () => {
+  const bad = structuredClone(good); bad.stops[1].venueId = 'v99';
+  assert.match(validateSeason(profile, shortlist, { dates: [bad] })[0].errors.join(), /not a candidate/);
+});
+test('a stop after closing time fails', () => {
+  const bad = structuredClone(good); bad.stops[1].leave = '22:30';
+  assert.equal(validateSeason(profile, shortlist, { dates: [bad] })[0].ok, false);
+});
+test('a teaser naming the venue fails', () => {
+  const bad = structuredClone(good); bad.teaser = 'Meet me at Venue V2 Place';
+  assert.match(validateSeason(profile, shortlist, { dates: [bad] })[0].errors.join(), /names a venue/);
+});
+test('alcohol in copy fails, a warm drink does not', () => {
+  const bad = structuredClone(good); bad.stops[1].whatToDo = 'order margaritas';
+  assert.equal(validateSeason(profile, shortlist, { dates: [bad] })[0].ok, false);
+  const ok = structuredClone(good); ok.stops[1].whatToDo = 'grab a warm drink and a shot of espresso';
+  assert.equal(validateSeason(profile, shortlist, { dates: [ok] })[0].ok, true);
+});
+test('mode B with a booking task fails', () => {
+  const b = structuredClone(good); b.bookingTasks = ['Reserve a table'];
+  assert.equal(validateSeason({ ...profile, mode: 'B' }, shortlist, { dates: [b] })[0].ok, false);
+});
+test('a skipped date fails', () =>
+  assert.match(validateSeason(profile, shortlist, { dates: [] })[0].errors.join(), /skipped/));
+
+// ---- travel allowance, answer leaks, spending choices
+import { templatesFor } from '../src/templates.js';
+
+function farShortlist() {
+  // Two dates, each with one venue 40+ min from home (beyond a 25-min near limit).
+  const mk = (date, key) => ({ date, start: '10:00', end: '14:00', sunset: '18:00', template: 't', travelLimit: 60,
+    slots: [{ role: 'a', free: true, candidates: [venue(key, 30.6, -95.46, { minutesFromHome: 45,
+      timetable: { saturday: [{ open: { hour: 8, minute: 0 }, close: { hour: 20, minute: 0 } }], sunday: [{ open: { hour: 8, minute: 0 }, close: { hour: 20, minute: 0 } }] } })] }] });
+  return { dates: [mk('2027-02-06', 'f1'), mk('2027-02-07', 'f2')] };
+}
+const farProfile = { mode: 'A', travel: { minutes: 25, farMinutes: 60, farTripsPerMonth: 1, mode: 'car' } };
+const farDate = (date, key, kw) => ({ date, stops: [{ venueId: key, arrive: '10:00', leave: '11:00', whatToDo: 'x' }],
+  teaser: 't', clue: 'c', hint: 'h', keyword: kw, challenges: [{ text: 'a', points: 3 }, { text: 'b', points: 3 }], bookingTasks: [] });
+
+test('one far trip is allowed, a second needs approval', () => {
+  const r = validateSeason(farProfile, farShortlist(), { dates: [farDate('2027-02-06', 'f1', 'ONE'), farDate('2027-02-07', 'f2', 'TWO')] });
+  assert.equal(r[0].ok, true);
+  assert.match(r[0].warnings.join(), /far trip/);
+  assert.equal(r[1].ok, false);
+  assert.match(r[1].errors.join(), /approval/);
+});
+
+test('the answer leaking into the clue fails', () => {
+  const bad = structuredClone(good); bad.clue = 'The answer is WORD, obviously'; bad.hint = 'h';
+  assert.match(validateSeason(profile, shortlist, { dates: [bad] })[0].errors.join(), /appears in the teaser or clue/);
+});
+
+test('templates needing spending the couple declined are dropped', () => {
+  const base = { mode: 'A', budget: 'high', interests: [] };
+  const ids = (p) => templatesFor(p).map((t) => t.id);
+  assert.ok(ids(base).includes('movie-and-dessert'));
+  assert.ok(!ids({ ...base, spendOn: ['restaurants', 'coffee-dessert'] }).includes('movie-and-dessert'));
+  assert.ok(!ids({ ...base, spendOn: ['restaurants', 'coffee-dessert'] }).includes('culture-and-coffee'));
+  // Optional-spend stops never block a template: a free-only couple still gets the walk-and-treat date.
+  assert.ok(ids({ ...base, spendOn: [] }).includes('golden-hour-dessert'));
+});
+
+// ---- events
+import { fromSeatGeek, fromGoogle, fromTicketmaster, parseGoogleStart, dedupe, eventScreen, kindOf } from '../src/events.js';
+
+test('Google Events dates get the right year, including across New Year', () => {
+  assert.deepEqual(parseGoogleStart('Feb 14, 6:45 PM', '2027-02-01'), { date: '2027-02-14', start: '18:45' });
+  assert.deepEqual(parseGoogleStart('Jan 3, 12:00 PM', '2026-12-20'), { date: '2027-01-03', start: '12:00' });
+  assert.equal(parseGoogleStart('Today', '2027-02-01'), null);
+});
+
+test('event kinds map sensibly', () => {
+  assert.equal(kindOf('theater classical orchestral'), 'classical');
+  assert.equal(kindOf('Candlelight string quartet'), 'classical');
+  assert.equal(kindOf('comedy'), 'comedy');
+  assert.equal(kindOf('broadway'), 'theater');
+  assert.equal(kindOf('mlb'), 'sports');
+});
+
+const sg = fromSeatGeek({ id: 1, title: 'Houston Symphony', type: 'orchestral', taxonomies: [{ name: 'classical' }], datetime_local: '2027-02-12T19:30:00', datetime_utc: '2027-02-13T01:30:00', enddatetime_utc: '2027-02-13T03:30:00', venue: { name: 'Jones Hall', address: '615 Louisiana St', city: 'Houston', state: 'TX', latitude: 29.76, longitude: -95.36 }, availability: { lowest_price: 123 }, url: 'u', status: 'normal' });
+test('SeatGeek normalises with real duration and price', () => {
+  assert.equal(sg.start, '19:30'); assert.equal(sg.durationMin, 120); assert.equal(sg.priceFrom, 123); assert.equal(sg.kind, 'classical');
+});
+
+test('Eventbrite events arriving through Google Events are labelled Eventbrite', () => {
+  const g = fromGoogle({ title: 'Paint night', start_time: 'Feb 6, 7:00 PM', venue: 'Studio', category: 'Art class', seller: 'eventbrite.com', link: 'x' }, '2027-02-01');
+  assert.deepEqual(g.sources, ['eventbrite']);
+});
+
+test('the same show from two sources merges, keeping coordinates and the lowest price', () => {
+  const tm = fromTicketmaster({ id: 'a', name: 'Houston Symphony', dates: { start: { localDate: '2027-02-12', localTime: '19:30:00' }, status: { code: 'onsale' } }, classifications: [{ segment: { name: 'Music' }, genre: { name: 'Classical' } }], _embedded: { venues: [{ name: 'Jones Hall', location: { latitude: '29.76', longitude: '-95.36' } }] }, priceRanges: [{ min: 99 }], url: 't' });
+  const [m] = dedupe([sg, tm]);
+  assert.deepEqual(m.sources.sort(), ['seatgeek', 'ticketmaster']);
+  assert.equal(m.priceFrom, 99);
+});
+
+test('drinking, adult and singles events are screened out', () => {
+  const base = { ...sg };
+  assert.ok(eventScreen({ ...base, title: 'Drunk Romeo & Juliet' }));
+  assert.ok(eventScreen({ ...base, title: 'Singles Meet & Match' }));
+  assert.ok(eventScreen({ ...base, venue: { name: "Mahoney's Pub" } }));
+  assert.ok(eventScreen({ ...base, timeConfirmed: false }));
+  assert.equal(eventScreen(base), null);
+});
+
+test('a show stop must arrive before the start, stay to the end and buy tickets', () => {
+  const show = venue('v2', 30.175, -95.465, { event: { title: 'Candlelight Valentines', start: '19:30', durationMin: 60, priceFrom: 39, url: 'u' } });
+  const sl = structuredClone(shortlist); sl.dates[0].slots[1] = { role: 'show', eventDependent: true, candidates: [show] };
+  const ok = structuredClone(good); ok.stops[1] = { venueId: 'v2', arrive: '19:15', leave: '20:30', whatToDo: 'listen' }; ok.bookingTasks = ['Buy 2 tickets'];
+  assert.equal(validateSeason(profile, sl, { dates: [ok] })[0].ok, true);
+  const late = structuredClone(ok); late.stops[1].arrive = '19:25';
+  assert.match(validateSeason(profile, sl, { dates: [late] })[0].errors.join(), /too late/);
+  const early = structuredClone(ok); early.stops[1].leave = '20:00';
+  assert.match(validateSeason(profile, sl, { dates: [early] })[0].errors.join(), /before the show ends/);
+  const noTix = structuredClone(ok); noTix.bookingTasks = [];
+  assert.match(validateSeason(profile, sl, { dates: [noTix] })[0].errors.join(), /tickets/);
+  const leak = structuredClone(ok); leak.teaser = 'Candlelight awaits';
+  assert.match(validateSeason(profile, sl, { dates: [leak] })[0].errors.join(), /gives away the show/);
+});
