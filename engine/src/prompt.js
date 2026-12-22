@@ -4,7 +4,7 @@ import { themeFor } from './themes.js';
 
 const endOf = (e) => { const m = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)) + e.durationMin; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
-export const SYSTEM = `You plan date-night "seasons" for couples: a run of themed dates, each hidden behind a cryptic teaser and unlocked with a one-word keyword.
+export const SYSTEM = `You plan a month of themed dates for couples (or friends): a run of dates, each hidden behind a cryptic teaser and unlocked with a one-word keyword. Never call it a "season" in anything you write; say "this month" or "our dates".
 
 HARD RULES (a validator rejects any violation):
 1. Use ONLY venues from the candidate lists, referenced by their exact venueId, one venue per slot, in the slot order given.
@@ -24,7 +24,7 @@ HARD RULES (a validator rejects any violation):
 16. Vibe sets the relationship and overrides spice. "friends": two friends, strictly platonic. No romance, flirting, kissing, cuddling, hand-holding, "date night" or couple language in any copy; challenges are competitive, silly and team-based; call them "you two" or "the crew". "playful": a couple who want fun first: games, competition, laughs, light teasing, with romance as a light touch. "romantic": a couple who want closeness: intimate settings, sweet moments, challenges that bring them together, within the spice ceiling.
 15. If the couple's age ranges are given, pitch the activities, humour, pace and challenges to them. If moreOf or lessOf lists are given, they are what this couple told us after past dates: lean into moreOf, steer away from lessOf.
 11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
-12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the season, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
+12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the month, at most one per date, and use them as answers or wordplay where it fits. Never explain what a keyword means.
 13. Write all copy in the theme's voice and lean on its motifs. The mascot is called Mallow and can appear in teasers by name as a character (Mallow is the one leaving clues).
 14. If a date has a forecast, fit what to wear or bring into whatToDo (never into the teaser or clue).
 
@@ -93,5 +93,5 @@ export function userMessage(profile, shortlist) {
         })),
       })),
     }));
-  return `Plan this couple's season.\n\nCOUPLE:\n${JSON.stringify(couple)}\n\nDATES AND CANDIDATES:\n${JSON.stringify(dates)}`;
+  return `Plan this couple's month of dates.\n\nCOUPLE:\n${JSON.stringify(couple)}\n\nDATES AND CANDIDATES:\n${JSON.stringify(dates)}`;
 }

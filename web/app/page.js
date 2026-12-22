@@ -35,7 +35,7 @@ export default async function Home({ searchParams }) {
         <Link href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</Link>
         <span className="pill">Private pilot</span>
       </header>
-      {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your season is deleted.</p>}
+      {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 
       <section className="hero">
         <div>

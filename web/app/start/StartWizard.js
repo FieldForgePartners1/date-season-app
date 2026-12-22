@@ -162,7 +162,7 @@ export default function StartWizard({ themes }) {
             <label className="check"><input type="checkbox" checked={f.dayTrip} onChange={(e) => set('dayTrip', e.target.checked)} /><span>Allow a longer day trip<br /><span className="muted small">We keep dates close. A day trip goes further, and only on a date you choose.</span></span></label>
             {f.dayTrip && <div className="grid2" style={{ marginTop: 12 }}>
               <div><label htmlFor="fm">Day trip: up to {f.farMinutes} min</label><input id="fm" type="range" min={f.travelMinutes + 15} max="150" step="5" value={Math.max(f.farMinutes, f.travelMinutes + 15)} onChange={(e) => set('farMinutes', Number(e.target.value))} /></div>
-              <div><label htmlFor="ft">Day trips this season</label><select id="ft" value={f.farTripsPerMonth} onChange={(e) => set('farTripsPerMonth', Number(e.target.value))}><option value={1}>At most 1</option><option value={2}>Up to 2</option></select></div>
+              <div><label htmlFor="ft">Day trips this month</label><select id="ft" value={f.farTripsPerMonth} onChange={(e) => set('farTripsPerMonth', Number(e.target.value))}><option value={1}>At most 1</option><option value={2}>Up to 2</option></select></div>
             </div>}
           </div>
         </>}
@@ -204,7 +204,7 @@ export default function StartWizard({ themes }) {
 
         {step === 5 && <>
           <h2>Pick a theme</h2>
-          <p className="muted small" style={{ margin: 0 }}>The theme changes the whole season: colours, the clue writer's voice, and what Mallow wears.</p>
+          <p className="muted small" style={{ margin: 0 }}>The theme changes the whole month: colours, the clue writer's voice, and what Mallow wears.</p>
           <div className="grid2">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
               <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />
@@ -231,7 +231,7 @@ export default function StartWizard({ themes }) {
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</button>
         {step < 6
           ? <button type="button" className="btn" onClick={() => { if (!canNext) { setTried(true); return; } setTried(false); setStep(step + 1); }} aria-disabled={!canNext}>Next</button>
-          : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : 'Plan our season'}</button>}
+          : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : 'Plan our dates'}</button>}
       </div>
     </main>
   );

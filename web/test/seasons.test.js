@@ -311,7 +311,7 @@ test('vibe: a friends season rejects romantic language; settings switch the vibe
   const s = editable(); s.profile.vibe = 'friends'; s.draft.dates[0].challenges = [{ text: 'race', points: 5 }, { text: 'sing', points: 3 }]; revalidate(s);
   assert.equal(s.results[0].ok, true, s.results[0].errors.join());
   const r = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'A kiss under the lights' });
-  assert.equal(r.ok, false); assert.match(r.errors.join(' '), /friends season/);
+  assert.equal(r.ok, false); assert.match(r.errors.join(' '), /friends dates/);
   const { updateSettings } = await import('../lib/seasons.js');
   assert.equal((await updateSettings(s, { vibe: 'romantic' })).ok, true);
   assert.equal((await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'A kiss under the lights' })).ok, true);

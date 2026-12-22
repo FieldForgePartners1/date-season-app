@@ -10,7 +10,7 @@ export async function POST(_req, { params }) {
   const s = await byPlannerToken((await params).token);
   if (!s) return notFound();
   if (BUSY.has(s.status)) return json({ status: s.status });
-  if (s.status === 'live') return json({ error: 'This season is already shared.' }, 409);
+  if (s.status === 'live') return json({ error: 'These dates are already shared.' }, 409);
   s.status = 'shortlisting'; s.error = null;
   await store.put(s);
   after(() => generate(s.id)); // runs after the response is sent; the page polls for progress

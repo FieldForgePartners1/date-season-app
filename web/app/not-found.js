@@ -9,7 +9,7 @@ export default function NotFound() {
       </div>
       <h1>This link doesn't open anything</h1>
       <p className="muted" style={{ maxWidth: '50ch' }}>
-        It may have been copied with a letter missing, or the season isn't shared yet. Check the full link you were
+        It may have been copied with a letter missing, or the dates aren't shared yet. Check the full link you were
         sent, or ask whoever planned it to send it again.
       </p>
       <a className="btn" href="/">Go to the home page</a>

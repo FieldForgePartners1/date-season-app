@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }) {
   const { token } = await params;
   return {
-    title: 'A season of secrets', robots: { index: false },
+    title: 'Your secret dates', robots: { index: false },
     manifest: `/s/${token}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: 'Mallow', statusBarStyle: 'default' },
     icons: { apple: '/apple-touch-icon.png' },

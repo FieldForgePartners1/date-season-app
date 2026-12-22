@@ -47,7 +47,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     const j = await call('unlock', { which, guess: word });
     if (!j) return;
     if (j.ok && j.early) { react('wow', `Code cracked! +${j.points} points. The place stays secret until 7am on the day.`, 3200); setBurst((b) => b + 1); }
-    else if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'The season is open! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
+    else if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); }
     else if (j.reason === 'slow-down') react('oops', 'Whoa, lots of guesses. Take a breath and try again in a bit.');
     else if (j.reason === 'not-open') react('think', v.sequence ? 'Patience! The coded message arrives two days before.' : 'Patience! That one opens on the morning of the date.');
     else { react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450); }
@@ -63,7 +63,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       {preview && <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 16, padding: 12 }}><span className="small"><strong>Preview.</strong> Every clue is shown open. On the real link each opens at 7am on its day.</span><a className="btn ghost small" href={backHref}>Back to planning</a></div>}
 
       <header>
-        <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name} season</p>
+        <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name}</p>
         <h1 style={{ marginTop: 8 }}>{v.title}</h1>
         {v.opened && <div className="tally" aria-live="polite">
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>

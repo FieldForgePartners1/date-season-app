@@ -24,7 +24,7 @@ export default async function Team({ searchParams }) {
             <div className="row" style={{ gap: 8 }}>{Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{names[k] ?? k}: {n}</span>)}</div></div>
         ))}
       </section>
-      <p className="muted">{all.length} notes from {inbox.length} seasons{rated.length ? ` · average ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} of 5` : ''}.</p>
+      <p className="muted">{all.length} notes from {inbox.length} plans{rated.length ? ` · average ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} of 5` : ''}.</p>
       {all.length > 0 && <div className="row" style={{ gap: 8 }}>{Object.entries(KIND).map(([k, l]) => { const n = all.filter((f) => (f.kind ?? 'other') === k).length; return n ? <span key={k} className="pill">{l}: {n}</span> : null; })}</div>}
       {inbox.length === 0 && <p>Nothing yet.</p>}
       {inbox.map((s) => (

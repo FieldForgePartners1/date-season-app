@@ -72,7 +72,7 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
         <a href="/" className="brand"><span className="brand-dot" aria-hidden="true" />Mallow</a>
-        <span className="muted small">Keep this page's link private. It shows {v.surprised ? 'your season status' : 'every answer'}.</span>
+        <span className="muted small">Keep this page's link private. It shows {v.surprised ? 'how your dates are going' : 'every answer'}.</span>
       </div>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', marginBottom: 20 }}>
@@ -86,8 +86,8 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
         </div>
       </div>
 
-      <p className="eyebrow accent">{theme.name} season · {v.profile.label}</p>
-      <h1>{v.title ?? 'Your season'}</h1>
+      <p className="eyebrow accent">{theme.name} · {v.profile.label}</p>
+      <h1>{v.title ?? 'Your dates'}</h1>
       <p className="muted">
         <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{STATUS[v.status] ?? v.status}</span>{' '}
         {v.profile.mode === 'A' ? 'You plan, your partner is surprised.' : 'You are both surprised.'}
@@ -168,10 +168,10 @@ export default function PlannerClient({ token, initial, theme, devDraft }) {
           )}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <details className="danger small" style={{ marginTop: 24 }}>
-            <summary>Delete this season</summary>
+            <summary>Delete these dates</summary>
             <p className="muted" style={{ margin: '8px 0' }}>This removes every date, clue, photo and calendar entry for both of you. It can’t be undone.</p>
             <button type="button" className="btn ghost small" style={{ color: '#b42318', borderColor: '#b42318' }} onClick={async () => {
-              if (!window.confirm('Delete this whole season for both of you? This can’t be undone.')) return;
+              if (!window.confirm('Delete all of these dates for both of you? This can’t be undone.')) return;
               const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
               if ((await r.json()).ok) window.location.href = '/?deleted=1'; else setToast('Could not delete. Try again.');
             }}>Delete for good</button>

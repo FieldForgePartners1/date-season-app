@@ -35,7 +35,7 @@ export function plain(e) {
   if ((m = e.match(/^(.+): leaves (.+), before the show ends/))) return `You'd have to leave ${m[1]} before the show ends.`;
   if ((m = e.match(/^the answer "(.+)" appears in the teaser or clue/))) return `The answer "${m[1]}" appears in the teaser or clue, which gives it away.`;
   if ((m = e.match(/^(teaser|clue) names a venue \("(.+)"\)/))) return `The ${m[1]} names ${m[2]}, which gives it away.`;
-  if (/friends season uses romantic language/.test(e)) return 'It uses romantic language, and this is a friends season.';
+  if (/friends season uses romantic language/.test(e)) return 'It uses romantic language, and these are friends dates.';
   if (/mentions alcohol/.test(e)) return 'It mentions alcohol, which this app keeps out.';
   if ((m = e.match(/^(.+): (.*closed.*)$/i))) return `${m[1]} is closed then (${m[2]}).`;
   return e.charAt(0).toUpperCase() + e.slice(1) + (/[.!?]$/.test(e) ? '' : '.');
@@ -152,7 +152,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
     }
     case 'remove': {
       const left = next.draft.dates.filter((x) => !next.removed.includes(x.date) && x.date !== date);
-      if (!left.length) return fail('A season needs at least one date.');
+      if (!left.length) return fail('You need at least one date.');
       next.removed.push(date);
       message = 'Date removed. You can put it back.';
       break;

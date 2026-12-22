@@ -36,7 +36,7 @@ export function seasonIcs(profile, shortlist, draft, results, version = 'couple'
   const resByDate = new Map(results.map((r) => [r.date, r]));
   const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//date-engine//season//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${esc(`${theme.name} season`)}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+    `X-WR-CALNAME:${esc(`Mallow · ${theme.name}`)}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
 
   (draft.dates ?? []).forEach((d, i) => {
     const sl = byDate.get(d.date);

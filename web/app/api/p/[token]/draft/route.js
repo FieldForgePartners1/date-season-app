@@ -7,7 +7,7 @@ export async function POST(req, { params }) {
   if (aiConfigured() || process.env.NODE_ENV === 'production') return json({ error: 'Drafts are written automatically on this server.' }, 403);
   const s = await byPlannerToken((await params).token);
   if (!s) return notFound();
-  if (s.status !== 'awaiting-draft' && s.status !== 'ready' && s.status !== 'failed') return json({ error: `Season is ${s.status}` }, 409);
+  if (s.status !== 'awaiting-draft' && s.status !== 'ready' && s.status !== 'failed') return json({ error: `This plan is ${s.status}` }, 409);
   try {
     const out = await acceptDraft(s, await req.text());
     return json(plannerView(out));

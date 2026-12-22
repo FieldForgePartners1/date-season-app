@@ -10,6 +10,6 @@ export async function GET(_req, { params }) {
   if (!s || !['ready', 'live'].includes(s.status)) return new Response('Not found', { status: 404 });
   if (version === 'couple' && s.status !== 'live') return new Response('Not found', { status: 404 });
   return new Response(calendarFor(s, version), {
-    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="season-${version}.ics"`, 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="mallow-${version}.ics"`, 'Cache-Control': 'no-store' },
   });
 }

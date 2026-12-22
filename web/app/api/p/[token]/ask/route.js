@@ -9,7 +9,7 @@ export const maxDuration = 300;
 export async function POST(req, { params }) {
   const s = await byPlannerToken((await params).token);
   if (!s) return notFound();
-  if (!['ready', 'live'].includes(s.status)) return json({ ok: false, error: 'I can help once your season is planned.' }, 400);
+  if (!['ready', 'live'].includes(s.status)) return json({ ok: false, error: 'I can help once your dates are planned.' }, 400);
   const input = await body(req, 20000);
   if (Array.isArray(input.apply)) {
     const results = await applyActions(s, input.apply, completion());
