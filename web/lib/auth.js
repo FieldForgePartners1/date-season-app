@@ -8,6 +8,8 @@ import { store } from './store.js';
 import { EMAIL_RE, emailHash, allowed } from './links.js';
 import { sendMail, mailConfigured } from './mail.js';
 
+const norm = (e) => String(e ?? '').trim().toLowerCase();
+
 export async function startLogin(email, origin, visitor = 'x') {
   const e = norm(email);
   if (!EMAIL_RE.test(e)) return { ok: false, error: 'That email doesn’t look right.' };
