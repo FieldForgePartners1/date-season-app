@@ -1,4 +1,4 @@
-// Season storage. Supabase when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set; otherwise JSON
+// Season storage. Vercel Blob when BLOB_READ_WRITE_TOKEN is set; Supabase when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set; otherwise JSON
 // files in web/.data (development only: a serverless host forgets local files).
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -48,6 +48,45 @@ function supabaseStore(url, key) {
   };
 }
 
-export const store = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+// Vercel Blob (private store): seasons/<id>.json, plus tokens/<kind>/<token>.json -> id.
+// Fine for low volume; writes are last-write-wins, so two simultaneous saves of one season can race.
+function blobStore() {
+  let lib;
+  const blob = async () => (lib ??= await import('@vercel/blob'));
+  const read = async (pathname) => {
+    const { get } = await blob();
+    try {
+      const r = await get(pathname, { access: 'private', useCache: false });
+      return r?.statusCode === 200 ? JSON.parse(await new Response(r.stream).text()) : null;
+    } catch (e) {
+      if (e?.name === 'BlobNotFoundError') return null;
+      throw e;
+    }
+  };
+  const write = async (pathname, data) => {
+    const { put } = await blob();
+    await put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  };
+  const kind = (field) => (field === 'plannerToken' ? 'planner' : 'couple');
+  return {
+    async put(s) {
+      await write(`seasons/${s.id}.json`, s);
+      for (const field of ['plannerToken', 'coupleToken']) {
+        const p = `tokens/${kind(field)}/${s[field]}.json`;
+        if (!(await read(p))) await write(p, { id: s.id });
+      }
+      return s;
+    },
+    get: (id) => read(`seasons/${id}.json`),
+    async byToken(field, token) {
+      if (!/^[\w-]{10,64}$/.test(token)) return null;
+      const ref = await read(`tokens/${kind(field)}/${token}.json`);
+      return ref ? read(`seasons/${ref.id}.json`) : null;
+    },
+  };
+}
+
+export const store = process.env.BLOB_READ_WRITE_TOKEN ? blobStore()
+  : process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
   ? supabaseStore(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
   : fileStore;

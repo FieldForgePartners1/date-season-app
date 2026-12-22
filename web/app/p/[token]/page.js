@@ -3,6 +3,7 @@ import { byPlannerToken, plannerView } from '../../../lib/seasons.js';
 import { THEMES } from '@date-season/engine/themes';
 import PlannerClient from './PlannerClient';
 import ThemeVars from '../../../components/ThemeVars';
+import { aiConfigured } from '../../../lib/ai.js';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Your season · Date Season', robots: { index: false } };
@@ -16,7 +17,7 @@ export default async function PlannerPage({ params }) {
     <>
       <ThemeVars palette={theme.palette} />
       <PlannerClient token={token} initial={plannerView(s)} theme={{ id: s.profile.theme, name: theme.name, palette: theme.palette }}
-        devDraft={!process.env.AI_GATEWAY_API_KEY && !process.env.ANTHROPIC_API_KEY} />
+        devDraft={!aiConfigured() && process.env.NODE_ENV !== 'production'} />
     </>
   );
 }

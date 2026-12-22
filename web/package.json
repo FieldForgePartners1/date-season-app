@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "@date-season/engine": "*",
+    "@vercel/blob": "^3.0.1",
+    "@vercel/oidc": "^6.0.7",
     "next": "^15.5.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -3,10 +3,11 @@
 // browser only ever receives what they have earned.
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
-  geocode, profileFromSignup, shortlistFor, draftSeason, completionFromEnv,
+  geocode, profileFromSignup, shortlistFor, draftSeason,
   validateSeason, seasonIcs, THEMES, spendSoFar,
 } from '@date-season/engine';
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
+import { completion } from './ai.js';
 import { store } from './store.js';
 import { isOpen, opensAt } from './release.js';
 
@@ -38,7 +39,7 @@ const clip = (s) => (s ? String(s).trim().slice(0, 40) : '');
 const note = (season, msg) => { season.log.push({ at: new Date().toISOString(), msg }); };
 
 // Long-running: call from a background task. Saves progress as it goes so the planner page can poll.
-export async function generate(id, { complete = completionFromEnv() } = {}) {
+export async function generate(id, { complete = completion() } = {}) {
   const season = await store.get(id);
   if (!season) throw new Error('No such season');
   try {

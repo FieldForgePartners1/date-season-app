@@ -6,6 +6,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export function cacheDir(sub) {
-  const base = process.env.ENGINE_CACHE_DIR || path.join(HERE, '..', 'cache');
+  const base = process.env.ENGINE_CACHE_DIR || (process.env.VERCEL ? '/tmp/engine-cache' : path.join(HERE, '..', 'cache'));
   return pathToFileURL(path.join(base, sub) + path.sep);
 }
