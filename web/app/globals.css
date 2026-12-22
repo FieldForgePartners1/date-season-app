@@ -931,3 +931,14 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .cal-head { position: relative; top: auto; right: auto; justify-content: flex-end; margin-bottom: -44px; z-index: 1; pointer-events: none; }
 .cal-head .cal-nav { pointer-events: auto; }
 .approve-bar .btn { white-space: nowrap; }
+/* Partner page: challenges and games fold away under the plan */
+.extras { border-top: 1px solid var(--line); padding-top: 12px; }
+.extras > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; }
+.extras > summary::-webkit-details-marker { display: none; }
+.extras > summary::after { content: '›'; font-size: 1.4rem; color: var(--muted); transform: rotate(90deg); transition: transform .2s var(--ease); }
+.extras[open] > summary::after { transform: rotate(-90deg); }
+/* Planner: things to confirm are a checklist */
+.checks .confirm-list { gap: 8px; }
+.checks .confirm-list .check { align-items: flex-start; gap: 10px; }
+.checks .confirm-list .check input { margin-top: 3px; flex: none; }
+.checks .confirm-list .check[data-done] > span { text-decoration: line-through; opacity: .6; }

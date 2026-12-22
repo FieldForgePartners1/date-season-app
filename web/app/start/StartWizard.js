@@ -221,7 +221,11 @@ export default function StartWizard({ themes }) {
         </>}
 
         {S === 'Where' && <>
-          <h2>Who’s coming?</h2>
+          <h2>One date or a month?</h2>
+          <div className="chips" role="radiogroup" aria-label="How many dates">
+            {[[PLAN_DATES, `A month: ${PLAN_DATES} dates`], [1, 'Just one date']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
+          </div>
+          <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
           <div className="grid2">
             <Choice on={!f.group} onClick={() => setF((x) => ({ ...x, group: false, vibe: x.vibe === 'friends' && x.group ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
             <Choice on={f.group} onClick={() => setF((x) => ({ ...x, group: true, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>
@@ -263,9 +267,6 @@ export default function StartWizard({ themes }) {
 
         {S === 'When' && <>
           <h2>When are you both free?</h2>
-          <div className="chips" role="radiogroup" aria-label="How many dates">
-            {[[PLAN_DATES, `A month: ${PLAN_DATES} dates`], [1, 'Just one date']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
-          </div>
           <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} plan={f.planCount} />
         </>}
 

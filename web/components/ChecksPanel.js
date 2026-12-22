@@ -1,6 +1,7 @@
 'use client';
 // What "passed every check" actually means, and what's still on the planner before approving.
 // The list mirrors the validator in engine/src/validate.js: change one, change the other.
+import { useEffect, useState } from 'react';
 import { planTasks } from '../lib/tasks';
 
 const CHECKED = [
@@ -41,6 +42,12 @@ export default function ChecksPanel({ dates, surprised, n = { one: 'date', many:
     for (const w of d.warnings ?? []) if (!/keywords were used|bonus spots without|no easier hint|^far trip/.test(w)) { const m = w.match(SHOW); confirm.push({ date: d.date, text: plainWarning(w), show: !!m, link: m ? showtimes(m[1], d.date) : null }); }
     if (!surprised) for (const t of planTasks({ bookingTasks: d.bookingTasks ?? [], stops: d.stops ?? [], date: d.date }).reserve) confirm.push({ date: d.date, text: `${t.label}: ${t.text}`, task: true });
   }
+  // Ticks are a memory aid for the planner, kept on this phone only.
+  const key = (c) => `mallow:done:${c.date}:${c.text.slice(0, 60)}`;
+  const [done, setDone] = useState({});
+  useEffect(() => { try { setDone(Object.fromEntries(confirm.map((c) => [key(c), localStorage.getItem(key(c)) === '1']))); } catch { /* private mode */ } }, [dates]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tick = (c) => { const k = key(c); const v = !done[k]; setDone((d) => ({ ...d, [k]: v })); try { v ? localStorage.setItem(k, '1') : localStorage.removeItem(k); } catch { /* ignore */ } };
+  const ticked = confirm.filter((c) => done[key(c)]).length;
   return (
     <div className="checks">
       <details>
@@ -51,8 +58,12 @@ export default function ChecksPanel({ dates, surprised, n = { one: 'date', many:
         <p className="small muted" style={{ margin: 0 }}>{NOT_CHECKED}</p>
       </details>
       {confirm.length > 0 && <div className="confirm">
-        <p className="small" style={{ margin: '0 0 6px' }}><strong>Before you approve:</strong></p>
-        <ul className="small">{confirm.map((c, i) => <li key={i}><span className="muted">{fmt(c.date)}</span> · {c.text}{c.link && <> <a className="mini" href={c.link} target="_blank" rel="noreferrer">Check showtimes ↗</a></>}</li>)}</ul>
+        <p className="small" style={{ margin: '0 0 6px' }}><strong>Before you approve:</strong> <span className="muted">{ticked} of {confirm.length} done</span></p>
+        <ul className="confirm-list small">{confirm.map((c, i) => (
+          <li key={i}><label className="check" data-done={done[key(c)] ? '' : undefined}>
+            <input type="checkbox" checked={!!done[key(c)]} onChange={() => tick(c)} />
+            <span><span className="muted">{fmt(c.date)}</span> · {c.text}{c.link && <> <a className="mini" href={c.link} target="_blank" rel="noreferrer">Check showtimes ↗</a></>}</span>
+          </label></li>))}</ul>
       </div>}
     </div>
   );

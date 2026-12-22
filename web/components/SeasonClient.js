@@ -298,6 +298,9 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
             <div className="small">{s.whatToDo}{s.optionalSpend && <em className="muted"> Buying something here is up to you.</em>}</div>
           </div>
         ))}</div>
+        {(d.challenges.length > 0 || d.guessOffs?.length > 0) && <details className="extras">
+          <summary><span><strong>Challenges and games</strong><span className="small muted"> · {d.challenges.filter((c) => c.done).length} of {d.challenges.length} done{d.guessOffs?.length ? ` · ${d.guessOffs.length} guess-off${d.guessOffs.length > 1 ? 's' : ''}` : ''}</span></span><span className="pill">+{d.challenges.reduce((a, c) => a + (c.done ? 0 : c.points), 0)} pts left</span></summary>
+          <div className="stack" style={{ marginTop: 12 }}>
         {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
           <div className="stack">{d.challenges.map((c, i) => (
             c.capture ? (
@@ -313,6 +316,8 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
           <div className="stack">{d.guessOffs.map((g) => <GuessOff key={g.id} g={g} players={players} me={me}
             onGuess={(who, value) => onGuessOff(g.id, { who, value })} onSettle={(value) => onGuessOff(g.id, { settle: true, value })}
             onClose={me != null ? () => onGuessOff(g.id, { close: true }) : null} />)}</div></div>}
+          </div>
+        </details>}
         {d.over && (
           <div className="verdict">
             <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : `Shall Mallow plan more ${n.many} like this one?`}</p>
