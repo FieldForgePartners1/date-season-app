@@ -35,7 +35,7 @@ function Clamp({ children, lines = 2, className = '' }) {
   );
 }
 
-export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
+export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
   const [open, setOpen] = useState(defaultOpen || !!warn);
   const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
@@ -90,7 +90,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
           {warn && (
             <section className="psec weather" aria-label="Weather warning">
               <p style={{ margin: 0 }}><strong>{warn.text}</strong> <span className="muted">({w.forecast.lowF}–{w.forecast.highF}°F, {w.daysAhead === 0 ? 'today' : w.daysAhead === 1 ? 'tomorrow' : `in ${w.daysAhead} days`}).</span>{' '}
-                {surprised || !w.outdoor[0]?.name ? 'Part of this date is outdoors.' : `${w.outdoor.map((o) => o.name).join(' and ')} ${w.outdoor.length > 1 ? 'are' : 'is'} outdoors.`}</p>
+                {surprised || !w.outdoor[0]?.name ? `Part of this ${n.one} is outdoors.` : `${w.outdoor.map((o) => o.name).join(' and ')} ${w.outdoor.length > 1 ? 'are' : 'is'} outdoors.`}</p>
               {w.locked
                 ? <p className="small muted" style={{ margin: '6px 0 0' }}>Its clue is already out, so the plan can’t change now. A nudge to bring a jacket or umbrella might be wise.</p>
                 : <div className="row" style={{ gap: 8, marginTop: 10 }}>
@@ -127,7 +127,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
               <div className="peditor">
                 <label htmlFor={`mv-${d.date}`}>New day</label>
                 <input id={`mv-${d.date}`} type="date" min={todayIso()} value={form.newDate} onChange={(e) => setForm({ newDate: e.target.value })} />
-                <p className="small muted" style={{ margin: '6px 0 0' }}>Places that are open that day are found again, and {surprised ? 'the date is re-planned' : 'you get new stops and a new clue'}. Takes about a minute.</p>
+                <p className="small muted" style={{ margin: '6px 0 0' }}>Places that are open that day are found again, and {surprised ? `the ${n.one} is re-planned` : 'you get new stops and a new clue'}. Takes about a minute.</p>
                 <SaveCancel label="Move and re-plan" onSave={() => run({ kind: 'move', newDate: form.newDate }, 'Re-planning… about a minute')} disabled={!form.newDate} />
               </div>
             )}
@@ -191,7 +191,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
                     ) : <Clamp className="small pstop-note" lines={2}>{s.whatToDo}</Clamp>}
                     {editing === `swap:${i}` && (
                       <div className="peditor">
-                        <p className="small muted" style={{ margin: '0 0 8px' }}>{s.alternatives.some((a) => a.fits) ? 'These fit: open then, well reviewed, and close to your other stops.' : 'None of the other options fit this plan. Try changing the time, or re-plan the date.'}</p>
+                        <p className="small muted" style={{ margin: '0 0 8px' }}>{s.alternatives.some((a) => a.fits) ? 'These fit: open then, well reviewed, and close to your other stops.' : `None of the other options fit this plan. Try changing the time, or re-plan the ${n.one}.`}</p>
                         <div className="alts" role="radiogroup" aria-label={`Instead of ${s.name}`}>
                           {s.alternatives.map((a) => (
                             <button key={a.key} type="button" role="radio" aria-checked={form.venueId === a.key} className="alt" disabled={!a.fits} onClick={() => setForm({ venueId: a.key })}>
@@ -226,7 +226,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
             {/* Booking */}
             {(tasks > 0 || editing === 'book') && (
               <section className="psec box todo">
-                <div className="psec-head"><h4>Before the date</h4><Edit k="book" init={{ value: (d.bookingTasks ?? []).join('\n'), prep: (d.prepTasks ?? []).join('\n') }} /></div>
+                <div className="psec-head"><h4>Before the {n.one}</h4><Edit k="book" init={{ value: (d.bookingTasks ?? []).join('\n'), prep: (d.prepTasks ?? []).join('\n') }} /></div>
                 {editing === 'book' ? (
                   <div className="peditor">
                     <label htmlFor={`rv-${d.date}`}>Reserve or buy ahead (one per line)</label>
@@ -251,7 +251,7 @@ export default function PlannerDate({ d, w, tz, budget, surprised, canRewrite, o
           {!locked && (
             <div className="row pfoot">
               <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Re-plan ${fmtLong(d.date)} with new places${surprised ? '' : ' and a new clue'}? Takes about a minute.`)) run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
-                {busy.startsWith('Re-planning') ? busy : 'Re-plan this date'}
+                {busy.startsWith('Re-planning') ? busy : `Re-plan this ${n.one}`}
               </button>
               <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove date</button>
             </div>

@@ -18,7 +18,7 @@ export function allowed(...keys) {
   return true;
 }
 
-const LABEL = { planner: 'Your planner page', couple: 'Your secret dates' };
+const LABEL = { planner: 'Your planner page', couple: 'Your secret plans' };
 const pathFor = (kind, s) => (kind === 'planner' ? `/p/${s.plannerToken}` : `/s/${s.coupleToken}`);
 
 function render(origin, items) {
@@ -48,7 +48,7 @@ export async function emailLink(season, kind, email, code, origin) {
   await store.put(season);
   await store.flag(`email-${hash}`, season.id);
   if (mailConfigured()) {
-    const { text, html } = render(origin, [{ kind, title: season.draft?.title ?? 'Your dates', path: pathFor(kind, season) }]);
+    const { text, html } = render(origin, [{ kind, title: season.draft?.title ?? 'Your Mallow plans', path: pathFor(kind, season) }]);
     try { await sendMail({ to: norm(email), subject: 'Your Mallow link', text, html }); } catch { /* saved anyway */ }
   }
   return { ok: true, message: 'Saved. On any phone or computer, open the Mallow home page and use “Find my dates” with this email and code.' };
@@ -66,7 +66,7 @@ export async function recoverLinks(email, code, visitor = 'x') {
   for (const id of await store.flagged(`email-${hash}`)) {
     const s = await store.get(String(id).replace(/\.json$/, ''));
     if (!s) continue;
-    for (const e of (s.emailLinks ?? []).filter((x) => x.hash === hash && x.code === want)) items.push({ kind: e.kind, title: s.draft?.title ?? 'Your dates', path: pathFor(e.kind, s) });
+    for (const e of (s.emailLinks ?? []).filter((x) => x.hash === hash && x.code === want)) items.push({ kind: e.kind, title: s.draft?.title ?? 'Your Mallow plans', path: pathFor(e.kind, s) });
   }
   return items.length ? { ok: true, items } : none;
 }

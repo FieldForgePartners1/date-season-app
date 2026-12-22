@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { words } from '../../../lib/labels';
 import Brand from '../../../components/Brand';
 import Mascot from '../../../components/Mascot';
 import Confetti from '../../../components/Confetti';
@@ -74,7 +75,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       const j = await r.json();
       if (j.view) setV({ ...j.view, edits: (v.edits ?? 0) + (j.ok ? 1 : 0) });
       if (j.ok) {
-        setToast(`${j.message}${v.status === 'live' ? ' Your partner sees it straight away.' : ''}`);
+        setToast(`${j.message}${v.status === 'live' ? ` ${them} ${v.group ? 'see' : 'sees'} it straight away.` : ''}`);
         clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000);
       }
       return j;
@@ -88,6 +89,8 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const weatherWarnings = Object.entries(v.weather ?? {}).filter(([, w]) => w.issue && !w.dismissed && !w.locked);
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
+  const n = words(v.profile);
+  const them = v.group ? 'The group' : 'Your partner';
   const busy = BUSY.includes(v.status);
 
   return (
@@ -103,7 +106,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         <div {...hold} title="Hold me to ask for a change" style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}><Mascot theme={theme.id} palette={theme.palette} interactive mood={askMood ?? (busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle')} /></div>
         <div className="speech">
           {busy && 'I’m on it. No peeking at the clues!'}
-          {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} date${passed.length === 1 ? '' : 's'}. Have a look before I share.`)}
+          {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} ${passed.length === 1 ? n.one : n.many}. Have a look before I share.`)}
           {v.status === 'live' && 'Shared! Now act natural. Hold me if you want something changed.'}
           {v.status === 'failed' && 'That did not work. Let me try again.'}
           {v.status === 'awaiting-draft' && 'I found the places. The clue writer is not connected on this server yet.'}
@@ -111,10 +114,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       </div>
 
       <p className="eyebrow accent">{theme.name} · {v.profile.label}</p>
-      <h1>{v.title ?? 'Your dates'}</h1>
+      <h1>{v.title ?? `Your ${n.many}`}</h1>
       <p className="muted">
         <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{STATUS[v.status] ?? v.status}</span>{' '}
-        {v.profile.mode === 'A' ? 'You plan, your partner is surprised.' : 'You are both surprised.'}
+        {v.profile.mode === 'A' ? (v.group ? 'You plan, the group is surprised.' : 'You plan, your partner is surprised.') : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
       </p>
 
       {busy && (
@@ -166,7 +169,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           ) : (
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} /><span className="muted small">Only dates that pass go to {v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} n={n} /><span className="muted small">Only {n.many} that pass go to {v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <a className="btn ghost small" href={`/p/${token}/preview`}>Preview their view</a>
                 <button className="btn ghost small" onClick={regenerate}>Start over</button>
@@ -177,7 +180,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 
 
           <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>
-            <h2 style={{ margin: 0 }}>Dates</h2>
+            <h2 style={{ margin: 0 }}>{n.Many}</h2>
             <span className="small muted">Tap to edit</span>
           </div>
           {weatherWarnings.length > 0 && (
@@ -187,7 +190,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
+              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
             ))}
           </div>
           {v.removed?.length > 0 && (
@@ -204,10 +207,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           {v.opener && <div className="card" style={{ margin: '16px 0' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {['ready', 'live'].includes(v.status) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <details className="danger small" style={{ marginTop: 24 }}>
-            <summary>Delete these dates</summary>
-            <p className="muted" style={{ margin: '8px 0' }}>This removes every date, clue, photo and calendar entry for both of you. It can’t be undone.</p>
+            <summary>Delete these {n.many}</summary>
+            <p className="muted" style={{ margin: '8px 0' }}>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}. It can’t be undone.</p>
             <button type="button" className="btn ghost small" style={{ color: '#b42318', borderColor: '#b42318' }} onClick={async () => {
-              if (!window.confirm('Delete all of these dates for both of you? This can’t be undone.')) return;
+              if (!window.confirm(`Delete all of these ${n.many} for ${v.group ? 'everyone' : 'both of you'}? This can’t be undone.`)) return;
               const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
               if ((await r.json()).ok) { forget(token); forget(v.coupleToken); window.location.href = '/?deleted=1'; } else setToast('Could not delete. Try again.');
             }}>Delete for good</button>

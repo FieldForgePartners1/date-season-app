@@ -32,6 +32,7 @@ function fold(line) {
 export function seasonIcs(profile, shortlist, draft, results, version = 'couple') {
   if (version === 'planner' && profile.mode === 'B') throw new Error('Mode B has no planner version: both partners are surprised.');
   const theme = themeFor(profile.theme);
+  const noun = profile.vibe === 'friends' || profile.party?.kind === 'group' ? 'adventure' : 'date';
   const byDate = new Map(shortlist.dates.map((d) => [d.date, d]));
   const resByDate = new Map(results.map((r) => [r.date, r]));
   const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
@@ -56,11 +57,11 @@ export function seasonIcs(profile, shortlist, draft, results, version = 'couple'
       `DTSTAMP:${now}`,
       `DTSTART:${utcStamp(d.date, sl.start, profileOffset(profile, d.date))}`,
       `DTEND:${utcStamp(d.date, sl.end, profileOffset(profile, d.date))}`,
-      fold(`SUMMARY:${esc(`${theme.name} date ${i + 1}: details locked`)}`),
+      fold(`SUMMARY:${esc(`${theme.name} ${noun} ${i + 1}: details locked`)}`),
       fold(`DESCRIPTION:${esc(desc)}`),
       fold(`LOCATION:${esc(location)}`),
       'TRANSP:OPAQUE',
-      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', fold(`DESCRIPTION:${esc('Tomorrow: a date is waiting. Check the app for your first clue.')}`), 'END:VALARM',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P1D', fold(`DESCRIPTION:${esc(`Tomorrow: a${noun === 'adventure' ? 'n adventure' : ' date'} is waiting. Check the app for your first clue.`)}`), 'END:VALARM',
       'END:VEVENT',
     );
   });

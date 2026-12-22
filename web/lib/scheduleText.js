@@ -1,7 +1,7 @@
 // Words for the clue schedule (lib/schedule.js). No imports, so pages and the server share it.
 export const RULES = {
-  sequence: 'Code at 7am two days before (20 pts), riddle at 7am on the day (10), easy clue 3 hours before the start (5). For dates starting before noon: riddle at 7pm the evening before, easy clue 1 hour before.',
-  single: 'One riddle at 7am on the day. For dates starting before noon: at 7pm the evening before.',
+  sequence: 'Code at 7am two days before (20 pts), riddle at 7am on the day (10), easy clue 3 hours before the start (5). If it starts before noon: riddle at 7pm the evening before, easy clue 1 hour before.',
+  single: 'One riddle at 7am on the day. If it starts before noon: at 7pm the evening before.',
 };
 export const STAGE_NAMES = { cipher: 'Coded message', cryptic: 'Riddle', easy: 'Easy clue', place: 'Where you’re going' };
 

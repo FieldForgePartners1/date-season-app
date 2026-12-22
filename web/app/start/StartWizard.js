@@ -268,7 +268,7 @@ export default function StartWizard({ themes }) {
         </>}
 
         {S === 'Review' && tune && <>
-          <h3>About you two</h3>
+          <h3>{f.group ? 'About the group' : 'About you two'}</h3>
           <SpeakAbout onAdd={(x) => setF((o) => ({ ...o, interests: [...new Set([...o.interests, ...x.interests])], keywords: [...new Set([...o.keywords, ...x.keywords])].slice(0, 20), limits: [...new Set([...o.limits, ...x.limits])].slice(0, 8), about: [o.about, x.about].filter(Boolean).join(' ').slice(0, 600) }))} />
           {f.about && <p className="note small" style={{ margin: 0 }}>{f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>

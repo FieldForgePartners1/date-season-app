@@ -7,6 +7,7 @@
 import { scheduleFor } from './schedule.js';
 import { planTasks } from './tasks.js';
 import { offsetFor } from '@date-season/engine/tz';
+import { words } from './labels.js';
 
 export const EVE_HOUR = 18;
 export const GRACE_MS = 6 * 36e5; // a reminder more than 6h late is skipped, not sent at a silly hour
@@ -125,7 +126,7 @@ export function plannerReminders(season, notes, now = new Date()) {
     if (season.profile.mode !== 'B' && tasks) {
       const at = eveAt(d.date, tz); at.setUTCDate(at.getUTCDate() - 4); at.setUTCHours(at.getUTCHours() - 8); // 10am, 5 days before
       const key = `${d.date}:p-book`;
-      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s date: ${tasks} thing${tasks > 1 ? 's' : ''} to reserve`, body: 'Open your planner page to see what to reserve. Your partner sees nothing.' });
+      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s ${words(season.profile).one}: ${tasks} thing${tasks > 1 ? 's' : ''} to reserve`, body: `Open your planner page to see what to reserve. ${season.profile.party?.kind === 'group' ? 'The group sees' : 'Your partner sees'} nothing.` });
     }
     const w = notes[d.date];
     if (w?.issue && !w.dismissed && !w.locked) {

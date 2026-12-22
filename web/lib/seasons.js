@@ -18,6 +18,7 @@ import { lockedReason, swapOptions, plain } from './edits.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
+import { words } from './labels.js';
 
 const token = () => randomBytes(18).toString('base64url');
 const norm = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -90,8 +91,9 @@ async function finish(season, draft, results) {
   season.results = results;
   const ok = results.filter((r) => r.ok).length;
   season.status = ok === 0 ? 'failed' : 'ready';
-  if (ok === 0) season.error = 'No date passed the checks.';
-  note(season, `${ok} of ${results.length} dates ready`);
+  const W = words(season.profile);
+  if (ok === 0) season.error = `No ${W.one} passed the checks.`;
+  note(season, `${ok} of ${results.length} ${W.many} ready`);
   return store.put(season);
 }
 
@@ -170,7 +172,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
   const base = {
-    title: season.draft?.title ?? 'Your dates',
+    title: season.draft?.title ?? `Your ${words(season.profile).many}`,
+    vibe: season.profile.vibe ?? 'romantic',
     themeId: season.profile.theme,
     theme: { name: theme.name, palette: theme.palette, mascot: theme.mascot, confetti: theme.confetti, wrongAnswer: theme.wrongAnswer },
     mode: season.profile.mode,
@@ -456,6 +459,7 @@ export async function updateSettings(season, input = {}) {
   }
   if ('vibe' in input) {
     if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };
+    if (isGroup(season) && input.vibe !== 'friends') return { ok: false, error: 'Group adventures stay platonic.' };
     season.profile.vibe = input.vibe; if (input.vibe === 'friends') season.profile.spice = 'sweet'; changed.push(`vibe: ${input.vibe}`);
   }
   if ('ages' in input) {

@@ -14,11 +14,12 @@ import GuessOff from './GuessOff';
 import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
+import { words } from '../lib/labels';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const CHEERS = ['You cracked it!', 'Ha! Too clever.', 'Seal broken. Go on, look.', 'High five!'];
 const OOPS = ['Not quite. Try again?', 'Close... maybe?', 'Nope! Want a hint?'];
-const POKES = [['five', 'Up top!'], ['giggle', 'Hee! That tickles.'], ['love', 'You two are cute.'], ['wow', 'Oh! Hello.']];
+const POKES = [['five', 'Up top!'], ['giggle', 'Hee! That tickles.'], ['love', 'You lot are cute.'], ['wow', 'Oh! Hello.']];
 
 function countdown(iso, now) {
   const ms = new Date(iso) - now;
@@ -88,7 +89,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     <main id="main" className="wrap">
       {!preview && token && <RememberMe kind="couple" token={token} title={v.title} />}
       <Confetti burst={burst} theme={v.themeId} palette={palette} />
-      {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} dates={v.dates} tz={v.timezone} />}
+      {preview && <PreviewBar backHref={backHref} shareUrl={shareUrl} surprised={!plannerToken} dates={v.dates} tz={v.timezone} v={v} />}
 
       <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
       <header>
@@ -124,7 +125,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           {!preview && token && <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>}
           {v.dates.map((d) => (
             <div key={d.date} className="stack" style={{ gap: 8 }}>
-            <DateCard d={d} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
+            <DateCard d={d} n={words(v)} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onReveal={preview && plannerToken ? () => previewTry(d.date, '', true) : null}
               onStuck={preview ? null : async () => { const j = await call('unlock', { which: d.date, stuck: true }); if (j?.ok) react('love', 'No shame. Here’s where you’re going!', 2600); else if (j) react('oops', 'Not yet: the last clue comes first.'); }}
@@ -151,8 +152,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="muted">{v.finale.nextSeasonTeaser}</p>
             <p className="score">{v.points} points · {rankFor(v.points, v.maxPoints).emoji} {rankFor(v.points, v.maxPoints).name}</p>
           </section>}
-          {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} />}
-          {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who="you two" />}
+          {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} n={words(v)} />}
+          {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who={v.group ? "the crew" : "you two"} />}
           {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
           {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>📅 Add to my calendar</a></p>}
         </div>
@@ -229,7 +230,7 @@ function Stuck({ d, tz, onStuck }) {
   );
 }
 
-function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
+function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, onGuessOff }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
@@ -300,7 +301,7 @@ function DateCard({ d, now, tz, shake, isNext, onGuess, onReveal, onHint, onStuc
             onGuess={(who, value) => onGuessOff(g.id, { who, value })} onSettle={(value) => onGuessOff(g.id, { settle: true, value })} />)}</div></div>}
         {d.over && (
           <div className="verdict">
-            <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : 'Shall Mallow plan more dates like this one?'}</p>
+            <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : `Shall Mallow plan more ${n.many} like this one?`}</p>
             <div className="row" style={{ gap: 8 }}>
               <button type="button" className="chip" aria-pressed={d.verdict === 'more'} onClick={() => onVerdict(d.verdict === 'more' ? null : 'more')}>More of this</button>
               <button type="button" className="chip" aria-pressed={d.verdict === 'less'} onClick={() => onVerdict(d.verdict === 'less' ? null : 'less')}>Less of this</button>
@@ -325,7 +326,7 @@ function Rank({ points, max }) {
 }
 
 // Preview banner: stays pinned so Back to planning is always one tap away, and says plainly which link to send.
-function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz }) {
+function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz, v }) {
   const all = dates.flatMap((d) => releases(d).filter((r) => r.key !== 'place')).map((r) => r.at).filter(Boolean).sort();
   const upcoming = all.filter((t) => new Date(t) > new Date());
   const firstAt = upcoming[0] ?? null;
@@ -335,7 +336,7 @@ function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz }) {
   return (
     <div className="preview-bar" role="region" aria-label="Preview controls">
       <a className="btn ghost small" href={backHref}>← Back to planning</a>
-      <span className="small"><strong>Previewing date day.</strong> {firstAt ? <>Your partner’s {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
+      <span className="small"><strong>Previewing {words(v).one} day.</strong> {firstAt ? <>{v?.group ? 'The group’s' : v?.vibe === 'friends' ? 'Their' : 'Your partner’s'} {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
         ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(true); } catch {} }}>{copied ? 'Copied!' : 'Copy their link'}</button></>
         : surprised ? 'Their link appears on your planning page once the plan is approved.' : 'Their link appears on your planning page once you approve the plan. Don’t send this preview page: it can reveal answers.'}</span>
     </div>

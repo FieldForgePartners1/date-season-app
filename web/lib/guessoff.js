@@ -4,7 +4,7 @@
 export const GUESS_POINTS = 5;
 
 const LATER = [
-  { q: 'What will the whole date cost, to the dollar?', unit: '$' },
+  { q: 'What will the whole outing cost, to the dollar?', unit: '$' },
   { q: 'How many minutes until the first bite or sip arrives?', unit: 'min' },
   { q: 'How many photos will you two take today?', unit: 'photos' },
   { q: 'How many times will one of you say “this is so good”?', unit: 'times' },

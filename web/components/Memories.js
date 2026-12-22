@@ -71,7 +71,7 @@ export function PickFile({ accept = 'image/*,video/*', onFile, children, classNa
   );
 }
 
-export default function Memories({ mem, dates }) {
+export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' } }) {
   const [open, setOpen] = useState(null);
   const [tag, setTag] = useState('');
   if (!mem.loaded) return null;
@@ -80,9 +80,9 @@ export default function Memories({ mem, dates }) {
     <section className="card stack" aria-labelledby="mem-h">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 id="mem-h" style={{ margin: 0 }}>Your memories</h2>
-        <span className="small muted">Only you two can see these.</span>
+        <span className="small muted">Only people with your links can see these.</span>
       </div>
-      {mem.memories.length === 0 && <p className="small muted" style={{ margin: 0 }}>Photos and videos from your dates live here. The challenge ones count as proof.</p>}
+      {mem.memories.length === 0 && <p className="small muted" style={{ margin: 0 }}>Photos and videos from your {n.many} live here. The challenge ones count as proof.</p>}
       {mem.memories.length > 0 && (
         <div className="mem-grid">
           {mem.memories.map((m) => (
@@ -98,7 +98,7 @@ export default function Memories({ mem, dates }) {
           <PickFile onFile={(f) => mem.add(f, { date: tag || null })} disabled={!!mem.busy}>{mem.busy ? `Uploading… ${mem.busy.pct}%` : 'Add a photo or video'}</PickFile>
           {dates.length > 0 && (
             <select aria-label="Which date is it from?" value={tag} onChange={(e) => setTag(e.target.value)} style={{ width: 'auto' }}>
-              <option value="">Any date</option>
+              <option value="">Any {n.one}</option>
               {dates.map((d) => <option key={d.date} value={d.date}>{fmtShort(d.date)}</option>)}
             </select>
           )}
