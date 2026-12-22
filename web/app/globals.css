@@ -597,3 +597,5 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .me-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .me-list a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-decoration: none; }
 .signin-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.brand-logo { height: 62px; width: auto; display: block; }
+@media (max-width: 520px) { .brand-logo { height: 48px; } }

@@ -3,9 +3,11 @@ import '@fontsource-variable/figtree';
 import './globals.css';
 
 export const metadata = {
-  title: 'Mallow',
+  metadataBase: new URL(process.env.SITE_URL || 'https://mallowdates.com'),
+  title: 'Mallow Dates',
   description: 'A month of dates, planned for you from real places near you, on both your calendars.',
   manifest: '/manifest.webmanifest',
+  openGraph: { title: 'Mallow Dates', description: 'A month of dates, planned for you.', images: [{ url: '/og.png', width: 1200, height: 630 }] },
   robots: { index: false }, // private pilot
 };
 export const viewport = { themeColor: '#D9466F', width: 'device-width', initialScale: 1 };
