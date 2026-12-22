@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import Brand from '../components/Brand';
+import Roamer from '../components/Roamer';
 import { currentUser } from '../lib/auth.js';
 import ChatSpeech from '../components/ChatSpeech';
 import WelcomeBack from '../components/Remember';
@@ -112,9 +113,10 @@ export default async function Home({ searchParams }) {
           <p className="eyebrow" style={{ margin: 0 }}>The usual weekend</p>
           <ul>{USUAL.map((t) => <li key={t}><Tick off /><span>{t}</span></li>)}</ul>
         </div>
-        <div className="card raised">
+        <div className="card raised with-mallow">
           <h2 id="vs-h" style={{ margin: 0 }}>A month with Mallow</h2>
           <ul>{MALLOW.map((t) => <li key={t}><Tick /><span>{t}</span></li>)}</ul>
+          <Roamer />
         </div>
       </section>
 
