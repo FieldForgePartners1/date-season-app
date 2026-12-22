@@ -9,5 +9,5 @@ export async function POST(req) {
   try {
     const r = await startLogin(email, origin, visitor);
     return json(r, r.ok ? 200 : 400);
-  } catch { return json({ ok: false, error: 'We couldn’t send the email. Try again in a minute.' }, 502); }
+  } catch (e) { console.error('login email:', e.message); return json({ ok: false, error: 'We couldn’t send the email. Try again in a minute.' }, 502); }
 }

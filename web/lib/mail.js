@@ -23,7 +23,7 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
         tracking_settings: { click_tracking: { enable: false }, open_tracking: { enable: false } }, // keep sign-in links clean
       }),
     });
-    if (!res.ok) throw new Error(`Email failed (${res.status})`);
+    if (!res.ok) throw new Error(`SendGrid ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
     return true;
   }
   if (!resendOn()) throw new Error('Email is not set up on this server.');
@@ -39,5 +39,5 @@ export async function sendMail({ to, subject, text, html, replyTo }) {
 // Pilot notes to the developer (feedback, "Tell the developer", quote opt-ins). Never blocks the user.
 export async function notifyDeveloper(subject, text) {
   if (!mailConfigured()) return false;
-  try { await sendMail({ to: DEV_EMAIL(), subject: `[Mallow] ${subject}`, text }); return true; } catch { return false; }
+  try { await sendMail({ to: DEV_EMAIL(), subject: `[Mallow] ${subject}`, text }); return true; } catch (e) { console.error('notifyDeveloper:', e.message); return false; }
 }
