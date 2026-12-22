@@ -585,3 +585,11 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .future { margin-top: 72px; }
 .future + .stamped { margin-top: 14px; }
 .stamped::after { content: 'Illustrations'; display: block; margin-top: 8px; font-size: .7rem; color: var(--muted); text-align: right; }
+/* Favour shop */
+.shop .wallet b { margin-left: 6px; }
+.shop-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.shop-items li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.shop-items .btn:disabled { opacity: .45; }
+.ticket { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1.5px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: var(--card); }
+.shop-teaser { display: grid; gap: 8px; margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-sm); border: 1.5px dashed color-mix(in srgb, var(--accent) 40%, transparent); }
+.shop-items .btn, .ticket .btn, .wallet { white-space: nowrap; flex: none; }

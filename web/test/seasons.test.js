@@ -479,3 +479,22 @@ test('guess-offs: closest wins, ties score both, nothing is revealed early', asy
   assert.equal(done.answer, 685); assert.deepEqual(done.winners, ['planner']);
   assert.equal(guessOffsFor('2027-01-09', 0, [{ venueId: 'v1' }], [{ key: 'v1', name: 'Tiny', votes: 3 }]).length, 1, 'skips places with too few reviews');
 });
+
+test('favour shop: earn by winning, cannot overspend, friends get friendly favours', async () => {
+  const { favourAction, favourView, catalogue, START, PER_WIN } = await import('../lib/favours.js');
+  const s = { profile: { vibe: 'romantic' }, progress: {} };
+  const tally = { planner: 2, partner: 0 };
+  assert.deepEqual(favourView(s, tally).balance, { planner: START + 2 * PER_WIN, partner: START });
+  const rub = catalogue(s).find((x) => /back rub/.test(x.text));
+  assert.equal(favourAction(s, tally, { action: 'buy', who: 'partner', item: rub.id }).ok, false, 'partner cannot afford it');
+  assert.equal(favourAction(s, tally, { action: 'buy', who: 'planner', item: rub.id }).ok, true);
+  assert.equal(favourView(s, tally).balance.planner, START + 2 * PER_WIN - rub.price);
+  const t = s.progress.favours.tickets[0];
+  assert.equal(favourAction(s, tally, { action: 'done', ticket: t.id }).ok, true);
+  assert.equal(s.progress.favours.tickets[0].done, true);
+  assert.equal(favourAction(s, tally, { action: 'add', text: 'Pick the ice cream', price: 2 }).ok, true);
+  assert.equal(favourAction(s, tally, { action: 'add', text: 'x', price: 2 }).ok, false);
+  assert.equal(favourAction(s, tally, { action: 'add', text: 'Too pricey', price: 99 }).ok, false);
+  assert.ok(catalogue(s).some((x) => x.custom));
+  assert.ok(!catalogue({ profile: { vibe: 'friends' }, progress: {} }).some((x) => /back rub|bed/.test(x.text)));
+});

@@ -42,6 +42,7 @@ const EARN = [
   ['+10', 'Solve the riddle', '7am on the day'],
   ['+2–10', 'Photo & video challenges', 'During the date'],
   ['+5–10', 'Bonus spots', 'Murals, famous benches, hidden views'],
+  ['+5', 'Guess-offs', 'Closest guess wins, and earns 🍡 to spend'],
 ];
 
 const USUAL = ['The same three restaurants', 'An evening lost to reviews', 'Showing up to find it closed', '“What do you want to do?”'];
@@ -130,6 +131,10 @@ export default async function Home({ searchParams }) {
           <p className="eyebrow" style={{ margin: 0 }}>Points along the way</p>
           <h2 id="pts-h">Earn points. <em>Toast Mallow.</em></h2>
           <ul className="earn">{EARN.map(([n, t, d]) => <li key={t}><b>{n}</b><span><strong>{t}</strong><span className="muted small">{d}</span></span></li>)}</ul>
+          <div className="shop-teaser">
+            <p style={{ margin: 0 }}><strong>🍡 The favour shop</strong> <span className="muted small">Win Guess-offs, earn marshmallows, cash them in. Your partner has to honour it.</span></p>
+            <div className="row" style={{ gap: 6 }}>{['Breakfast in bed', 'Skip one chore', 'I pick dinner', 'You plan the next date'].map((x) => <span key={x} className="pill">{x}</span>)}</div>
+          </div>
         </div>
         <div className="card toast-ladder">
           <p className="eyebrow" style={{ margin: '0 0 10px' }}>How toasted are you two?</p>

@@ -11,6 +11,7 @@ import ClueTweak from './ClueTweak';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import GuessOff from './GuessOff';
+import FavourShop from './FavourShop';
 import { rankFor, RANKS } from '../lib/ranks';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -118,6 +119,11 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             {preview && plannerToken && <ClueTweak plannerToken={plannerToken} date={d.date} onView={setV} />}
             </div>
           ))}
+          {v.opened && v.favours && <FavourShop f={v.favours} names={v.names} act={async (payload, cheer) => {
+            const j = await call('favour', payload); if (!j) return false;
+            if (!j.ok) { react('oops', j.error ?? 'Hmm, try again.'); return false; }
+            if (cheer) { react(payload.action === 'buy' ? 'giggle' : 'cheer', cheer, 2600); if (payload.action === 'buy') setBurst((b) => b + 1); }
+            return true; }} />}
           {v.finale && <section className="card reveal" style={{ textAlign: 'center' }}>
             <p className="eyebrow">The last letter</p>
             <p className="serif rich" style={{ fontSize: '1.2rem' }}>{v.finale.text}</p>
