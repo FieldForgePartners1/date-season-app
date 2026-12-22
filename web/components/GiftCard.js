@@ -7,15 +7,18 @@ export default function GiftCard({ v, token, onView }) {
   const g = v.gift ?? {};
   const [f, setF] = useState({ to: g.to ?? v.names?.partner ?? '', from: g.from ?? v.names?.planner ?? '', message: g.message ?? '', opensOn: g.opensOn ?? '' });
   const [msg, setMsg] = useState('');
+  const [shift, setShift] = useState(null);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const today = new Date().toISOString().slice(0, 10);
-  const late = !!v.giftLatest && v.giftLatest < today;
+  const late = !!v.giftLatest && v.giftLatest < today && !v.giftCanShift;
   const send = async (gift, done) => {
     setMsg('Saving…');
     try {
       const r = await fetch(`/api/p/${token}/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gift }) });
       const j = await r.json();
       if (j.view) onView(j.view);
+      if (j.needsShift) { setShift(j.needsShift); setMsg(''); return; }
+      setShift(null);
       setMsg(j.ok ? done : j.error ?? 'Could not save.');
     } catch { setMsg('Could not reach the server.'); }
   };
@@ -30,10 +33,20 @@ export default function GiftCard({ v, token, onView }) {
       </div>
       <div><label htmlFor="g-msg">Your note <span className="muted">({600 - f.message.length} left)</span></label>
         <textarea id="g-msg" rows={4} maxLength={600} value={f.message} onChange={set('message')} placeholder="Happy anniversary. Two dates, zero planning. You just have to show up." /></div>
-      {late ? <p className="small muted" style={{ margin: 0 }}>The first clue is already out, so this one opens straight away. Your note still shows before the first letter.</p>
+      {late ? <p className="small muted" style={{ margin: 0 }}>They’ve already started, so this one is open now. Your note still shows above their dates.</p>
         : <div><label htmlFor="g-day">Opens on</label>
-        <input id="g-day" type="date" min={today} max={v.giftLatest ?? undefined} value={f.opensOn} onChange={set('opensOn')} style={{ maxWidth: 200 }} />
-        <p className="small muted" style={{ margin: '4px 0 0' }}>{v.giftLatest ? `By ${fmt(v.giftLatest)} at the latest: that’s when the first clue arrives. ` : ''}Leave it empty to open straight away.</p></div>}
+        <input id="g-day" type="date" min={today} value={f.opensOn} onChange={(e) => { setShift(null); set('opensOn')(e); }} style={{ maxWidth: 200 }} />
+        <p className="small muted" style={{ margin: '4px 0 0' }}>{v.giftLatest ? `The first clue arrives ${fmt(v.giftLatest)}. Pick a later day and the whole month moves later to match. ` : ''}Leave it empty to open straight away.</p></div>}
+      {shift && (
+        <div className="gift-shift stack" role="alertdialog" aria-label="Move the dates?" style={{ gap: 8 }}>
+          <p style={{ margin: 0 }}><strong>To open on {fmt(f.opensOn)}, all {shift.dates} dates move {shift.weeks} week{shift.weeks > 1 ? 's' : ''} later.</strong> They keep their weekdays and times, so the opening hours we checked still apply. The first one becomes {fmt(shift.first)}. Every stop is checked again before anything changes.</p>
+          <p className="small muted" style={{ margin: 0 }}>If a clue mentions the season or a holiday, it may read a little off on the new days.</p>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn small" onClick={() => send({ ...f, shift: true }, `Done. The dates moved ${shift.weeks} week${shift.weeks > 1 ? 's' : ''} later and it opens ${fmt(f.opensOn)}.`)}>Move the dates</button>
+            <button type="button" className="btn small ghost" onClick={() => setShift(null)}>Pick another day</button>
+          </div>
+        </div>
+      )}
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className="btn small" onClick={() => send(late ? { ...f, opensOn: null } : f, !late && f.opensOn ? `Saved. It opens ${fmt(f.opensOn)}.` : 'Saved.')}>Save the gift</button>
         {v.gift && v.coupleToken && <a className="btn small ghost" href={`/p/${token}/gift`} target="_blank" rel="noopener">Printable gift card ↗</a>}

@@ -886,3 +886,4 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .env3d-seal:hover .wax, .env3d-seal:focus-visible .wax { transform: scale(1.06) rotate(-4deg); }
 .wax-seal { display: block; }
 .env3d-tap { color: #2B1A22; background: #fff; box-shadow: 0 6px 18px -8px #2B1A2266; border: 1px solid #2B1A2214; }
+.gift-shift { background: #FFF8EC; border: 1px solid #E8D3A8; border-radius: 12px; padding: 12px 14px; }

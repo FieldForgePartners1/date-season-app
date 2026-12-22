@@ -15,7 +15,10 @@ import { weatherNotes, wearNote, forecastFor7 } from './weather.js';
 import { scheduleFor, localAt } from './schedule.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { addSubscription, removeSubscription } from './reminders.js';
-import { lockedReason, swapOptions, plain } from './edits.js';
+import { lockedReason, swapOptions, plain, revalidate } from './edits.js';
+import { sunsetLocalMinutes } from '@date-season/engine/sun';
+import { profileOffset } from '@date-season/engine/tz';
+import { shiftDays } from './schedule.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
@@ -199,6 +202,37 @@ export function giftLatest(season) {
   return new Date(firsts[0].getTime() + off * 36e5).toISOString().slice(0, 10);
 }
 
+// A gift that should open after the first clue: move the whole month later by whole weeks, so every date
+// keeps its weekday (opening hours were checked by weekday), then check every stop again. Only before
+// anyone has started, at most 8 weeks, and only if every date that passed still passes.
+export const MAX_SHIFT_WEEKS = 8;
+const dayDiff = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+export function giftShiftWeeks(season, opensOn) {
+  const latest = giftLatest(season);
+  return latest && opensOn > latest ? Math.ceil(dayDiff(latest, opensOn) / 7) : 0;
+}
+const started = (season) => !!season.progress?.opened || Object.keys(season.progress?.unlocked ?? {}).length > 0 || Object.keys(season.progress?.hints ?? {}).length > 0;
+export function shiftSeason(season, weeks) {
+  const by = weeks * 7;
+  const map = (d) => shiftDays(d, by);
+  const next = structuredClone(season);
+  const pr = next.profile;
+  pr.dates = pr.dates.map((d) => ({ ...d, date: map(d.date) }));
+  next.shortlist.dates = next.shortlist.dates.map((d) => {
+    const date = map(d.date);
+    const m = Math.round(sunsetLocalMinutes(pr.home.lat, pr.home.lng, date, profileOffset(pr, date)));
+    return { ...d, date, weather: null, sunset: d.sunset ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : d.sunset };
+  });
+  next.draft.dates = next.draft.dates.map((d) => ({ ...d, date: map(d.date) }));
+  next.removed = (next.removed ?? []).map(map);
+  if (next.push?.sent) next.push.sent = {}; // reminders go out again for the new days
+  delete next.weatherCheck; // old forecasts were for the old days
+  revalidate(next);
+  const was = new Map((season.results ?? []).map((r) => [shiftDays(r.date, by), r.ok]));
+  const broke = next.results.filter((r) => was.get(r.date) && !r.ok);
+  return { next, broke };
+}
+
 export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
@@ -321,6 +355,7 @@ export function plannerView(season) {
     planPick: season.planPick?.plan ?? null,
     gift: season.gift ?? null,
     giftLatest: season.draft ? giftLatest(season) : null,
+    giftCanShift: !started(season),
     buyer: season.profile.buyer ?? null,
     toast: season.status === 'live' ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
     group: isGroup(season) ? { size: season.profile.party.size } : null,
@@ -520,8 +555,18 @@ export async function updateSettings(season, input = {}) {
       const g = input.gift ?? {};
       const opensOn = g.opensOn ? String(g.opensOn) : null;
       if (opensOn && !ISO_DAY.test(opensOn)) return { ok: false, error: 'Pick a day for it to open.' };
-      const latest = giftLatest(season);
-      if (opensOn && latest && opensOn > latest) return { ok: false, error: `It has to open by ${latest}, the day the first clue arrives.` };
+      const weeks = opensOn ? giftShiftWeeks(season, opensOn) : 0;
+      if (weeks) {
+        const n = liveDates(season).length;
+        if (started(season)) return { ok: false, error: 'They’ve already started, so the days can’t move now. Pick an earlier day, or leave it empty.' };
+        if (weeks > MAX_SHIFT_WEEKS) return { ok: false, error: `That’s more than ${MAX_SHIFT_WEEKS} weeks away. Pick an earlier day.` };
+        const first = shiftDays(liveDates(season)[0].date, weeks * 7);
+        if (!g.shift) return { ok: false, needsShift: { weeks, first, dates: n }, error: `To open then, every date moves ${weeks} week${weeks > 1 ? 's' : ''} later (same weekdays), so the first one is ${first}.` };
+        const { next, broke } = shiftSeason(season, weeks);
+        if (broke.length) return { ok: false, error: `Moving would break ${broke.map((r) => r.date).join(', ')}: ${plain(broke[0].errors[0] ?? "a check fails").replace(/\.$/, "")}. Pick an earlier day.` };
+        Object.assign(season, next);
+        changed.push(`gift: dates moved ${weeks} week(s) later`);
+      }
       const message = String(g.message ?? '').trim().slice(0, 600);
       season.gift = { from: clip(g.from), to: clip(g.to), message, opensOn };
       changed.push('gift saved');
