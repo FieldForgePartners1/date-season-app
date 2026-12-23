@@ -97,13 +97,14 @@ export async function readLocal(pathname) {
 export async function addFeedback(season, from, input = {}) {
   const rating = Number(input.rating);
   const text = clip(input.text, 2000);
-  if (!(rating >= 1 && rating <= 5) && !text) return { ok: false, error: 'Pick a rating or write a line.' };
+  const fix = clip(input.fix, 1000); // private: never quoted
+  if (!(rating >= 1 && rating <= 5) && !text && !fix) return { ok: false, error: 'Pick a rating or write a line.' };
   season.feedback ??= [];
   if (season.feedback.length >= 100) return { ok: false, error: 'Thanks! We have plenty from you for now.' };
   const kind = ['bug', 'idea', 'confusing', 'praise', 'other'].includes(input.kind) ? input.kind : 'other';
   // "You can quote me": only with words to quote, and it still needs the developer's OK before it shows anywhere.
   const quote = input.quote?.ok && text ? { ok: true, approved: false, name: clip(input.quote.name, 40) || null, town: clip(input.quote.town, 60) || null } : undefined;
-  season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text, ...(quote && { quote }) });
+  season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text, ...(fix && { fix }), ...(quote && { quote }) });
   await store.put(season);
   await store.flag('feedback', season.id);
   // Email the developer (toast@...) so pilot notes don't sit unread. Never blocks or fails the user.

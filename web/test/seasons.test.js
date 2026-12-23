@@ -625,3 +625,15 @@ test('gifts: wrapped until midnight on the day, in the season time zone', async 
   assert.equal(giftSealed(s, new Date('2026-12-30T06:00:00Z')), false);
   assert.equal(giftSealed({ profile: {}, gift: { opensOn: null } }), false);
 });
+
+test('feedback: the friend answer is quotable, the "to fix" note stays private', async () => {
+  const { addFeedback } = await import('../lib/memories.js');
+  const season = { id: 'fb-test-' + Date.now(), feedback: [] };
+  const r = await addFeedback(season, 'couple', { rating: 5, text: 'Be ready at seven, that is all.', fix: 'The map was slow.', quote: { ok: true, name: 'Sam' } });
+  assert.equal(r.ok, true);
+  const f = season.feedback[0];
+  assert.equal(f.text, 'Be ready at seven, that is all.');
+  assert.equal(f.fix, 'The map was slow.');
+  assert.equal(f.quote.approved, false, 'nothing shows until the developer approves it');
+  assert.ok((await addFeedback({ id: 'fb2-' + Date.now(), feedback: [] }, 'couple', { fix: 'Only a fix note.' })).ok, 'a fix note alone is enough to send');
+});

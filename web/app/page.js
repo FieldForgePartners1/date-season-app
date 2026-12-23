@@ -149,7 +149,8 @@ export default async function Home({ searchParams }) {
       <section className="story" aria-labelledby="story-h">
         <div className="story-head">
           <p className="eyebrow" style={{ margin: 0 }}>In their words</p>
-          <h2 id="story-h" style={{ margin: '4px 0 0' }}>Easy to plan. <em>Fun to go on.</em></h2>
+          <h2 id="story-h" style={{ margin: '4px 0 0' }}>A little marshmallow. <em>A lot of good nights.</em></h2>
+          <p className="muted" style={{ margin: '8px 0 0' }}>Stories from people who let Mallow decide.</p>
         </div>
         <QuoteCarousel items={quotes} />
       </section>

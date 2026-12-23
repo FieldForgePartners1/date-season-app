@@ -136,6 +136,7 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
 export function Feedback({ url, who = 'you' }) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
+  const [fix, setFix] = useState('');
   const [quote, setQuote] = useState({ ok: false, name: '', town: '' });
   const [state, setState] = useState(''); // '', 'sending', 'sent', or an error
   const canQuote = rating >= 4 && text.trim().length >= 8;
@@ -148,12 +149,19 @@ export function Feedback({ url, who = 'you' }) {
           <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} of 5`} className={n <= rating ? 'on' : ''} onClick={() => setRating(n)}>♥</button>
         ))}
       </div>
-      <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="What did you love? What was confusing? What should we add?" aria-label="Your feedback" maxLength={2000} />
+      <label className="stack tight" style={{ gap: 6 }}>
+        <span><strong>What would you tell a friend about your Mallow date?</strong></span>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="In your own words" maxLength={2000} />
+      </label>
+      <label className="stack tight" style={{ gap: 6 }}>
+        <span className="small">Anything confusing or missing? <span className="muted">(optional, just for us)</span></span>
+        <textarea rows={2} value={fix} onChange={(e) => setFix(e.target.value)} maxLength={1000} />
+      </label>
       {canQuote && (
         <div className="quote-me">
           <label className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
             <input type="checkbox" checked={quote.ok} onChange={(e) => setQuote({ ...quote, ok: e.target.checked })} />
-            <span><strong>Can we quote you?</strong> <span className="muted small">Your words, exactly as written, on the Mallow homepage.</span></span>
+            <span><strong>Can we quote you?</strong> <span className="muted small">Your answer to the friend question, exactly as written, on the Mallow homepage.</span></span>
           </label>
           {quote.ok && (
             <div className="grid2 tight">
@@ -166,10 +174,10 @@ export function Feedback({ url, who = 'you' }) {
       )}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="small muted">{state && state !== 'sending' ? state : 'Goes to the developer.'}</span>
-        <button type="button" className="btn small ghost" disabled={state === 'sending' || (!rating && !text.trim())} onClick={async () => {
+        <button type="button" className="btn small ghost" disabled={state === 'sending' || (!rating && !text.trim() && !fix.trim())} onClick={async () => {
           setState('sending');
           try {
-            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, text, quote: canQuote && quote.ok ? quote : undefined }) });
+            const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, text, fix, quote: canQuote && quote.ok ? quote : undefined }) });
             const j = await r.json(); setState(j.ok ? 'sent' : j.error ?? 'Could not send.');
           } catch { setState('Could not send. Try again.'); }
         }}>{state === 'sending' ? 'Sending…' : 'Send'}</button>
