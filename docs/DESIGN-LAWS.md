@@ -5,6 +5,8 @@ Looking prettier comes second. These are rules of thumb, not proof: nothing here
 
 When two rules conflict: knowing what to do next wins, then never hiding something needed for a decision, then looking simpler.
 
+Styles that exist to follow these laws are in `web/app/design-laws.css`, loaded after `globals.css`.
+
 | Law | Rule here | Where it lives |
 | --- | --- | --- |
 | Von Restorff | One filled `.btn` per view. Everything else is `.btn.ghost` or `.linkish`. In a list of things to send or do, only the next one is filled. | `.btn`, `GuestLink` |

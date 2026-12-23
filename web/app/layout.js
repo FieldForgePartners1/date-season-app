@@ -1,6 +1,7 @@
 import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/figtree';
 import './globals.css';
+import './design-laws.css';
 
 export const metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'https://mallowdates.com'),
