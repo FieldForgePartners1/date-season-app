@@ -2,7 +2,9 @@ import LegendVideo from '../components/LegendVideo';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import Brand from '../components/Brand';
-import Roamer from '../components/Roamer';
+import Reasons from '../components/Reasons';
+import TextThreads from '../components/TextThreads';
+import VisitCounter from '../components/Visit';
 import { currentUser } from '../lib/auth.js';
 import ChatSpeech from '../components/ChatSpeech';
 import WelcomeBack from '../components/Remember';
@@ -19,7 +21,7 @@ import { PHOTOS } from '../data/photos';
 
 // Mallow's chat on the home page: each line connects a worry to what Mallow does about it.
 const SAYS = [
-  'Psst. I’m Mallow. I plan your dates. You two just enjoy them.',
+  'Psst. I’m Mallow. I do the planning. You two do the dating.',
   'Tired of “what do you want to do?” Give me your free days.',
   'I find real places near you, open when you’ll be there.',
   'Each date hides behind a clue. Solve it on the day.',
@@ -32,17 +34,6 @@ const STEPS = [
   ['Solve the clue on the day', 'Each date stays a surprise.'],
   ['It gets better', 'Say “more of this” and next month leans your way.'],
 ];
-
-const USUAL = ['The same three restaurants', 'An evening lost to reviews', 'Showing up to find it closed', '“What do you want to do?”'];
-const MALLOW = ['A different date every time', 'We check published opening hours', 'On both your calendars', 'A clue to solve on the day'];
-
-function Tick({ off }) {
-  return (
-    <svg className="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {off ? <path d="M7 12h10" /> : <path d="M5 12.5l4.2 4.2L19 7" />}
-    </svg>
-  );
-}
 
 export const metadata = { robots: { index: true, follow: true } };
 
@@ -58,7 +49,7 @@ export default async function Home({ searchParams }) {
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <Link className="btn small ghost top-cta" href="/start">Plan a date</Link>
+          <Link className="btn small ghost top-cta" href="/start" data-track="top">Plan a date</Link>
           <span className="pill pilot-pill">Private pilot</span>
         </div>
       </header>
@@ -73,36 +64,19 @@ export default async function Home({ searchParams }) {
           <h1>Dates, <em>planned for you.</em></h1>
           <p className="lede">One night or a whole month. Mallow plans it from real places near you, and hides where you’re going behind a clue.</p>
           <div className="hero-cta">
-            <div className="row" style={{ gap: 10 }}>
-              <Link className="btn" href="/start?dates=1">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
-              <Link className="btn ghost" href="/start">Plan a month of dates</Link>
-            </div>
-            <Link className="small gift-link" href="/start?dates=4&gift=1">🎁 Or gift a date package to someone</Link>
+            <Link className="btn" href="/start?dates=1" data-track="hero">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
         </div>
 
         <div className="stage">
           <HeroEnvelope />
-          <Link className="hero-meet" href="/meet">
-            <span aria-hidden="true" style={{ fontSize: '1.4rem' }}>📍</span>
-            <span><strong>First date? Let Mallow pick the spot</strong><span className="small muted">You each share a few preferences. Mallow picks where to meet.</span></span>
-            <span className="arrow" aria-hidden="true">→</span>
-          </Link>
         </div>
       </section>
 
-      <section className="versus" aria-labelledby="vs-h">
-        <div className="card usual">
-          <p className="eyebrow" style={{ margin: 0 }}>The usual weekend</p>
-          <ul>{USUAL.map((t) => <li key={t}><Tick off /><span>{t}</span></li>)}</ul>
-        </div>
-        <div className="card raised with-mallow">
-          <h2 id="vs-h" style={{ margin: 0 }}>A month with Mallow</h2>
-          <ul>{MALLOW.map((t) => <li key={t}><Tick /><span>{t}</span></li>)}</ul>
-          <Roamer />
-        </div>
-      </section>
+      <Reasons />
+
+      <TextThreads />
 
       <section className="how" aria-labelledby="how-h">
         <div className="how-head">
@@ -113,7 +87,7 @@ export default async function Home({ searchParams }) {
           {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
         </ol>
         <div className="how-cta">
-          <Link className="btn" href="/start">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+          <Link className="btn" href="/start" data-track="how">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
           <span className="small muted">Free during the pilot · No card required · <Link href="/pricing">Prices after the pilot</Link></span>
         </div>
       </section>
@@ -130,7 +104,7 @@ export default async function Home({ searchParams }) {
           <summary>Read it instead</summary>
           <p>One Christmas Eve, the last marshmallow grew two small feet. Mallow drew his first map. It was terrible. But he remembered their favorite café. Two coffees. One slice of cake. Just like their first date.</p>
         </details>
-        <Link className="legend-cta" href="/meet">Let Mallow pick a spot for us <span className="arrow" aria-hidden="true">→</span></Link>
+        <Link className="legend-cta" href="/meet" data-track="legend">Let Mallow pick a spot for us <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
 
       <section className="dates-like" aria-labelledby="dl-h">
@@ -160,10 +134,11 @@ export default async function Home({ searchParams }) {
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
           <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, $29 for one date or $39 a month for two: <Link href="/pricing">see pricing</Link>.</p>
         </div>
-        <Link className="btn" href="/start">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+        <Link className="btn" href="/start" data-track="closer">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
 
       <SiteFooter />
+      <VisitCounter />
     </main>
   );
 }
