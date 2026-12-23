@@ -1086,3 +1086,6 @@ h1 { line-height: 1.06; }
 .quote-mark { top: 2px; font-size: 5rem; }
 .quote-car { padding-top: 40px; }
 @media (max-width: 560px) { .quote-mark { top: 0; font-size: 4.2rem; } }
+/* A single real quote on its own */
+.pull-quote { display: grid; gap: 6px; margin: 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--accent); max-width: 560px; }
+.pull-quote blockquote { margin: 0; font-size: 1.25rem; line-height: 1.3; }

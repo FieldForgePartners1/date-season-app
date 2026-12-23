@@ -46,3 +46,14 @@ export default function QuoteCarousel({ items }) {
     </div>
   );
 }
+
+// One real quote on its own, for the page where its point matters most.
+export function PullQuote({ q }) {
+  if (!q) return null;
+  return (
+    <figure className="pull-quote">
+      <blockquote className="serif">“{q.quote}”</blockquote>
+      <figcaption className="small muted">— {q.who}</figcaption>
+    </figure>
+  );
+}

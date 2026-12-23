@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
+import { PullQuote } from '../../components/QuoteCarousel';
+import { quoteBy } from '../../data/testimonials';
 import { PLANS, GROUPS, EXTRA_DATE, DATES_PER_MONTH } from '../../lib/plans';
 
 export const metadata = { title: 'Pricing · Mallow', description: 'What Mallow will cost after the pilot. Free during the pilot, no card.', robots: { index: true } };
@@ -41,6 +43,7 @@ export default function Pricing() {
         </section>
       ))}
       <p className="small muted" style={{ margin: 0 }}>Want more than {DATES_PER_MONTH}? On Monthly or Yearly, add a date any month for ${EXTRA_DATE}.</p>
+      <PullQuote q={quoteBy('Brandon K.')} />
 
       <section className="stack prose" aria-labelledby="faq-h" style={{ maxWidth: 680 }}>
         <h2 id="faq-h">Good questions</h2>

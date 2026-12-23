@@ -2,6 +2,8 @@ import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
 import MeetStart from './MeetStart';
 import LegendVideo from '../../components/LegendVideo';
+import { PullQuote } from '../../components/QuoteCarousel';
+import { quoteBy } from '../../data/testimonials';
 
 export const metadata = {
   title: 'Pick a spot for us · Mallow',
@@ -21,6 +23,7 @@ export default function MeetPage() {
         </details>
       </div>
       <MeetStart />
+      <PullQuote q={quoteBy('Emily S.')} />
       {/* Below the form, so it never pushes the form down. */}
       <section className="legend" aria-labelledby="lg-h" style={{ marginTop: 28 }}>
         <div>
