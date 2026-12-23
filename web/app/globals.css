@@ -1060,3 +1060,31 @@ h1 { line-height: 1.06; }
 .meet-window > label input { min-width: 0; flex: 1; padding-inline: 8px; }
 /* "First date?" now sits under the envelope, centred in that column */
 .stage .hero-meet { margin: 22px auto 0; width: 100%; background: color-mix(in srgb, #fff 70%, transparent); }
+/* How it works: keep the wide column gap, but put the button right under the last step */
+@media (min-width: 860px) { .how { row-gap: 8px; } }
+.how-cta { margin-top: -8px; }
+.steps.big li:last-child { padding-bottom: 0; }
+/* How it works heading stays put (no sticky) */
+@media (min-width: 860px) { .how-head { position: static; } }
+@media (min-width: 860px) { .how-cta { margin-top: 16px; } }
+.how + .legend, .how ~ .legend { margin-top: 72px; }
+/* In their words: heading on the left, quotes in a card on the right */
+.story { max-width: none; display: grid; gap: 20px; align-items: center; }
+@media (min-width: 860px) { .story { grid-template-columns: .8fr 1.2fr; gap: 64px; } }
+.quote-car { position: relative; margin: 0; padding: 32px 32px 22px 36px; overflow: hidden; }
+.quote-mark { position: absolute; top: -18px; left: 14px; font: 600 7rem/1 var(--serif); color: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; }
+.quote-slide { position: relative; }
+.quote-slide blockquote { font-size: clamp(1.35rem, 2.6vw, 1.85rem); line-height: 1.28; margin: 8px 0 0; min-height: 2.6em; }
+.quote-slide blockquote::before { content: '“'; } .quote-slide blockquote::after { content: '”'; }
+.quote-nav { justify-content: flex-start; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.quote-nav .bar-arrow { display: grid; width: 36px; height: 36px; color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.quote-nav .bar-arrow:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.quote-nav .bar-arrow:focus-visible { outline-color: var(--accent); }
+.quote-nav .fade-dots button { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.quote-nav .fade-dots button[aria-current="true"] { background: var(--accent); border-color: var(--accent); }
+.quote-nav .fade-dots button:focus-visible { outline-color: var(--accent); box-shadow: none; }
+.quote-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .quote-car { padding: 26px 20px 18px 24px; } .quote-mark { font-size: 5.5rem; top: -12px; left: 8px; } }
+.quote-mark { top: 2px; font-size: 5rem; }
+.quote-car { padding-top: 40px; }
+@media (max-width: 560px) { .quote-mark { top: 0; font-size: 4.2rem; } }

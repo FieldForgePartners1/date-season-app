@@ -20,14 +20,15 @@ export default function QuoteCarousel({ items }) {
   const go = (i) => { setStill(true); setAt((i + n) % n); };
 
   return (
-    <div className="quote-car" aria-roledescription="carousel" aria-label="What people said"
+    <div className="quote-car card raised" aria-roledescription="carousel" aria-label="What people said"
       onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}
       onFocus={() => setHold(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHold(false); }}>
+      <span className="quote-mark" aria-hidden="true">“</span>
       <div className="quote-stage" aria-live={still ? 'polite' : 'off'}>
         {items.map((q, i) => (
           <figure key={q.quote} className="quote-slide" data-on={i === at || undefined} aria-hidden={i !== at} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`}>
             {q.theme && <p className="eyebrow accent" style={{ margin: 0 }}>{q.theme}</p>}
-            <blockquote className="serif">“{q.quote}”</blockquote>
+            <blockquote className="serif">{q.quote}</blockquote>
             {q.who && <figcaption className="small muted">{q.who}{q.where ? `, ${q.where}` : ''}{q.month ? ` · ${q.month}` : ''}</figcaption>}
           </figure>
         ))}
@@ -39,6 +40,7 @@ export default function QuoteCarousel({ items }) {
             {items.map((q, i) => <button key={q.quote} type="button" aria-label={`Quote ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)} />)}
           </div>
           <button type="button" className="bar-arrow" aria-label="Next quote" onClick={() => go(at + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+          <span className="quote-count small muted" aria-hidden="true">{at + 1} / {n}</span>
         </div>
       )}
     </div>
