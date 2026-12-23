@@ -3,9 +3,9 @@
 // controls to move or drop a date, and a one-tap "which plan would you pick?" that tests the prices.
 import { useState } from 'react';
 import Link from 'next/link';
-import { PLANS, DATES_PER_MONTH, EXTRA_DATE, SINGLE_DATE } from '../lib/plans';
+import { PLANS, GROUPS, DATES_PER_MONTH, EXTRA_DATE, SINGLE_DATE } from '../lib/plans';
 
-const PICKS = [...PLANS.map((p) => [p.id, `${p.name} · $${p.price}`]), ['none', 'Probably none']];
+const PICKS = [...GROUPS.map((g) => [g.name, PLANS.filter((p) => p.group === g.id).map((p) => [p.id, `${p.name} · $${p.price}${p.addOn ? ` (+$${p.addOn.price})` : ''}`])]), ['', [['none', 'Probably none']]]];
 
 export default function PlanCard({ v, token, onView, n }) {
   const [msg, setMsg] = useState('');
@@ -48,8 +48,12 @@ export default function PlanCard({ v, token, onView, n }) {
         <div className="stack" style={{ gap: 6 }}>
           <p className="small" style={{ margin: 0 }}><strong>Quick question:</strong> after the pilot, which would you pick?</p>
           <div className="plan-picks" role="radiogroup" aria-label="Which plan would you pick">
-            {PICKS.map(([id, label]) => (
-              <button key={id} type="button" role="radio" className="chip" aria-checked={v.planPick === id} aria-pressed={v.planPick === id} onClick={() => pick(id)}>{label}</button>
+            {PICKS.map(([name, opts]) => (
+              <div key={name || 'none'} className="pick-group"><span className="small muted">{name || '\u00a0'}</span>
+                <div className="chips">{opts.map(([id, label]) => (
+                  <button key={id} type="button" role="radio" className="chip" aria-checked={v.planPick === id} aria-pressed={v.planPick === id} onClick={() => pick(id)}>{label}</button>
+                ))}</div>
+              </div>
             ))}
           </div>
           <span className="small muted" role="status">{msg || 'Just a pick. No card, no charge.'}</span>

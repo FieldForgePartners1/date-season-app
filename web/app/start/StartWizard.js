@@ -102,7 +102,7 @@ export default function StartWizard({ themes }) {
       }
       // /start?dates=1 comes from "Plan one date"; /start?dates=month from "Plan a month".
       const want = new URLSearchParams(window.location.search).get('dates');
-      if (want === '1' || want === 'month') setF((x) => ({ ...x, planCount: want === '1' ? 1 : PLAN_DATES }));
+      if (want === '1' || want === '4' || want === 'month') setF((x) => ({ ...x, planCount: want === 'month' ? PLAN_DATES : Number(want) }));
       // /start?gift=1: a present. The planner page opens the gift card (note, opening day, printable card).
       if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', buyer: 'gift' }));
     } catch { /* nothing saved */ }
@@ -215,7 +215,7 @@ export default function StartWizard({ themes }) {
         {S === 'Where' && <>
           <h2>One date or a month?</h2>
           <div className="chips" role="radiogroup" aria-label="How many dates">
-            {[[PLAN_DATES, `A month: ${PLAN_DATES} dates`], [1, 'Just one date']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
+            {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, '4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
           </div>
           <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
           <div className="grid2">
@@ -263,7 +263,7 @@ export default function StartWizard({ themes }) {
 
         {S === 'When' && <>
           <h2>When are you both free?</h2>
-          <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} plan={f.planCount} />
+          <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} plan={f.planCount} max={f.planCount === 4 ? 6 : MAX_DAYS} />
         </>}
 
         {S === 'Budget' && <>

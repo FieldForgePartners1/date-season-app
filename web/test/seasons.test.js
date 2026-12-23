@@ -203,21 +203,15 @@ test('edit: remove and put back; the last date cannot be removed; opened dates a
 // ---------- clue sequences ----------
 const { cipherFor, KINDS, stageTimes } = await import('../lib/cipher.js');
 const seq = () => { const s = season(); s.progress.opened = true; s.profile.clueStyle = 'sequence'; return s; };
-const decode = (c, n) => {
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  if (c.kind === 'shift') return [...c.text].map((x) => A[(A.indexOf(x) - n + 26) % 26]).join('');
-  if (c.kind === 'mirror') return [...c.text].map((x) => A[25 - A.indexOf(x)]).join('');
-  return c.text.split(' · ').map((x) => A[Number(x) - 1]).reverse().join('');
-};
 
 test('cipher: every kind decodes back to the answer, and never shows it plainly', () => {
   for (const date of ['2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06']) {
     const c = cipherFor('POLAROID', date);
-    const n = Number(c.key.match(/stepped (\d+)/)?.[1] ?? 0);
-    assert.equal(decode(c, n), 'POLAROID', `${c.kind} on ${date}`);
+    assert.equal(KINDS[c.kind].decode(c.text, c.n), 'POLAROID', `${c.kind} on ${date}`);
     assert.ok(!c.text.includes('POLAROID'));
   }
-  assert.equal(Object.keys(KINDS).length, 3);
+  for (const k of Object.keys(KINDS)) for (const w of ['SEAL', 'POLAROID', 'Z', 'QUIZ']) assert.equal(KINDS[k].decode(KINDS[k].make(w, 5), 5), w, `${k} ${w}`);
+  assert.equal(Object.keys(KINDS).length, 5);
 });
 
 test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () => {
@@ -246,7 +240,7 @@ test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () =>
 
 test('sequence: the cipher stage shows only the code, never the clue, hint or answer', () => {
   const v = coupleView(seq(), { now: new Date('2027-01-01T15:00:00Z') }).dates[0];
-  assert.equal(v.stage, 'cipher'); assert.ok(v.cipher.text);
+  assert.equal(v.stage, 'cipher'); assert.ok(v.cipher.text); assert.deepEqual(Object.keys(v.cipher), ['text'], 'no method or name sent to the couple');
   assert.equal(v.clue, undefined); assert.equal(v.hint, undefined);
   assert.ok(!JSON.stringify(v).includes('POLAROID'));
   assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
@@ -620,7 +614,7 @@ test('plans: usage prices the pilot month without charging, extras at $10', asyn
   const s = { draft: { dates: [{ date: 'a' }, { date: 'b' }, { date: 'c' }, { date: 'd' }] }, removed: ['d'], progress: { unlocked: { a: 'x' } } };
   assert.deepEqual(usageFor(s), { dates: 3, opened: 1, extra: 1, monthly: 49, oneMonthFits: false });
   assert.equal(usageFor({ draft: { dates: [{ date: 'a' }] }, progress: {} }).monthly, 39);
-  assert.deepEqual(PLANS.map((p) => p.price), [29, 39, 390, 69]);
+  assert.deepEqual(PLANS.map((p) => p.price), [10, 29, 69, 39, 390]);
 });
 
 test('gifts: wrapped until midnight on the day, in the season time zone', async () => {

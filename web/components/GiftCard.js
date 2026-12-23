@@ -37,7 +37,11 @@ export default function GiftCard({ v, token, onView }) {
       {late ? <p className="small muted" style={{ margin: 0 }}>They’ve already started, so this one is open now. Your note still shows above their dates.</p>
         : <div><label htmlFor="g-day">Opens on</label>
         <input id="g-day" type="date" min={today} value={f.opensOn} onChange={(e) => { setShift(null); set('opensOn')(e); }} style={{ maxWidth: 200 }} />
-        <p className="small muted" style={{ margin: '4px 0 0' }}>{v.giftLatest ? `The first clue arrives ${fmt(v.giftLatest)}. ${one ? 'Pick a later day and the date moves later to match.' : 'Pick a later day and the whole month moves later to match.'} ` : ''}Leave it empty to open straight away.</p></div>}
+        <p className="small muted" style={{ margin: '4px 0 0' }}>{!f.opensOn
+          ? `Empty means it opens straight away.${v.giftLatest ? ` It can open any day up to ${fmt(v.giftLatest)}, when the first clue arrives.` : ''}`
+          : !v.giftLatest || f.opensOn <= v.giftLatest
+            ? `They can open it on ${fmt(f.opensOn)}.${v.giftLatest ? ` The first clue arrives ${fmt(v.giftLatest)}.` : ''}`
+            : `That’s after the first clue (${fmt(v.giftLatest)}), so ${one ? 'the date' : 'the dates'} would move later.`}</p></div>}
       {shift && (
         <div className="gift-shift stack" role="alertdialog" aria-label="Move the dates?" style={{ gap: 8 }}>
           <p style={{ margin: 0 }}><strong>To open on {fmt(f.opensOn)}, {shift.dates === 1 ? 'the date moves' : `all ${shift.dates} dates move`} {shift.weeks} week{shift.weeks > 1 ? 's' : ''} later.</strong> They keep their weekdays and times, so the opening hours we checked still apply. The first one becomes {fmt(shift.first)}. Every stop is checked again before anything changes.</p>

@@ -998,3 +998,9 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 @media (max-width: 619px) { .wizard-card .chip.hinted { display: inline-grid; gap: 1px; } }
 .wizard-card .pair { display: grid; gap: 12px; }
 @media (min-width: 620px) { .wizard-card .pair { grid-template-columns: 1fr 1fr; } }
+
+/* Pricing in three groups */
+.price-group { gap: 12px; }
+.price-group + .price-group { border-top: 1px solid var(--line); padding-top: 20px; }
+.plan-picks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.pick-group { display: grid; gap: 4px; }

@@ -9,24 +9,37 @@ import { scheduleFor } from './schedule.js';
 export { STAGE_POINTS } from './schedule.js';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
+// The code shows on its own: no name, no method, no "shifted by n". They work it out, which is the point.
+// `how` is for the planner and Mallow only; the couple's view never gets it.
+const KEYPAD = ['ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ'];
 export const KINDS = {
   shift: {
-    name: 'Shifted letters',
     make: (w, n) => [...w].map((c) => A[(A.indexOf(c) + n) % 26]).join(''),
-    key: (n) => `Every letter has stepped ${n} places forward in the alphabet. Walk each one back ${n}.`,
+    decode: (t, n) => [...t].map((c) => A[(A.indexOf(c) - n + 26) % 26]).join(''),
+    how: (n) => `Each letter moved ${n} forward in the alphabet.`,
   },
   mirror: {
-    name: 'Mirror alphabet',
     make: (w) => [...w].map((c) => A[25 - A.indexOf(c)]).join(''),
-    key: () => 'The alphabet folded in half: A swaps with Z, B with Y, C with X, and so on.',
+    decode: (t) => [...t].map((c) => A[25 - A.indexOf(c)]).join(''),
+    how: () => 'A swaps with Z, B with Y, and so on.',
   },
   numbers: {
-    name: 'Backwards numbers',
     make: (w) => [...w].reverse().map((c) => A.indexOf(c) + 1).join(' · '),
-    key: () => 'Each number is a letter’s place in the alphabet (A is 1). The word is written backwards.',
+    decode: (t) => t.split(' · ').map((x) => A[Number(x) - 1]).reverse().join(''),
+    how: () => 'Letter positions (A is 1), written backwards.',
+  },
+  keypad: {
+    make: (w) => [...w].map((c) => { const k = KEYPAD.findIndex((g) => g.includes(c)); return String(k + 2).repeat(KEYPAD[k].indexOf(c) + 1); }).join(' '),
+    decode: (t) => t.split(' ').map((x) => KEYPAD[Number(x[0]) - 2][x.length - 1]).join(''),
+    how: () => 'Old phone keypad taps: 2 is A, 22 is B, 7777 is S.',
+  },
+  zigzag: {
+    make: (w) => [...w].filter((_, i) => i % 2 === 0).join('') + [...w].filter((_, i) => i % 2 === 1).join(''),
+    decode: (t) => { const h = Math.ceil(t.length / 2); return [...t].map((_, i) => (i % 2 === 0 ? t[i / 2] : t[h + (i - 1) / 2])).join(''); },
+    how: () => 'Odd letters first, then even letters.',
   },
 };
-const ORDER = ['shift', 'mirror', 'numbers'];
+const ORDER = ['shift', 'keypad', 'mirror', 'zigzag', 'numbers'];
 
 // Deterministic per date, so it never changes between page loads.
 export function cipherFor(keyword, date) {
@@ -34,7 +47,7 @@ export function cipherFor(keyword, date) {
   const seed = [...date].reduce((s, ch) => s + ch.charCodeAt(0), 0);
   const kind = ORDER[seed % ORDER.length];
   const n = 3 + (seed % 5);
-  return { kind, name: KINDS[kind].name, text: KINDS[kind].make(w, n), key: KINDS[kind].key(n) };
+  return { kind, n, text: KINDS[kind].make(w, n), how: KINDS[kind].how(n) };
 }
 
 

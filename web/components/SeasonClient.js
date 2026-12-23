@@ -268,9 +268,8 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
       {d.open && !d.solved && !d.unlocked && <>
         {d.sequence && d.cipher && d.stage === 'cipher' && (
           <div className="cipher">
-            <p className="eyebrow" style={{ margin: '0 0 6px' }}>Coded message · {d.cipher.name}</p>
+            <p className="eyebrow" style={{ margin: '0 0 6px' }}>Coded message</p>
             <p className="cipher-text mono" aria-label="Coded answer">{d.cipher.text}</p>
-            <p className="small muted" style={{ margin: 0 }}>{d.cipher.key}</p>
           </div>
         )}
         {d.puzzle && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.puzzle.kind === 'crossword' ? 'Mini crossword' : 'Word search'}</p><Puzzle p={d.puzzle} onTry={onGuess} /></div>}
@@ -278,13 +277,13 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
           ? <details><summary className="small">Prefer a riddle? Read it instead</summary><p className="rich" style={{ margin: '6px 0 0' }}>{d.clue}</p></details>
           : <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>)}
         {d.sequence && d.cipher && d.stage !== 'cipher' && (
-          <details className="small"><summary>See the coded message again</summary><p className="mono" style={{ margin: '6px 0 2px' }}>{d.cipher.text}</p><p className="muted" style={{ margin: 0 }}>{d.cipher.key}</p></details>
+          <details className="small"><summary>See the coded message again</summary><p className="mono" style={{ margin: '6px 0 2px' }}>{d.cipher.text}</p></details>
         )}
         {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
-          : d.sequence ? (d.stage === 'cryptic' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Show the easy clue now (worth 5 instead of 10)</button>)
+          : d.sequence ? null
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
         <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
-          onHint={d.hint ? null : d.sequence ? (d.stage === 'cryptic' ? onHint : null) : onHint}
+          onHint={d.hint || d.sequence ? null : onHint}
           hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
         <Stuck d={d} tz={tz} onStuck={onStuck} />
       </>}

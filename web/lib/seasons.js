@@ -50,7 +50,7 @@ export async function createSeason(input) {
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
     ...(guests.length ? { guests } : {}),
-    profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...(Number(input.planCount) === 1 ? { keepDates: 1 } : {}) },
+    profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...([1, 4].includes(Number(input.planCount)) ? { keepDates: Number(input.planCount) } : {}) },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
@@ -291,7 +291,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       const t = stageTimes(d.date, win.start, season.profile.timezone);
       view.times = { cipher: t.cipher.toISOString(), cryptic: t.cryptic.toISOString(), easy: t.easy.toISOString() };
       view.stagePoints = STAGE_POINTS;
-      if (open) view.cipher = cipherFor(d.keyword, d.date);
+      if (open) view.cipher = { text: cipherFor(d.keyword, d.date).text }; // the code alone: no method, no name
       if (open) view.answerLength = norm(d.keyword).length;
       if (['cryptic', 'easy'].includes(stage) || unlocked) view.clue = d.clue;
       if (stage === 'easy') view.hint = d.hint;
