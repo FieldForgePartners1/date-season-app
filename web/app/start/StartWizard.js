@@ -7,6 +7,7 @@ import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
 import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
 import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, MODE, PUZZLE } from '../../lib/labels';
+import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
@@ -31,6 +32,13 @@ const STEPS = ['Where', 'When', 'Budget', 'Review'];
 
 // Pilot research: is the buyer one person planning for a partner, or a couple deciding together?
 const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ['gift', 'It’s a gift for someone']];
+
+// Homepage cards: /start?for=... fills in what the card already told us. Anything here can still be changed.
+const FOR = {
+  surprise: { mode: 'A', buyer: 'me-for-partner', planCount: 1, group: false },
+  night: { mode: 'A', buyer: '', planCount: PLAN_DATES, group: false },
+  friends: { mode: 'A', buyer: 'friends', planCount: 1, group: true, vibe: 'friends' },
+};
 
 function Choice({ on, onClick, title, children }) {
   return <button type="button" className="choice" aria-pressed={on} onClick={onClick}><strong>{title}</strong><span className="muted small">{children}</span></button>;
@@ -68,6 +76,8 @@ export default function StartWizard({ themes }) {
   const firstStep = useRef(true);
   useEffect(() => {
     if (firstStep.current) { firstStep.current = false; return; }
+    // Past step one, a refresh must not refill what they've since changed.
+    if (step > 0 && window.location.search) window.history.replaceState(null, '', window.location.pathname);
     window.scrollTo({ top: 0, behavior: 'auto' });
     const h = document.querySelector('.wizard-card h2');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
@@ -105,6 +115,12 @@ export default function StartWizard({ themes }) {
       if (want === '1' || want === '4' || want === 'month') setF((x) => ({ ...x, planCount: want === 'month' ? PLAN_DATES : Number(want) }));
       // /start?gift=1: a present. The planner page opens the gift card (note, opening day, printable card).
       if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', buyer: 'gift' }));
+      const why = FOR[new URLSearchParams(window.location.search).get('for')];
+      if (why) {
+        // A saved draft from a friends plan shouldn't make a couple's date platonic.
+        setF((x) => ({ ...x, vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }));
+        setStep(0);
+      }
     } catch { /* nothing saved */ }
     loaded.current = true;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,13 +169,14 @@ export default function StartWizard({ themes }) {
       const j = await res.json();
       if (!res.ok) { setErrors(j.error ?? ['Something went wrong.']); setBusy(false); return; }
       await fetch(`/api/p/${j.plannerToken}/generate`, { method: 'POST' });
+      count('planned');
       try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ }
       router.push(`/p/${j.plannerToken}`);
     } catch (e) { setErrors([e.message]); setBusy(false); }
   }
 
   const lines = [
-    placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : 'Where do you two live?',
+    placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : f.group ? 'Where are you all?' : 'Where do you two live?',
     f.planCount === 1 ? 'Pick a day. One date, done properly.' : `Pick ${f.planCount} to ${MAX_DAYS} evenings. I plan the best ${f.planCount}.`,
     f.budget === 'free' ? 'Free dates are my specialty.' : 'Only things you said yes to. Promise.',
     'Ready when you are.',
@@ -219,7 +236,7 @@ export default function StartWizard({ themes }) {
           </div>
           <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
           <div className="grid2">
-            <Choice on={!f.group} onClick={() => setF((x) => ({ ...x, group: false, vibe: x.vibe === 'friends' && x.group ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
+            <Choice on={!f.group} onClick={() => setF((x) => ({ ...x, group: false, vibe: x.vibe === 'friends' && x.group && x.buyer !== 'friends' ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
             <Choice on={f.group} onClick={() => setF((x) => ({ ...x, group: true, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>
           </div>
           {f.group && <div className="field">
@@ -262,12 +279,12 @@ export default function StartWizard({ themes }) {
         </>}
 
         {S === 'When' && <>
-          <h2>When are you both free?</h2>
+          <h2>When are you {f.group ? 'all' : 'both'} free?</h2>
           <DatesStep dates={f.dates} onChange={(v) => set('dates', v)} dayTrip={f.dayTrip} plan={f.planCount} max={f.planCount === 4 ? 6 : MAX_DAYS} />
         </>}
 
         {S === 'Budget' && <>
-          <h2>Budget for two, per date</h2>
+          <h2>{f.group ? 'Budget per person, per adventure' : 'Budget for two, per date'}</h2>
           <p className="small muted" style={{ margin: 0 }}>{BUDGET_NOTE}</p>
           <div className="grid2 tight">
             {BUDGETS.map(([v, t, d]) => (

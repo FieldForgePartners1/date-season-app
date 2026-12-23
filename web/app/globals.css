@@ -370,14 +370,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .sealed { overflow: visible; position: relative; margin: -34px 0 0 auto; width: min(88%, 380px); transform: rotate(1.6deg); }
 @media (max-width: 919px) { .month, .sealed { transform: none; } .sealed { width: 100%; margin-top: 14px; } }
 .wax { position: absolute; top: -16px; right: 22px; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 1.2rem; box-shadow: inset -4px -4px 0 color-mix(in srgb, var(--ink) 22%, transparent), 0 8px 16px -8px color-mix(in srgb, var(--accent) 90%, transparent); }
-.versus { display: grid; gap: 14px; margin-top: 56px; }
-@media (min-width: 760px) { .versus { grid-template-columns: .9fr 1.1fr; gap: 20px; align-items: stretch; } }
-.versus .usual { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
-.versus ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
-.versus li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
-.versus .usual li { color: var(--muted); }
 .tick { width: 22px; height: 22px; margin-top: 2px; color: var(--accent); }
-.usual .tick { color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .how { margin-top: 72px; display: grid; gap: 28px; }
 @media (min-width: 860px) { .how { grid-template-columns: .8fr 1.2fr; gap: 64px; } .how-head { position: sticky; top: 32px; align-self: start; } }
 .steps.big li { grid-template-columns: 56px 1fr; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
@@ -599,13 +592,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .signin-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .brand-logo { height: 62px; width: auto; display: block; }
 @media (max-width: 520px) { .brand-logo { height: 48px; } }
-/* Mallow roaming the "A month with Mallow" card */
+/* Mallow roaming the "With Mallow" card */
 .with-mallow { position: relative; } /* not a stacking context: Mallow can duck behind it to peek over the top */
 .roam { position: relative; height: 104px; margin: 8px 0 0; }
-@media (min-width: 760px) {
-  .with-mallow { padding-right: 44%; min-height: 250px; }
-  .roam { position: absolute; right: 10px; bottom: 14px; width: 40%; height: 150px; margin: 0; }
-}
 .roamer { position: absolute; bottom: 6px; width: 70px; transition: left 1.25s cubic-bezier(.45,.05,.4,1); }
 .roamer-face { width: 70px; height: 82px; transition: transform .25s; }
 .roamer-face .mascot { width: 70px !important; height: 82px !important; }
@@ -909,10 +898,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .meet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .meet-actions .btn { justify-content: center; }
 .meet-done { background: linear-gradient(180deg, #F3FBF5, var(--card)); }
-.hero-meet { margin-top: 18px; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 14px; max-width: 460px; text-decoration: none; color: inherit; background: color-mix(in srgb, #fff 60%, transparent); }
-.hero-meet:hover { border-color: var(--accent); }
-.hero-meet strong { display: block; }
-.hero-meet .arrow { margin-left: auto; font-size: 1.2rem; color: var(--accent); }
 .meet-remind { border-top: 1px dashed var(--line); padding-top: 12px; }
 .faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .face { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; font: inherit; color: var(--ink); }
@@ -1058,9 +1043,7 @@ h1 { line-height: 1.06; }
 .meet-fun > .row:first-child { flex-wrap: nowrap; }
 .meet-window > label { min-width: 0; }
 .meet-window > label input { min-width: 0; flex: 1; padding-inline: 8px; }
-/* "First date?" now sits under the envelope, centred in that column */
 .stage { display: grid; gap: 22px; }
-.stage .hero-meet { margin: 0; width: 100%; background: color-mix(in srgb, #fff 70%, transparent); }
 /* How it works: keep the wide column gap, but put the button right under the last step */
 @media (min-width: 860px) { .how { row-gap: 24px; } }
 .steps.big li:last-child { padding-bottom: 0; }
@@ -1089,3 +1072,32 @@ h1 { line-height: 1.06; }
 /* A single real quote on its own */
 .pull-quote { display: grid; gap: 6px; margin: 0; padding: 4px 0 4px 18px; border-left: 3px solid var(--accent); max-width: 560px; }
 .pull-quote blockquote { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+/* What brings you to Mallow: four doors, each a whole-card link */
+.reasons { margin-top: 56px; display: grid; gap: 6px; justify-items: start; }
+.reasons h2 { margin: 0; }
+.reasons ul { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; }
+@media (min-width: 1000px) { .reasons ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.reason { height: 100%; display: grid; grid-template-rows: 1fr auto auto; gap: 8px; padding: 18px; border-radius: var(--radius); text-decoration: none; color: inherit; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .2s var(--ease), box-shadow .2s; }
+.reason:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px var(--accent), var(--lift-1); }
+.reason:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.reason-said { font-size: 1.15rem; line-height: 1.3; }
+@media (max-width: 560px) { .reasons ul { gap: 10px; } .reason { padding: 14px; border-radius: 16px; } .reason-said { font-size: 1.02rem; } .reason .arrow { display: none; } }
+.reason .arrow { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .reason { transition: none; } .reason:hover { transform: none; } }
+/* The same Friday, as two text threads */
+.texts { margin-top: 72px; display: grid; gap: 18px; }
+.texts h2, .texts h3 { margin: 0; }
+.texts-pair { display: grid; gap: 14px; }
+@media (min-width: 760px) { .texts-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; } }
+@media (min-width: 760px) { .texts-pair { align-items: start; } }
+@media (max-width: 759px) { .texts .roam { display: none; } }
+.texts .without { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.thread { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; justify-items: start; }
+.thread li { max-width: 82%; padding: 9px 14px; border-radius: 18px 18px 18px 5px; background: color-mix(in srgb, var(--ink) 8%, transparent); line-height: 1.35; }
+.thread li[data-who="you"] { justify-self: end; border-radius: 18px 18px 5px 18px; background: var(--soft); }
+.without .thread li[data-who="you"] { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.thread li[data-who="clue"] { justify-self: end; display: grid; gap: 2px; background: var(--card); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); }
+.texts-proof { margin: 0; }
+.visits { border-collapse: collapse; width: 100%; }
+.visits th, .visits td { text-align: left; font-weight: 400; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+.visits thead th { font-weight: 600; }

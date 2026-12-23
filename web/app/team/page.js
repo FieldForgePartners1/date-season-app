@@ -2,6 +2,8 @@
 import { notFound } from 'next/navigation';
 import { teamInbox, signupStats, planStats } from '../../lib/memories.js';
 import { funnel } from '../../lib/meet.js';
+import { visitStats } from '../../lib/visits.js';
+import { TeamBrowser } from '../../components/Visit';
 import { teamOk } from '../../lib/team.js';
 import QuoteApprove from './QuoteApprove';
 
@@ -13,12 +15,25 @@ export const metadata = { title: 'Team inbox · Mallow', robots: { index: false 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;
   if (!teamOk(key)) notFound();
-  const [inbox, stats, plans, meets] = await Promise.all([teamInbox(), signupStats(), planStats(), funnel()]);
+  const [inbox, stats, plans, meets, home] = await Promise.all([teamInbox(), signupStats(), planStats(), funnel(), visitStats().catch((e) => { console.error('visits:', e.message); return null; })]);
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
     <main id="main" className="wrap stack">
       <h1>Team inbox</h1>
+      <TeamBrowser />
+      <section className="card stack" aria-labelledby="home-h">
+        <h2 id="home-h" style={{ margin: 0 }}>Homepage, last 30 days</h2>
+        {!home && <p className="pill bad" role="alert">Couldn’t read the counts. Try again.</p>}
+        {home && <>
+          <p style={{ margin: 0 }}><strong>{home.views}</strong> visits · <strong>{home.clicked}</strong> clicked through · <strong>{home.finished}</strong> made a plan or a spot link</p>
+          <table className="small visits">
+            <thead><tr><th scope="col">Where they clicked</th><th scope="col">Visits</th><th scope="col">Finished</th></tr></thead>
+            <tbody>{home.routes.map((r) => <tr key={r.id}><th scope="row">{r.label}</th><td>{r.clicks}</td><td>{r.finished}</td></tr>)}</tbody>
+          </table>
+          <p className="small muted" style={{ margin: 0 }}>One visit can click more than one link. Browsers that have opened this page aren’t counted.</p>
+        </>}
+      </section>
       <section className="card stack" aria-labelledby="plans-h">
         <h2 id="plans-h" style={{ margin: 0 }}>Plan picks (pricing test): {plans.total}</h2>
         <div className="row" style={{ gap: 8 }}>{Object.entries(plans.picks).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{k}: {n}</span>)}{plans.total === 0 && <span className="small muted">No picks yet.</span>}</div>

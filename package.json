@@ -8,6 +8,6 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
-    "test": "node --test engine/test/engine.test.js web/test/seasons.test.js web/test/meet.test.js"
+    "test": "node --test engine/test/engine.test.js web/test/seasons.test.js web/test/meet.test.js web/test/visits.test.js"
   }
 }

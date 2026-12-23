@@ -30,6 +30,9 @@ export default function Privacy() {
       <p><strong>The survey.</strong> Your “How’s Mallow?” rating and comment are saved with the link. Comments, and ratings of 3 or lower, are also emailed to our team inbox.</p>
       <p><strong>Deleting.</strong> A link and what each person entered stay until you ask us to delete them. Email <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a> with your link.</p>
 
+      <h2>Homepage visits</h2>
+      <p>We count visits to the homepage, which button people press, and whether that visit ended in a plan. It’s tied to a random number that your browser forgets when you close the tab. We don’t use cookies for this, don’t save your IP address or name with it, and don’t link it to your plan.</p>
+
       <h2>Photos and feedback</h2>
       <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
 

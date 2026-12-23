@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { count } from '../../components/Visit';
 import { PrefsFields, usePrefs, post } from '../../components/MeetForm';
 
 const nextFriday = () => {
@@ -17,6 +18,7 @@ export default function MeetStart() {
     setBusy(true); setErr('');
     const j = await post('/api/meet', v);
     if (j.token) {
+      count('spot');
       try { localStorage.setItem('mallow-meet', j.token); } catch {}
       location.href = `/m/${j.token}?new=1`;
       return;
