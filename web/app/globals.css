@@ -1051,3 +1051,5 @@ h1 { line-height: 1.06; }
 .meet-fun > .row:first-child { flex-wrap: nowrap; }
 .meet-window > label { min-width: 0; }
 .meet-window > label input { min-width: 0; flex: 1; padding-inline: 8px; }
+/* "First date?" now sits under the envelope, centred in that column */
+.stage .hero-meet { margin: 22px auto 0; width: 100%; background: color-mix(in srgb, #fff 70%, transparent); }
