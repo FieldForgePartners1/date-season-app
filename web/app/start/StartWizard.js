@@ -215,7 +215,7 @@ export default function StartWizard({ themes }) {
         {S === 'Where' && <>
           <h2>One date or a month?</h2>
           <div className="chips" role="radiogroup" aria-label="How many dates">
-            {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, '4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
+            {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, 'A month: 4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
           </div>
           <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
           <div className="grid2">

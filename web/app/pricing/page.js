@@ -58,7 +58,7 @@ export default function Pricing() {
         <p>No. You pay the places directly: coffee, tickets, dinner. You set the budget and Mallow plans inside it.</p>
       </section>
       <div className="row" style={{ gap: 12 }}>
-        <Link className="btn" href="/start?dates=1">Plan one date free →</Link> <Link className="btn ghost" href="/start">Plan a month free</Link>
+        <Link className="btn" href="/start?dates=1">Plan a date free →</Link> <Link className="btn ghost" href="/start">Plan a month of dates</Link>
         <span className="small muted">About 3 minutes. Free during the pilot · No card required.</span>
       </div>
       <SiteFooter />

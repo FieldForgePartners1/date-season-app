@@ -72,10 +72,10 @@ export default async function Home({ searchParams }) {
           <p className="lede">One night or a whole month. Mallow plans it from real places near you, and hides where you’re going behind a clue.</p>
           <div className="hero-cta">
             <div className="row" style={{ gap: 10 }}>
-              <Link className="btn" href="/start?dates=1">Plan one date <span className="arrow" aria-hidden="true">→</span></Link>
-              <Link className="btn ghost" href="/start">Plan a month</Link>
+              <Link className="btn" href="/start?dates=1">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+              <Link className="btn ghost" href="/start">Plan a month of dates</Link>
             </div>
-            <Link className="small gift-link" href="/start?dates=1&gift=1">🎁 Giving it as a present? Plan a gift date</Link>
+            <Link className="small gift-link" href="/start?dates=4&gift=1">🎁 Or gift a date package to someone</Link>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
           <Link className="hero-meet" href="/meet">
