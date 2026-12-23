@@ -1023,3 +1023,12 @@ h1 { line-height: 1.06; }
   background: color-mix(in srgb, #fff 82%, var(--m-accent)); box-shadow: 0 2px 8px #0003, inset 0 0 0 1.5px color-mix(in srgb, var(--m-accent) 45%, #fff); }
 .moment-mallow, .moment-mallow .mascot { width: 34px !important; height: 40px !important; }
 @media (max-width: 560px) { .moment-mallow, .moment-mallow .mascot { width: 28px !important; height: 33px !important; } }
+/* In their words: one quote at a time, crossfading */
+.quote-car { margin-top: 14px; }
+.quote-stage { display: grid; }
+.quote-slide { grid-area: 1 / 1; margin: 0; opacity: 0; transition: opacity .6s ease; visibility: hidden; }
+.quote-slide[data-on] { opacity: 1; visibility: visible; }
+.quote-slide blockquote { margin: 8px 0 0; font-size: clamp(1.4rem, 3.4vw, 2rem); line-height: 1.3; }
+.quote-slide figcaption { margin-top: 10px; }
+.quote-nav { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .quote-slide { transition: none; } }

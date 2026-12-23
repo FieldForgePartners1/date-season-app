@@ -13,6 +13,7 @@ import Carousel from '../components/Carousel';
 import { approvedQuotes } from '../lib/quotes';
 import { TESTIMONIALS } from '../data/testimonials';
 import HeroEnvelope from '../components/HeroEnvelope';
+import QuoteCarousel from '../components/QuoteCarousel';
 import SiteFooter from '../components/SiteFooter';
 import { PHOTOS } from '../data/photos';
 
@@ -48,7 +49,8 @@ export const metadata = { robots: { index: true, follow: true } };
 export default async function Home({ searchParams }) {
   const deleted = (await searchParams)?.deleted;
   const user = await currentUser().catch(() => null);
-  const quotes = [...TESTIMONIALS, ...(await approvedQuotes())];
+  // Real words only. H.'s line is from the hand-planned Christmas hunt that started Mallow.
+  const quotes = [{ quote: 'This was the best date I’ve ever had.', who: 'H.', where: 'on the hand-planned Christmas date hunt that started Mallow', theme: 'The best date' }, ...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide" id="main">
       <header className="topbar">
@@ -144,23 +146,11 @@ export default async function Home({ searchParams }) {
         <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
       </section>
 
-      <figure className="story" aria-labelledby="story-h">
-        <p className="eyebrow" style={{ margin: 0 }} id="story-h">Where Mallow started</p>
-        <p className="muted" style={{ margin: '6px 0 0' }}>Before Mallow was an app, one Christmas date hunt was planned by hand: clues, real places, a surprise at the end. This is what was said after.</p>
-        <blockquote className="serif">“This was the best date I’ve ever had.”</blockquote>
-        <figcaption className="small muted">H., on that hand-planned Christmas date hunt</figcaption>
-      </figure>
-
-      {quotes.length > 0 && (
-        <section className="voices" aria-labelledby="vo-h">
-          <p className="eyebrow" style={{ margin: 0 }}>From the pilot</p>
-          <h2 id="vo-h">Couples who tried it</h2>
-          <div className="voice-grid">{quotes.map((t) => (
-            <figure key={t.quote} className="card voice"><blockquote className="serif">“{t.quote}”</blockquote>
-              <figcaption className="small muted">{t.who}{t.where ? `, ${t.where}` : ''}{t.month ? ` · ${t.month}` : ''}</figcaption></figure>
-          ))}</div>
-        </section>
-      )}
+      <section className="story" aria-labelledby="story-h">
+        <p className="eyebrow" style={{ margin: 0 }}>In their words</p>
+        <h2 id="story-h" style={{ margin: '4px 0 0' }}>Easy to plan. <em>Fun to go on.</em></h2>
+        <QuoteCarousel items={quotes} />
+      </section>
 
       <section className="closer">
         <div>
