@@ -66,7 +66,7 @@ export default function HeroEnvelope() {
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <label htmlFor="he-a" className="sr-only">Your answer</label>
               <input id="he-a" value={w} onChange={(e) => { setW(e.target.value); setRes(null); }} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={20} aria-describedby="he-r" tabIndex={ready && !flipped ? 0 : -1} />
-              <button className="btn" tabIndex={ready && !flipped ? 0 : -1}>Unlock</button>
+              <button className="btn ghost" tabIndex={ready && !flipped ? 0 : -1}>Unlock</button>
             </div>
             <div id="he-r" role="status" aria-live="polite" className={res ? `guess-res ${res.kind}` : 'guess-res'}>{res && !flipped && <span>{res.text}</span>}</div>
             <div className="row small" style={{ gap: 14 }}>

@@ -39,10 +39,7 @@ export default function PlanCard({ v, token, onView, n }) {
           </p>}
       <div className="stack" style={{ gap: 6 }}>
         <p className="small" style={{ margin: 0 }}><strong>Change of plans?</strong></p>
-        <div className="row" style={{ gap: 8 }}>
-          <a className="btn small ghost" href="#dates">Move or drop a {n.one}</a>
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>Open a {n.one} below: “Move day” is under When, and “Remove {n.one}” is at the bottom (you can put it back). On paid plans you’ll also be able to pause a month or cancel in two taps.</p>
+        <p className="small muted" style={{ margin: 0 }}>Open a {n.one} in <a href="#dates">your {n.many}</a> to move or remove it. A removed one can be put back.</p>
       </div>
       {!v.group && (
         <div className="stack" style={{ gap: 6 }}>

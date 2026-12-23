@@ -16,7 +16,7 @@ export default function Pricing() {
       </div>
       <div className="stack" style={{ gap: 6 }}>
         <h1 style={{ margin: "0 0 10px" }}>Dates, planned for you</h1>
-        <p className="muted" style={{ margin: 0 }}>Try Mallow on a first meet for $10, plan one date for $29, or get two a month for $39. Each one built from real places near you, checked against published opening hours, and hidden behind a clue. What you spend at the places is up to you.</p>
+        <p className="muted" style={{ margin: 0 }}>Try Mallow on a first meet for $10, plan one date for $29, or get two a month for $39. Each is built from real places near you. What you spend at the places is up to you.</p>
       </div>
       {GROUPS.map((g) => (
         <section key={g.id} className="price-group stack" aria-labelledby={`grp-${g.id}`}>

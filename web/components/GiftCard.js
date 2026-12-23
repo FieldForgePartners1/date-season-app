@@ -8,6 +8,7 @@ export default function GiftCard({ v, token, onView }) {
   const g = v.gift ?? {};
   const [f, setF] = useState({ to: g.to ?? v.names?.partner ?? '', from: g.from ?? v.names?.planner ?? '', message: g.message ?? '', opensOn: g.opensOn ?? '' });
   const [msg, setMsg] = useState('');
+  const [startOpen] = useState(!v.gift && v.buyer === 'gift'); // fixed at load, so saving never folds the form over its own "Saved"
   const [shift, setShift] = useState(null);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const today = new Date().toISOString().slice(0, 10);
@@ -25,8 +26,8 @@ export default function GiftCard({ v, token, onView }) {
   };
   const fmt = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   return (
-    <details className="card stack gift-card" open={!!v.gift || v.buyer === 'gift'} style={{ marginBottom: 16 }}>
-      <summary><h2 style={{ display: 'inline', margin: 0 }}>🎁 {v.gift ? 'Your gift' : 'Giving this as a gift?'}</h2></summary>
+    <details className="card stack gift-card" open={startOpen} style={{ marginBottom: 16 }}>
+      <summary><h2 style={{ display: 'inline', margin: 0 }}>🎁 {v.gift ? 'Your gift' : 'Giving this as a gift?'}</h2>{v.gift && <span className="small muted"> · {v.gift.opensOn ? `opens ${fmt(v.gift.opensOn)}` : 'opens straight away'}</span>}</summary>
       <p className="small muted" style={{ margin: 0 }}>Add a note and pick the day it opens. Send the link whenever you like: until that day it shows a wrapped gift and nothing else.</p>
       <div className="grid2">
         <div><label htmlFor="g-to">For</label><input id="g-to" maxLength={40} value={f.to} onChange={set('to')} placeholder="Their name" /></div>
@@ -53,7 +54,7 @@ export default function GiftCard({ v, token, onView }) {
         </div>
       )}
       <div className="row" style={{ gap: 10 }}>
-        <button type="button" className="btn small" onClick={() => send(late ? { ...f, opensOn: null } : f, !late && f.opensOn ? `Saved. It opens ${fmt(f.opensOn)}.` : 'Saved.')}>Save the gift</button>
+        <button type="button" className="btn small ghost" onClick={() => send(late ? { ...f, opensOn: null } : f, !late && f.opensOn ? `Saved. It opens ${fmt(f.opensOn)}.` : 'Saved.')}>Save the gift</button>
         {v.gift && v.coupleToken && <a className="btn small ghost" href={`/p/${token}/gift`} target="_blank" rel="noopener">Printable gift card ↗</a>}
         {v.gift && <button type="button" className="linkish small" onClick={() => send(null, 'Gift removed. The link opens as normal.')}>Not a gift</button>}
       </div>

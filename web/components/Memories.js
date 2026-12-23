@@ -1,6 +1,7 @@
 'use client';
 // The couple's memories: photos and videos from their dates, private to the two of them.
 // Uploads go straight to the private store when it is set up (big videos are fine), or through the server locally.
+import ConfirmDialog from './ConfirmDialog';
 import { useEffect, useRef, useState } from 'react';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -74,6 +75,7 @@ export function PickFile({ accept = 'image/*,video/*', onFile, children, classNa
 export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' } }) {
   const [open, setOpen] = useState(null);
   const [tag, setTag] = useState('');
+  const [deleting, setDeleting] = useState(false);
   if (!mem.loaded) return null;
   const shown = mem.memories.find((m) => m.id === open);
   return (
@@ -106,6 +108,9 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
       )}
       {mem.error && <p className="error small" role="alert" style={{ margin: 0 }}>{mem.error}</p>}
 
+      <ConfirmDialog open={deleting && !!shown} danger title={`Delete this ${shown?.kind ?? 'photo'}?`} action="Delete for good" onClose={() => setDeleting(false)} onConfirm={async () => { await mem.remove(shown.id); setDeleting(false); setOpen(null); }}>
+        It disappears for everyone with your links. It can’t be undone.
+      </ConfirmDialog>
       {shown && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="Memory" onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           <div className="lightbox-inner">
@@ -116,7 +121,7 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
                 <span>OK to share with the Mallow team</span>
               </label>
               <span className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn ghost small danger" onClick={async () => { if (confirm('Delete this for good?')) { await mem.remove(shown.id); setOpen(null); } }}>Delete</button>
+                <button type="button" className="btn ghost small danger" onClick={() => setDeleting(true)}>Delete</button>
                 <button type="button" className="btn small" onClick={() => setOpen(null)}>Close</button>
               </span>
             </div>
@@ -161,7 +166,7 @@ export function Feedback({ url, who = 'you' }) {
       )}
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="small muted">{state && state !== 'sending' ? state : 'Goes to the developer.'}</span>
-        <button type="button" className="btn small" disabled={state === 'sending' || (!rating && !text.trim())} onClick={async () => {
+        <button type="button" className="btn small ghost" disabled={state === 'sending' || (!rating && !text.trim())} onClick={async () => {
           setState('sending');
           try {
             const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, text, quote: canQuote && quote.ok ? quote : undefined }) });

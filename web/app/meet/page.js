@@ -15,7 +15,10 @@ export default function MeetPage() {
       <div className="stack" style={{ gap: 6 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>Pick a spot for us</p>
         <h1 style={{ margin: 0 }}>You pick the time. Mallow picks the place.</h1>
-        <p className="muted" style={{ margin: 0 }}>No back-and-forth about where to go, and neither of you shares your address. You each share a few preferences; Mallow picks one real, open place that fits you both. About an hour at one spot, with more stops if you both want. $10 after the pilot, free now. No account.</p>
+        <p className="muted" style={{ margin: 0 }}>No back-and-forth about where to go, and neither of you shares your address. Free now, no account.</p>
+        <details className="small how-works"><summary>How this works</summary>
+          <p>You each share a few preferences and Mallow picks one real, open place that fits you both. It’s about an hour at one spot, with more stops if you both want. After the pilot it’s $10.</p>
+        </details>
       </div>
       <MeetStart />
       {/* Below the form, so it never pushes the form down. */}

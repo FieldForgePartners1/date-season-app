@@ -59,7 +59,14 @@ p { margin: 0 0 1em; }
   padding: 22px; box-shadow: var(--lift-1), inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .card.raised { box-shadow: var(--lift-2), inset 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent); }
-.stack > * + * { margin-top: 14px; }
+/* Spacing belongs to the stack, not its children: a real gap, so `margin: 0` on a child can't erase it
+   and an inline `gap` works. */
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.stack > * { margin-block: 0; }
+.stack > :is(.btn, .linkish, .pill, .chip, a) { justify-self: start; }
+/* The children of an open <details> sit in their own box, which a grid gap can't reach. */
+details.stack { display: block; }
+details.stack > * + * { margin-top: 14px !important; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .btn {
@@ -323,7 +330,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
 /* ---------- Ask Mallow ---------- */
 .ask-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50; min-height: 52px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--ink) 80%, transparent); transition: transform .2s var(--ease); font: 600 1rem/1 var(--sans); box-shadow: 0 10px 30px -10px #0008; cursor: pointer; }
-.sheet-back { position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+.sheet-back { position: fixed; inset: 0; z-index: 90; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--bg); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: sheet-up .22s ease-out; }
 @media (min-width: 640px) { .sheet-back { align-items: center; } .sheet { border-radius: 18px; } }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
