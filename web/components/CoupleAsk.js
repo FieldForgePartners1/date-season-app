@@ -22,7 +22,7 @@ export default function CoupleAsk({ token, open, onOpen, onClose, onMood }) {
   }
   return (
     <>
-      <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog">Ask Mallow</button>
+      <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog" aria-label="Ask Mallow">Ask<span>&nbsp;Mallow</span></button>
       <Sheet open={open} onClose={onClose} labelledBy="cask-h">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 id="cask-h" style={{ margin: 0 }}>Ask Mallow</h2>

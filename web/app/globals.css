@@ -59,7 +59,14 @@ p { margin: 0 0 1em; }
   padding: 22px; box-shadow: var(--lift-1), inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .card.raised { box-shadow: var(--lift-2), inset 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent); }
-.stack > * + * { margin-top: 14px; }
+/* Spacing belongs to the stack, not its children: a real gap, so `margin: 0` on a child can't erase it
+   and an inline `gap` works. */
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.stack > * { margin-block: 0; }
+.stack > :is(.btn, .linkish, .pill, .chip, a) { justify-self: start; }
+/* The children of an open <details> sit in their own box, which a grid gap can't reach. */
+details.stack { display: block; }
+details.stack > * + * { margin-top: 14px !important; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .btn {
@@ -323,7 +330,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
 /* ---------- Ask Mallow ---------- */
 .ask-fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50; min-height: 52px; padding: 0 22px; border-radius: 999px; border: 0; background: var(--ink); color: var(--bg); box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--ink) 80%, transparent); transition: transform .2s var(--ease); font: 600 1rem/1 var(--sans); box-shadow: 0 10px 30px -10px #0008; cursor: pointer; }
-.sheet-back { position: fixed; inset: 0; z-index: 70; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
+.sheet-back { position: fixed; inset: 0; z-index: 90; background: color-mix(in srgb, var(--ink) 40%, transparent); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { width: min(560px, 100%); max-height: 88vh; overflow: auto; background: var(--bg); border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: sheet-up .22s ease-out; }
 @media (min-width: 640px) { .sheet-back { align-items: center; } .sheet { border-radius: 18px; } }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -1032,3 +1039,57 @@ h1 { line-height: 1.06; }
 .quote-slide figcaption { margin-top: 10px; }
 .quote-nav { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) { .quote-slide { transition: none; } }
+
+/* ---- Design laws (docs/DESIGN-LAWS.md) ---- */
+/* Fields inside a stack already get its gap. */
+.stack > .field + .field { margin-top: 4px; }
+/* Von Restorff: help floats, but never outranks the page's one filled button. */
+.ask-fab { background: var(--card); color: var(--ink); min-height: 46px; padding: 0 18px; font-size: .95rem; box-shadow: inset 0 0 0 1.5px var(--line), 0 10px 26px -12px #0007; }
+/* The only red filled button is the one inside a confirm dialog. */
+.btn.destroy { background: #A3221A; color: #fff; box-shadow: none; }
+.danger-link { color: #A3221A; }
+/* Uniform connectedness: things done in order are joined by a line. */
+.date .stack:has(> .stop) { gap: 0; }
+.date .stop { padding-bottom: 14px; }
+.date .stop:last-child { padding-bottom: 0; }
+.date .stop + .stop { margin-top: 0; }
+.date .stop { position: relative; }
+.date .stop::before { content: ''; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent); }
+.pstop { position: relative; }
+.pstop + .pstop::before { content: ''; position: absolute; left: 32px; top: -10px; height: 10px; width: 2px; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.ladder li { position: relative; }
+.ladder li + li::before { content: ''; position: absolute; right: 100%; top: 50%; width: 7px; height: 2px; background: color-mix(in srgb, var(--ink) 35%, transparent); }
+.meet-stops { list-style: none; padding: 0; gap: 0; }
+.meet-stops li { position: relative; border-left: 2px solid var(--line); margin-left: 5px; padding: 0 0 12px 16px; }
+.meet-stops li:last-child { padding-bottom: 0; }
+.meet-stops li::before { content: ''; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ink) 45%, transparent); }
+.steps.big { gap: 0; }
+.steps.big li { position: relative; border-bottom: 0; padding-bottom: 30px; }
+.steps.big li:last-child { padding-bottom: 0; }
+.steps.big li:not(:last-child)::after { content: ''; position: absolute; left: 13px; top: 3rem; bottom: 6px; width: 2px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Serial position: past dates sit below what's next, under their own heading. */
+.behind { font-size: 1.25rem; margin-top: 18px !important; }
+.share-card { scroll-margin-top: 16px; }
+.share-card:focus { outline: none; }
+.pdate { scroll-margin-top: 16px; }
+.how-works > summary { cursor: pointer; font-weight: 600; }
+.how-works > p { margin: 8px 0 0; max-width: 62ch; }
+.approve-bar:has(> .error) { flex-wrap: wrap; }
+.approve-bar > .error { flex: 1 0 100%; }
+.btn { text-align: center; }
+/* On a phone the help button is short, so it covers less of the clue behind it. */
+@media (max-width: 560px) { .ask-fab span { display: none; } }
+.meet input[type="date"] { flex: 1 1 0; min-width: 0; }
+.meet input[type="time"] { flex: 0 0 128px; }
+.meet :is(input[type="date"], input[type="time"]) { padding-inline: 10px; }
+/* Long reading: a heading belongs to the text under it, not the text above. */
+.prose.stack { gap: 6px; }
+.prose.stack > :is(h2, h3) { margin-top: 18px; }
+.prose.stack > p { margin: 0; }
+.prose.stack > p + p { margin-top: 6px; }
+/* Prägnanz: the film fills its row instead of leaving half of it empty. */
+@media (min-width: 860px) {
+  .wide .legend { margin-top: 72px; grid-template-columns: .8fr 1.2fr; column-gap: 64px; align-items: start; }
+  .wide .legend > div:first-child { grid-column: 1; }
+  .wide .legend > :not(div:first-child) { grid-column: 2; }
+}

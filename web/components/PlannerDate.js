@@ -2,6 +2,7 @@
 // One date on the planner page: a one-line summary that opens into editable sections.
 // One editor at a time; every save goes through the server's checks and comes back with a reason if it fails.
 import { useEffect, useRef, useState } from 'react';
+import ConfirmDialog from './ConfirmDialog';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const fmtLong = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -35,9 +36,13 @@ function Clamp({ children, lines = 2, className = '' }) {
   );
 }
 
-export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen }) {
+export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen, show }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
-  const [open, setOpen] = useState(defaultOpen || !!warn);
+  const [open, setOpen] = useState(defaultOpen);
+  const [replan, setReplan] = useState(false);
+  const card = useRef(null);
+  // Something above the list pointed here: open, and bring it into view.
+  useEffect(() => { if (!show) return; setOpen(true); const t = setTimeout(() => card.current?.scrollIntoView({ block: 'start' }), 30); return () => clearTimeout(t); }, [show]);
   const [editing, setEditing] = useState(null); // 'time' | 'move' | 'puzzle' | 'teaser' | `swap:i` | `note:i` | 'book'
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState('');
@@ -70,7 +75,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
   const Edit = ({ k, init, children = 'Edit' }) => !locked && editing !== k && <button type="button" className="linkish small" onClick={() => start(k, init)}>{children}</button>;
 
   return (
-    <article className={`pdate ${open ? 'open' : ''} ${d.ok ? '' : 'bad'}`}>
+    <article ref={card} className={`pdate ${open ? 'open' : ''} ${d.ok ? '' : 'bad'}`}>
       <button type="button" className="pdate-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="pdate-when"><strong>{fmtShort(d.date)}</strong><span className="muted">{t12(d.start)}–{t12(d.end)}</span></span>
         <span className="pdate-title">{d.template}</span>
@@ -95,14 +100,15 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                 ? <p className="small muted" style={{ margin: '6px 0 0' }}>Its clue is already out, so the plan can’t change now. A nudge to bring a jacket or umbrella might be wise.</p>
                 : <div className="row" style={{ gap: 8, marginTop: 10 }}>
                     {!surprised && w.outdoor.filter((o) => o.swapTo).map((o) => (
-                      <button key={o.i} type="button" className="btn small" disabled={!!busy} onClick={() => run({ kind: 'swap', stop: o.i, venueId: o.swapTo.key }, 'Checking…')}>Swap to {o.swapTo.name}</button>
+                      <button key={o.i} type="button" className="btn small ghost" disabled={!!busy} onClick={() => run({ kind: 'swap', stop: o.i, venueId: o.swapTo.key }, 'Checking…')}>Swap to {o.swapTo.name}</button>
                     ))}
-                    {canRewrite && <button type="button" className={`btn small ${!surprised && w.outdoor.some((o) => o.swapTo) ? 'ghost' : ''}`} disabled={!!busy} onClick={() => run({ kind: 'move', newDate: d.date }, 'Re-planning for the weather… about a minute')}>Re-plan for the weather</button>}
+                    {canRewrite && <button type="button" className="btn small ghost" disabled={!!busy} onClick={() => run({ kind: 'move', newDate: d.date }, 'Re-planning for the weather… about a minute')}>Re-plan for the weather</button>}
                     <button type="button" className="linkish small" disabled={!!busy} onClick={() => onDismissWeather?.(d.date, warn.kind)}>Keep it as planned</button>
                   </div>}
               {busy && <p className="small muted" style={{ margin: '8px 0 0' }}>{busy}</p>}
             </section>
           )}
+          {!d.ok && d.errors.length > 0 && <div className="error small"><strong>Needs a fix before it can be shared.</strong> {d.errors.join(' · ')}</div>}
           {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
           {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
 
@@ -145,7 +151,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               {d.teaserMayBeStale && !locked && <p className="note" style={{ marginTop: 0 }}>You swapped a stop. Check the teaser and the booking list don’t still point at the old place.</p>}
               {editing === 'puzzle' ? (
                 <div className="peditor stack" style={{ gap: 10 }}>
-                  {[['teaser', 'Teaser (what they see first)', 3], ['clue', 'Riddle (opens on the schedule above)', 3], ['hint', 'Hint (costs them 2 points)', 2]].map(([k, l, rows]) => (
+                  {[['teaser', 'Teaser (what they see first)', 3], ['clue', 'Riddle (opens on the schedule above)', 3], ['hint', d.times?.easy ? 'Easy clue (the last and easiest step)' : 'Hint (costs them 2 points)', 2]].map(([k, l, rows]) => (
                     <div key={k}><label htmlFor={`${k}-${d.date}`}>{l}</label><textarea id={`${k}-${d.date}`} rows={rows} value={form[k] ?? ''} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></div>
                   ))}
                   <div><label htmlFor={`kw-${d.date}`}>Answer (one word)</label><input id={`kw-${d.date}`} className="mono" value={form.keyword ?? ''} onChange={(e) => setForm({ ...form, keyword: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} /></div>
@@ -164,8 +170,8 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                   <Clamp className="pz-teaser serif" lines={2}>{d.teaser}</Clamp>
                   <div className="pz-clue"><span className="pz-tag">Riddle</span><Clamp lines={3}>{d.clue}</Clamp></div>
                   <details className="pz-more">
-                    <summary>Hint{d.cipher ? ' and code' : ''}</summary>
-                    <p className="small" style={{ margin: '6px 0 0' }}><strong>Hint:</strong> {d.hint}</p>
+                    <summary>{d.times?.easy ? 'Easy clue' : 'Hint'}{d.cipher ? ' and code' : ''}</summary>
+                    <p className="small" style={{ margin: '6px 0 0' }}><strong>{d.times?.easy ? 'Easy clue' : 'Hint'}:</strong> {d.hint}</p>
                     {d.cipher && <p className="small" style={{ margin: '6px 0 0' }}><strong>Code</strong> <span className="muted">(goes out 2 days before)</span>: <span className="mono">{d.cipher.text}</span></p>}
                   </details>
                 </>
@@ -245,15 +251,17 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
             )}
           </>}
 
-          {!d.ok && d.errors.length > 0 && <div className="error small">{d.errors.join(' · ')}</div>}
           {d.warnings.length > 0 && <p className="note"><strong>Worth knowing: </strong>{d.warnings.join(' · ')}</p>}
 
           {!locked && (
             <div className="row pfoot">
-              <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => { if (confirm(`Re-plan ${fmtLong(d.date)} with new places${surprised ? '' : ' and a new clue'}? Takes about a minute.`)) run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
+              <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => setReplan(true)}>
                 {busy.startsWith('Re-planning') ? busy : `Re-plan this ${n.one}`}
               </button>
               <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove {n.one}</button>
+              <ConfirmDialog open={replan} title={`Re-plan ${fmtLong(d.date)}?`} action={`Re-plan this ${n.one}`} onClose={() => setReplan(false)} onConfirm={() => { setReplan(false); run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
+                Its places{surprised ? '' : ', clue and your edits'} are replaced with new ones. It takes about a minute, and your other {n.many} stay as they are.
+              </ConfirmDialog>
             </div>
           )}
         </div>

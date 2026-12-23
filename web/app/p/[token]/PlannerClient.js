@@ -15,6 +15,8 @@ import { Feedback } from '../../../components/Memories';
 import Nudges from '../../../components/Nudges';
 import EmailLink from '../../../components/EmailLink';
 import PlanningProgress from '../../../components/PlanningProgress';
+import ConfirmDialog from '../../../components/ConfirmDialog';
+import useCopy from '../../../components/useCopy';
 import { RememberMe, forget } from '../../../components/Remember';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
@@ -23,17 +25,16 @@ const STATUS = {
   'awaiting-draft': 'Waiting for clues (development mode)', ready: 'Ready for your review', live: 'Shared',
   failed: 'Something went wrong',
 };
-const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-const t12 = (hhmm) => { if (!hhmm) return ''; const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-// One guest's personal link, with its own Copy button.
-function GuestLink({ name, url }) {
-  const [copied, setCopied] = useState(false);
+// One guest's personal link, with its own Copy button. Only the next one to send is filled.
+function GuestLink({ name, url, next, onCopied }) {
+  const { copy, copied, failed } = useCopy();
   return (
     <div className="row guest-link" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
       <strong style={{ minWidth: 84 }}>{name}</strong>
       <input readOnly value={url} aria-label={`Link for ${name}`} onFocus={(e) => e.target.select()} />
-      <button className="btn small" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); } catch {} }}>{copied ? 'Copied' : 'Copy'}</button>
+      <button className={`btn small ${next ? '' : 'ghost'}`} onClick={async () => { if (await copy(url)) onCopied(); }}>{copied ? 'Copied' : failed ? 'Blocked' : 'Copy'}</button>
     </div>
   );
 }
@@ -43,7 +44,11 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const [err, setErr] = useState('');
   const [draft, setDraft] = useState('');
   const [burst, setBurst] = useState(0);
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, failed: copyFailed } = useCopy();
+  const [sentTo, setSentTo] = useState([]);
+  const [confirming, setConfirming] = useState(''); // 'start-over' | 'delete'
+  const [show, setShow] = useState(null); // a date to open and scroll to, from the weather banner
+  const shareRef = useRef();
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -59,13 +64,19 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 
   const post = async (path, bodyText) => {
     setErr('');
-    const r = await fetch(`/api/p/${token}/${path}`, { method: 'POST', body: bodyText });
-    const j = await r.json();
-    if (!r.ok) { setErr(j.error ?? 'Something went wrong'); return null; }
-    return j;
+    try {
+      const r = await fetch(`/api/p/${token}/${path}`, { method: 'POST', body: bodyText });
+      const j = await r.json();
+      if (!r.ok) { setErr(j.error ?? 'Something went wrong'); return null; }
+      return j;
+    } catch { setErr('Could not reach the server. Check your connection and try again.'); return null; }
   };
-  const regenerate = async () => { const j = await post('generate'); if (j) setV({ ...v, status: j.status, error: null }); };
-  const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); } };
+  const regenerate = async () => { const j = await post('generate', v.status === 'ready' ? JSON.stringify({ confirm: 'start-over' }) : undefined); if (j) setV({ ...v, status: j.status, error: null }); };
+  const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); setTimeout(() => { shareRef.current?.scrollIntoView({ block: 'start' }); shareRef.current?.focus({ preventScroll: true }); }, 60); } };
+  const removeAll = async () => {
+    const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) }).catch(() => null);
+    if ((await r?.json().catch(() => null))?.ok) { forget(token); forget(v.coupleToken); window.location.href = '/?deleted=1'; } else { setConfirming(''); setToast('Could not delete. Try again.'); }
+  };
   const submitDraft = async () => { const j = await post('draft', draft); if (j) setV(j); };
   const [toast, setToast] = useState('');
   const [asking, setAsking] = useState(false);
@@ -144,24 +155,25 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         </div>
       )}
 
-      {err && <div className="error" role="alert" style={{ margin: '12px 0' }}>{err}</div>}
+      {err && v.status !== 'ready' && <div className="error" role="alert" style={{ margin: '12px 0' }}>{err}</div>}
 
       <div className="save-place"><EmailLink api={`/api/p/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device. Keep the code secret." /></div>
       {['ready', 'live'].includes(v.status) && (
         <>
           {v.status === 'live' ? (
-            <div className="card stack" style={{ marginBottom: 20 }}>
+            <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
               {v.guestLinks?.length ? <>
                 <h2>Send each person their own link</h2>
                 <p className="small muted" style={{ margin: 0 }}>Everyone sees the same clues. Whoever cracks one first opens it for the whole group, and gets the credit.</p>
-                <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} />)}</div>
+                <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} next={v.guestLinks.find((x) => !sentTo.includes(x.path))?.path === g.path} onCopied={() => setSentTo((s) => [...s, g.path])} />)}</div>
                 <p className="small muted" style={{ margin: 0 }}>Your own puzzle link: <a href={coupleUrl}>open it</a> (it doesn’t show answers).</p>
               </> : <>
               <h2>Send this to {v.names.partner || (v.surprised ? 'both of you' : 'your partner')}</h2>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
-                <button className="btn small" onClick={() => { navigator.clipboard.writeText(coupleUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</button>
+                <button className="btn small" onClick={() => copy(coupleUrl)}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
+              {(copied || copyFailed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
               </>}
               <p className="small muted" style={{ margin: 0 }}>Add to calendars. Theirs just says “somewhere secret”.</p>
               <div className="row">
@@ -174,8 +186,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
               <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} n={n} /><span className="muted small">Only {n.many} that pass go to {v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
-                <a className="btn ghost small" href={`/p/${token}/preview`}>Preview their view</a>
-                <button className="btn ghost small" onClick={regenerate}>Start over</button>
+                <button className="linkish small" onClick={() => setConfirming('start-over')}>Start over</button>
               </div>
             </div>
           )}
@@ -187,12 +198,12 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           </div>
           {weatherWarnings.length > 0 && (
             <p className="weather-banner" role="status">
-              <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => `${w.issue.text.toLowerCase()} on ${new Date(`${date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`).join('; ')}. Open the date to fix it.
+              <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => <span key={date}>{w.issue.text.toLowerCase()} on {fmtShort(date)}. <button type="button" className="linkish" onClick={() => setShow({ date, at: Date.now() })}>See options for {fmtShort(date)}</button> </span>)}
             </p>
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} />
+              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} show={show?.date === d.date ? show.at : 0} />
             ))}
           </div>
           {v.removed?.length > 0 && (
@@ -210,22 +221,21 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
-          {['ready', 'live'].includes(v.status) && !v.group && <GiftCard v={v} token={token} onView={setV} />}
-          {['ready', 'live'].includes(v.status) && <AboutUs v={v} token={token} onView={setV} />}
-          {['ready', 'live'].includes(v.status) && <PlanCard v={v} token={token} onView={setV} n={n} />}
+          {!v.group && <GiftCard v={v} token={token} onView={setV} />}
+          <AboutUs v={v} token={token} onView={setV} />
+          <PlanCard v={v} token={token} onView={setV} n={n} />
           {v.status === 'live' && v.usage?.opened > 0 && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
-          <details className="danger small" style={{ marginTop: 24 }}>
-            <summary>Delete these {n.many}</summary>
-            <p className="muted" style={{ margin: '8px 0' }}>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}. It can’t be undone.</p>
-            <button type="button" className="btn ghost small" style={{ color: '#b42318', borderColor: '#b42318' }} onClick={async () => {
-              if (!window.confirm(`Delete all of these ${n.many} for ${v.group ? 'everyone' : 'both of you'}? This can’t be undone.`)) return;
-              const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) });
-              if ((await r.json()).ok) { forget(token); forget(v.coupleToken); window.location.href = '/?deleted=1'; } else setToast('Could not delete. Try again.');
-            }}>Delete for good</button>
-          </details>
+          <p style={{ margin: '24px 0 0' }}><button type="button" className="linkish small danger-link" onClick={() => setConfirming('delete')}>Delete these {n.many}</button></p>
+          <ConfirmDialog open={confirming === 'delete'} danger title={`Delete these ${n.many}?`} action="Delete for good" onClose={() => setConfirming('')} onConfirm={removeAll}>
+            This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}. It can’t be undone.
+          </ConfirmDialog>
+          <ConfirmDialog open={confirming === 'start-over'} danger title="Start this plan over?" action="Replace my plan" onClose={() => setConfirming('')} onConfirm={async () => { setConfirming(''); await regenerate(); }}>
+            All {v.dates.length} {v.dates.length === 1 ? n.one : n.many} and every change you made are replaced with new ones. You can’t get this plan back. To change just one, open it and choose “Re-plan this {n.one}”.
+          </ConfirmDialog>
           {toast && <div className="toast" role="status">{toast}</div>}
           {v.status === 'ready' && (
             <div className="approve-bar" role="region" aria-label="Approve your plan">
+              {err && <div className="error small" role="alert">{err}</div>}
               <span className="small"><strong>{passed.length} of {v.dates.length}</strong> ready</span>
               <a className="btn ghost small" href={`/p/${token}/preview`}>Preview</a>
               <button className="btn" onClick={approve} disabled={!passed.length}>Approve and share</button>
@@ -239,8 +249,3 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
 }
 
 const webcal = (t) => (typeof window === 'undefined' ? `/cal/${t}.ics` : `webcal://${window.location.host}/cal/${t}.ics`);
-
-function linkify(text) {
-  const parts = text.split(/(https?:\/\/\S+)/g);
-  return parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">buy tickets</a> : p));
-}

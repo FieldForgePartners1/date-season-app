@@ -3,6 +3,7 @@
 // invite → time → pick → confirmed → after. Refreshing restores the stage; while one person waits
 // on the other, the page checks for changes every 15 seconds.
 import { useEffect, useState } from 'react';
+import useCopy from './useCopy';
 import { PrefsFields, usePrefs, whenText, post } from './MeetForm';
 
 const money = ([lo, hi]) => `$${lo}–${hi}`;
@@ -32,24 +33,27 @@ function useMeet(token, initial) {
   return { v, err, busy, act, setErr };
 }
 
-function Share({ v, origin }) {
+function Share({ v, origin, fresh }) {
   const url = `${origin}/m/${v.invite}`;
   const soon = (Date.parse(`${v.time.date}T12:00:00Z`) - Date.now()) / 864e5 < 6;
   const when = whenText(v.time.date, v.time.time).replace(/:00 /, ' ');
   const msg = `Free ${soon ? when.replace(/, \w+ \d+/, '') : when}? Add what works for you and Mallow will pick a place for us.`;
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, failed } = useCopy();
+  // Many desktop browsers have no share sheet. There, copying is the action, not a button that does nothing.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare(typeof navigator.share === 'function'), []);
   const share = async () => {
-    try { await navigator.share({ text: msg, url }); } catch { /* closed the sheet */ }
+    try { await navigator.share({ text: msg, url }); } catch (e) { if (e?.name !== 'AbortError') copy(`${msg} ${url}`); }
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(`${msg} ${url}`); setCopied(true); } catch {} };
   return (
     <section className="card stack" aria-labelledby="sh-h">
-      <h2 id="sh-h" style={{ margin: 0 }}>Send them this</h2>
+      <h2 id="sh-h" style={{ margin: 0 }}>{fresh ? 'Copy this into a message' : 'Not sent it yet?'}</h2>
       <p className="meet-share">{msg}<br /><span className="small muted" style={{ wordBreak: 'break-all' }}>{url}</span></p>
-      <div className="meet-actions">
-        <button className="btn" type="button" onClick={share}>Share link</button>
-        <button className="btn ghost" type="button" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>
+      <div className={canShare ? 'meet-actions' : 'row'}>
+        {canShare && <button className="btn" type="button" onClick={share}>Share link</button>}
+        <button className={`btn ${canShare ? 'ghost' : ''}`} type="button" onClick={() => copy(`${msg} ${url}`)}>{copied ? 'Copied' : 'Copy link'}</button>
       </div>
+      {(copied || failed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them. This page updates when they answer.' : 'Your browser blocked copying. Press and hold the message above to copy it.'}</p>}
       <p className="small muted" style={{ margin: 0 }}>This page is yours. Keep it to check back: it’s not the link you send.</p>
     </section>
   );
@@ -124,7 +128,7 @@ function TimeStep({ v, act, busy }) {
 function Card({ v, children }) {
   const p = v.pick;
   return (
-    <section className={`card raised stack meet-card${v.stage === 'confirmed' || v.stage === 'after' ? ' meet-done' : ''}`} aria-labelledby="pk-h">
+    <section className={`card raised stack meet-card${v.stage === 'confirmed' ? ' meet-done' : ''}`} aria-labelledby="pk-h">
       <div className="meet-status">
         {v.stage === 'pick' && <span className="pill">Pick {p.round}{p.askedBy ? ' · a new one' : ''}</span>}
         {v.stage !== 'pick' && <span className="pill ok">It’s set</span>}
@@ -179,7 +183,7 @@ function Remind({ v, act, busy }) {
       <label htmlFor="m-email" style={{ margin: 0 }}>Want a nudge after?</label>
       <div className="row" style={{ flexWrap: 'nowrap', gap: 8 }}>
         <input id="m-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
-        <button className="btn small" disabled={busy}>Remind me</button>
+        <button className="btn small ghost" disabled={busy}>Remind me</button>
       </div>
       <p className="small muted" style={{ margin: 0 }}>One email after you meet, asking how it went. Then we delete your address. They never see it.</p>
     </form>
@@ -253,7 +257,6 @@ function Longer({ v, act, busy }) {
 
 function Done({ v, act, busy, token, mailOn }) {
   const p = v.pick;
-  const after = v.stage === 'after';
   return (
     <Card v={v}>
       <p style={{ margin: 0 }}><strong>You’re both in.</strong> See you at {p.venue.name}.</p>
@@ -262,33 +265,35 @@ function Done({ v, act, busy, token, mailOn }) {
         <a className="btn ghost" href={p.directions} target="_blank" rel="noopener">Get directions</a>
       </div>
       <p className="small muted" style={{ margin: 0 }}>Meeting someone new? Tell a friend where you’ll be.</p>
-      {(v.canLonger || (v.longer && !after)) && <Longer v={v} act={act} busy={busy} />}
-      {!after && mailOn && <Remind v={v} act={act} busy={busy} />}
-      {after && (
-        <div className="stack" style={{ borderTop: '1px dashed var(--line)', paddingTop: 12 }}>
-          {v.met.me == null ? (
-            <>
-              <strong>Did you meet?</strong>
-              <div className="meet-actions">
-                <button className="btn small" disabled={busy} onClick={() => act({ action: 'met', yes: true })}>We did</button>
-                <button className="btn small ghost" disabled={busy} onClick={() => act({ action: 'met', yes: false })}>Not this time</button>
-              </div>
-            </>
-          ) : !v.survey ? (
-            <>
-              <p style={{ margin: 0 }}>{v.met.me ? 'Glad it happened.' : 'Thanks for telling us.'} One more?</p>
-              <Survey act={act} busy={busy} />
-            </>
-          ) : v.met.me ? (
-            <>
-              <strong>Thank you. That helps a lot.</strong>
-              <p className="small muted" style={{ margin: 0 }}>Want the next one planned too? Mallow can plan a whole month of dates from real places near you.</p>
-              <button className="btn" disabled={busy} onClick={async () => { const j = await act({ action: 'next' }); if (j.go) location.href = j.go; }}>Plan our next date <span className="arrow" aria-hidden="true">→</span></button>
-            </>
-          ) : <p className="small muted" style={{ margin: 0 }}>Thank you. That helps a lot. You can start a new link any time from the home page.</p>}
-        </div>
-      )}
+      {(v.canLonger || v.longer) && <Longer v={v} act={act} busy={busy} />}
+      {mailOn && <Remind v={v} act={act} busy={busy} />}
     </Card>
+  );
+}
+
+// Once the time has passed: the one question left, first. The plan itself is history, so it's one line.
+function After({ v, act, busy }) {
+  const p = v.pick;
+  return (
+    <section className="card raised stack" aria-labelledby="af-h">
+      <div>
+        <h1 id="af-h" style={{ margin: 0 }}>{v.met.me == null ? 'Did you meet?' : v.survey ? 'Thank you. That helps a lot.' : v.met.me ? 'Glad it happened.' : 'Thanks for telling us.'}</h1>
+        <p className="muted" style={{ margin: '6px 0 0' }}>{p.venue.name}, {whenText(v.time.date, v.time.time)}. <a href={p.directions} target="_blank" rel="noopener">Map</a></p>
+      </div>
+      {v.met.me == null ? (
+        <div className="meet-actions">
+          <button className="btn" disabled={busy} onClick={() => act({ action: 'met', yes: true })}>We did</button>
+          <button className="btn ghost" disabled={busy} onClick={() => act({ action: 'met', yes: false })}>Not this time</button>
+        </div>
+      ) : !v.survey ? <Survey act={act} busy={busy} />
+        : v.met.me ? (
+          <>
+            <p className="muted" style={{ margin: 0 }}>Want the next one planned too? Mallow can plan a whole month of dates from real places near you.</p>
+            <button className="btn" disabled={busy} onClick={async () => { const j = await act({ action: 'next' }); if (j.go) location.href = j.go; }}>Plan our next date <span className="arrow" aria-hidden="true">→</span></button>
+          </>
+        ) : <p className="muted" style={{ margin: 0 }}>You can <a href="/meet">start a new link</a> any time.</p>}
+      {(v.canLonger || v.longer?.agreed) && <Longer v={v} act={act} busy={busy} />}
+    </section>
   );
 }
 
@@ -336,16 +341,17 @@ export default function MeetClient({ token, initial, origin, fresh, mailOn }) {
         <>
           <section className="stack" style={{ gap: 4 }}>
             <p className="eyebrow accent" style={{ margin: 0 }}>{fresh ? 'Your link is ready' : 'Pick a spot for us'}</p>
-            <h1 style={{ margin: 0 }}>Waiting for their preferences</h1>
+            <h1 style={{ margin: 0 }}>{fresh ? 'Send them your link' : 'Waiting for their preferences'}</h1>
             <p className="muted" style={{ margin: 0 }}>For {whenText(v.time.date, v.time.time)}. Once they add theirs, Mallow picks one spot for you both.</p>
           </section>
-          <Share v={v} origin={origin} />
+          <Share v={v} origin={origin} fresh={fresh} />
         </>
       )}
       {v.role === 'b' && s === 'invite' && <Invited v={v} act={act} busy={busy} />}
       {s === 'time' && <TimeStep v={v} act={act} busy={busy} />}
       {s === 'pick' && <PickStep v={v} act={act} busy={busy} />}
-      {(s === 'confirmed' || s === 'after') && <Done v={v} act={act} busy={busy} token={token} mailOn={mailOn} />}
+      {s === 'confirmed' && <Done v={v} act={act} busy={busy} token={token} mailOn={mailOn} />}
+      {s === 'after' && <After v={v} act={act} busy={busy} />}
       {s === 'none' && <NoneStep v={v} act={act} busy={busy} />}
       {v.me && ['pick', 'none'].includes(s) && <EditMine key={JSON.stringify(v.me)} v={v} act={act} busy={busy} open={s === 'none'} />}
     </div>

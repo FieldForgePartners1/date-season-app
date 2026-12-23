@@ -63,7 +63,7 @@ export default function AskMallow({ token, open, onOpen, onClose, onView, onMood
 
   return (
     <>
-      <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog">Ask Mallow</button>
+      <button type="button" className="ask-fab" onClick={onOpen} aria-haspopup="dialog" aria-label="Ask Mallow">Ask<span>&nbsp;Mallow</span></button>
       <Sheet open={open} onClose={onClose} labelledBy="ask-h" initialFocus={box}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 id="ask-h" style={{ margin: 0 }}>Ask Mallow</h2>

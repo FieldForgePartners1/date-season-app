@@ -10,6 +10,7 @@ import Nudges from './Nudges';
 import { RememberMe } from './Remember';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
+import useCopy from './useCopy';
 import GuessOff from './GuessOff';
 import ToastMeter from './ToastMeter';
 import { GiftWrapped, GiftNote, GiftNoteFolded } from './Gift';
@@ -34,7 +35,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const [revealed, setRevealed] = useState([]);
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
-  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
+  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; const ready = initial.dates.find((d) => d.open && !d.solved && !d.unlocked && !d.over); if (ready) return `${fmtDate(ready.date).split(',')[0]}’s clue is ready. Go on, have a guess.`; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
   const [burst, setBurst] = useState(0);
   const [shake, setShake] = useState('');
   const [now, setNow] = useState(() => new Date());
@@ -87,6 +88,9 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const hold = useHold(() => !preview && token && setAsking(true));
   const mem = useMemories(token, !preview && !!token && v.opened, { theme: v.themeId, palette });
   const next = v.dates.find((d) => !d.unlocked && !d.solved) ?? v.dates.find((d) => !d.unlocked);
+  // What they came for first: tonight's or the next date, then later ones, then the ones already behind them.
+  const past = v.dates.filter((d) => d.over).reverse();
+  const ordered = [...v.dates.filter((d) => !d.over), ...past];
   if (v.gift?.sealed) return (
     <main id="main" className="wrap">
       <div className="topbar slim"><Brand theme={v.themeId} palette={palette} /></div>
@@ -108,7 +112,6 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>
           <span><b>{v.points}</b>points</span>
         </div>}
-        {v.opened && <ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} />}
         {v.opened && Object.values(v.guessTally ?? {}).some((x) => x > 0) && (
           <p className="small guess-tally">🏆 Guess-offs: {(v.players ?? []).map((p, i) => <span key={p.id}>{i ? ' · ' : ''}<b>{p.name} {v.guessTally[p.id] ?? 0}</b></span>)}</p>)}
       </header>
@@ -133,10 +136,9 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       })() : (
         <div className="stack">
           {v.gift && <GiftNoteFolded g={v.gift} />}
-          {!preview && token && <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />}
-          {!preview && token && <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>}
-          {v.dates.map((d) => (
-            <div key={d.date} className="stack" style={{ gap: 8 }}>
+          {ordered.map((d, i) => (
+            <div key={d.date} className="stack">
+            {d === past[0] && ordered.length > past.length && <h2 className="behind">Already behind you</h2>}
             <DateCard d={d} n={words(v)} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onReveal={preview && plannerToken ? () => previewTry(d.date, '', true) : null}
@@ -152,8 +154,14 @@ export default function SeasonClient({ token, initial, preview = false, backHref
                 if (g?.winners) { react('wow', g.winners.length > 1 ? 'A tie! Points all round.' : `${nm(g.winners[0])} takes it!`, 2600); setBurst((b) => b + 1); }
                 else react('think', j.view.group ? 'Locked in. Waiting on the others!' : 'Locked in. Your turn, other half!', 2000); return true; }}
               onVerdict={async (verdict) => { const j = await call('verdict', { date: d.date, verdict }); if (j?.ok) react(verdict === 'more' ? 'love' : 'think', verdict === 'more' ? 'Noted! More of that coming up.' : 'Got it. I’ll steer away from that.', 2400); }} />
+            {/* Right after the date they came for, never in front of it. */}
+            {i === 0 && !preview && token && <>
+              <Nudges token={token} pushKey={pushKey} onChange={(on) => on && react('love', "I'll tap you when it's time.", 2200)} />
+              <div className="save-place"><EmailLink api={`/api/s/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device." /></div>
+            </>}
             </div>
           ))}
+          <section className="card" aria-label="Your points"><ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} /></section>
           {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
             const j = await call('favor', payload); if (!j) return false;
             if (!j.ok) { react('oops', j.error ?? 'Hmm, try again.'); return false; }
@@ -206,7 +214,7 @@ function Ladder({ d, now, tz }) {
 
 // The answer box. Every try gets a visible result right here: right, wrong (text kept, hint offered),
 // or a problem. In preview the planner can also Reveal anyway.
-function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onReveal }) {
+function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onReveal, quiet = false }) {
   const [w, setW] = useState('');
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(null);
@@ -217,7 +225,7 @@ function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onRevea
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <label className="sr" htmlFor={label} style={{ position: 'absolute', left: -9999 }}>{label}</label>
         <input id={label} onFocus={onFocus} value={w} onChange={(e) => { setW(e.target.value); if (res?.kind !== 'ok') setRes(null); }} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} aria-describedby={`${label}-res`} aria-invalid={res?.kind === 'wrong' || undefined} />
-        <button className="btn" disabled={busy || !w.trim()}>{busy ? 'Checking…' : 'Unlock'}</button>
+        <button className={`btn ${quiet ? 'ghost' : ''}`} disabled={busy || !w.trim()}>{busy ? 'Checking…' : 'Unlock'}</button>
       </div>
       <div id={`${label}-res`} role="status" aria-live="polite" className={res ? `guess-res ${res.kind}` : 'guess-res'}>
         {res && <span>{res.text}</span>}
@@ -249,7 +257,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)}</p>
-        {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">Opens in {wait ?? 'a moment'}</span>}
+        {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">First clue in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
       {d.weather && (d.weather.text || d.weather.range) && !d.over && (
@@ -282,7 +290,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
           : d.sequence ? null
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
-        <GuessForm onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
+        <GuessForm quiet={!isNext} onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
           onHint={d.hint || d.sequence ? null : onHint}
           hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
         <Stuck d={d} tz={tz} onStuck={onStuck} />
@@ -331,21 +339,19 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
   );
 }
 
-// How toasted Mallow is: the couple's rank this month and how far to the next one.
-
 // Preview banner: stays pinned so Back to planning is always one tap away, and says plainly which link to send.
 function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz, v }) {
   const all = dates.flatMap((d) => releases(d).filter((r) => r.key !== 'place')).map((r) => r.at).filter(Boolean).sort();
   const upcoming = all.filter((t) => new Date(t) > new Date());
   const firstAt = upcoming[0] ?? null;
   const which = upcoming.length === all.length ? 'first' : 'next';
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, failed } = useCopy();
   const full = shareUrl && typeof window !== 'undefined' ? `${window.location.origin}${shareUrl}` : shareUrl;
   return (
     <div className="preview-bar" role="region" aria-label="Preview controls">
       <a className="btn ghost small" href={backHref}>← Back to planning</a>
       <span className="small"><strong>Previewing {words(v).one} day.</strong> {firstAt ? <>{v?.group ? 'The group’s' : v?.vibe === 'friends' ? 'Their' : 'Your partner’s'} {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
-        ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={async () => { try { await navigator.clipboard.writeText(full); setCopied(true); } catch {} }}>{copied ? 'Copied!' : 'Copy their link'}</button></>
+        ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={() => copy(full)}>{copied ? 'Copied!' : failed ? 'Your browser blocked copying' : 'Copy their link'}</button></>
         : surprised ? 'Their link appears on your planning page once the plan is approved.' : 'Their link appears on your planning page once you approve the plan. Don’t send this preview page: it can reveal answers.'}</span>
     </div>
   );

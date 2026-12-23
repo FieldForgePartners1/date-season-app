@@ -58,7 +58,7 @@ export default async function Home({ searchParams }) {
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <Link className="btn small top-cta" href="/start">Plan a date</Link>
+          <Link className="btn small ghost top-cta" href="/start">Plan a date</Link>
           <span className="pill pilot-pill">Private pilot</span>
         </div>
       </header>
@@ -113,7 +113,7 @@ export default async function Home({ searchParams }) {
           {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
         </ol>
         <div className="how-cta">
-          <Link className="btn" href="/start">Start planning <span className="arrow" aria-hidden="true">→</span></Link>
+          <Link className="btn" href="/start">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
           <span className="small muted">Free during the pilot · No card required · <Link href="/pricing">Prices after the pilot</Link></span>
         </div>
       </section>
@@ -142,7 +142,7 @@ export default async function Home({ searchParams }) {
 
       <section className="stamped" aria-labelledby="st-h">
         <p className="eyebrow" style={{ margin: 0 }}>Every month, a new theme</p>
-        <h2 id="st-h">Mallow dresses up. <em>You two just show up.</em></h2>
+        <h2 id="st-h">Mallow dresses up. <em>You two just enjoy it.</em></h2>
         <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
       </section>
 

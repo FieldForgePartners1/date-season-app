@@ -40,10 +40,10 @@ export default function ChecksPanel({ dates, surprised, n = { one: 'date', many:
   const confirm = [];
   for (const d of passed) {
     for (const w of d.warnings ?? []) if (!/keywords were used|bonus spots without|no easier hint|^far trip/.test(w)) { const m = w.match(SHOW); confirm.push({ date: d.date, text: plainWarning(w), show: !!m, link: m ? showtimes(m[1], d.date) : null }); }
-    if (!surprised) for (const t of planTasks({ bookingTasks: d.bookingTasks ?? [], stops: d.stops ?? [], date: d.date }).reserve) confirm.push({ date: d.date, text: `${t.label}: ${t.text}`, task: true });
+    if (!surprised) for (const t of planTasks({ bookingTasks: d.bookingTasks ?? [], stops: d.stops ?? [], date: d.date }).reserve) confirm.push({ date: d.date, id: `${t.label}: ${t.text}`, text: t.text.toLowerCase().startsWith(t.label.toLowerCase()) ? t.text : `${t.label}: ${t.text}`, task: true });
   }
   // Ticks are a memory aid for the planner, kept on this phone only.
-  const key = (c) => `mallow:done:${c.date}:${c.text.slice(0, 60)}`;
+  const key = (c) => `mallow:done:${c.date}:${(c.id ?? c.text).slice(0, 60)}`;
   const [done, setDone] = useState({});
   useEffect(() => { try { setDone(Object.fromEntries(confirm.map((c) => [key(c), localStorage.getItem(key(c)) === '1']))); } catch { /* private mode */ } }, [dates]); // eslint-disable-line react-hooks/exhaustive-deps
   const tick = (c) => { const k = key(c); const v = !done[k]; setDone((d) => ({ ...d, [k]: v })); try { v ? localStorage.setItem(k, '1') : localStorage.removeItem(k); } catch { /* ignore */ } };
