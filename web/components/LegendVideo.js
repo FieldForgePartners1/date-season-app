@@ -1,6 +1,6 @@
 'use client';
 // Homepage "The legend of Mallow": a 20-second video with its captions burned in.
-// Shows the cover with one play button; the browser's own controls appear only once it plays,
+// Shows the cover; a click anywhere on it plays (the round button is just the sign); the browser's own controls appear only once it plays,
 // so they never sit on top of the cover's caption.
 import { useRef, useState } from 'react';
 
@@ -14,8 +14,8 @@ export default function LegendVideo() {
         controls={playing} playsInline preload="none" width={1280} height={720}
         aria-label="The legend of Mallow, a 20-second animated story" />
       {!playing && (
-        <button type="button" className="legend-play" onClick={play} aria-label="Play the legend of Mallow">
-          <span aria-hidden="true">▶</span>
+        <button type="button" className="legend-cover" onClick={play} aria-label="Play the legend of Mallow">
+          <span className="legend-play" aria-hidden="true">▶</span>
         </button>
       )}
     </div>

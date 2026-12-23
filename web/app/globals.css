@@ -1004,3 +1004,22 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .price-group + .price-group { border-top: 1px solid var(--line); padding-top: 20px; }
 .plan-picks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .pick-group { display: grid; gap: 4px; }
+/* The whole cover is the play button; the round icon stays in the corner */
+.legend-cover { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: inherit; }
+.legend-cover .legend-play { display: grid; place-items: center; pointer-events: none; }
+.legend-cover:hover .legend-play { transform: scale(1.06); }
+.legend-cover:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* Big headlines: tight lines, but letters with tails (p, g, y) never run into the text below */
+h1 { line-height: 1.06; }
+/* Pick a spot: same width as the rest of the site */
+.meet { max-width: 880px; }
+/* How it works: the sticky heading owns the left column, so the button sits under the steps, never under the heading */
+@media (min-width: 860px) { .how-cta { grid-column: 2; margin-top: 0; } }
+/* Themes: four small cards in one row; two by two on phones */
+.moments { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 980px; gap: 14px; }
+@media (max-width: 760px) { .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 520px; gap: 12px; } }
+/* Mallow sits on a small tile in the corner, in the theme's colour, so it reads on any photo */
+.moment-badge { right: 8px; bottom: 8px; padding: 4px 6px 2px; border-radius: 12px; filter: none;
+  background: color-mix(in srgb, #fff 82%, var(--m-accent)); box-shadow: 0 2px 8px #0003, inset 0 0 0 1.5px color-mix(in srgb, var(--m-accent) 45%, #fff); }
+.moment-mallow, .moment-mallow .mascot { width: 34px !important; height: 40px !important; }
+@media (max-width: 560px) { .moment-mallow, .moment-mallow .mascot { width: 28px !important; height: 33px !important; } }
