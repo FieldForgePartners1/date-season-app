@@ -72,9 +72,9 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
   const shift = (n) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
 
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="stack" style={{ gap: 12 }}>
       <div>
-        <p className="field-label" style={{ marginBottom: 8 }}>1. Pick a time</p>
+        <p className="field-label" style={{ marginBottom: 6 }}>1. Pick a time</p>
         <div className="seg four slots" role="radiogroup" aria-label="Time of day for the days you tap">
           {PRESETS.map((p) => (
             <button key={p.id} type="button" role="radio" data-slot={p.id} aria-checked={usual === p.id} onClick={() => setUsual(p.id)}>
@@ -86,7 +86,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
 
       <div className="cal">
         <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan} to {max} days you’re both free</p>
-        <p className="small muted" style={{ margin: '0 0 10px' }}>Your plan has {plan} dates. Offer a spare day or two and we’ll plan the best {plan}. Tap a day again to remove it.</p>
+        {max > plan && <p className="small muted" style={{ margin: '0 0 6px' }}>Offer a spare day or two and we’ll plan the best {plan}.</p>}
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>
           <button type="button" className="cal-nav" onClick={() => shift(1)} aria-label="Later months">›</button>

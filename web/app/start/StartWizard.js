@@ -209,16 +209,6 @@ export default function StartWizard({ themes }) {
             <div className="chips" role="radiogroup" aria-labelledby="who-l">
               {BUYERS.map(([k, l]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.buyer === k} aria-pressed={f.buyer === k} onClick={() => set('buyer', f.buyer === k ? '' : k)}>{l}</button>)}
             </div></div>
-          {!f.group && <div className="field"><span className="lbl">Ages <span className="muted">(optional, helps pick places that fit)</span></span>
-            {[['planner', f.plannerName || 'You'], ['partner', f.partnerName || 'Them']].map(([k, name]) => (
-              <div key={k} className="agerow">
-                <span className="small">{name}</span>
-                <div className="chips" role="group" aria-label={`${name}: age range`}>
-                  {AGE_RANGES.map((a) => <button key={a} type="button" className="chip" aria-pressed={f.ages?.[k] === a} onClick={() => set('ages', { ...f.ages, [k]: f.ages?.[k] === a ? null : a })}>{a}</button>)}
-                </div>
-              </div>
-            ))}
-          </div>}
           <p className="muted small" style={{ margin: 0 }}>Names never go to the AI.</p>
         </>}
 
@@ -237,6 +227,10 @@ export default function StartWizard({ themes }) {
             <TagInput value={f.guests} onChange={(v) => set('guests', v)} placeholder="Add a name" max={5} maxLen={40} />
             <p className="small muted" style={{ margin: '6px 0 0' }}>Bigger groups are coming later.</p>
           </div>}
+          {!f.group && <div className="field"><span className="lbl" id="vibe-l">What kind of date?</span>
+            <div className="chips" role="radiogroup" aria-labelledby="vibe-l">
+              {[['romantic', 'Romantic'], ['playful', 'Fun and playful'], ['friends', 'Just friends']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={f.vibe === v} aria-pressed={f.vibe === v} onClick={() => set('vibe', v)}>{l}</button>)}
+            </div></div>}
           <h2 style={{ marginTop: 8 }}>Where are you?</h2>
           <div className="field">
             <label htmlFor="area">Town or city</label>
@@ -281,10 +275,22 @@ export default function StartWizard({ themes }) {
             ))}
           </div>
           {f.budget !== 'free' && <div className="field"><label>Happy to pay for</label><Chips options={SPEND} value={f.spendOn} onChange={(v) => set('spendOn', v)} /></div>}
+          <div className="pair">
           <div className="field"><label>Anything to avoid?</label><TagInput value={f.limits} onChange={(v) => set('limits', v)} placeholder="e.g. heights, seafood, crowds" /></div>
           <div className="field"><label>Inside jokes &amp; special words <span className="muted">(optional, up to 20)</span></label>
             <TagInput value={f.keywords} onChange={(v) => set('keywords', v)} placeholder="e.g. pancakes, “the tent incident”" max={20} />
             <p className="small muted" style={{ margin: '6px 0 0' }}>Press Add after each one. Mallow hides them in riddles and challenges.{f.keywords.length ? ` ${f.keywords.length} of 20.` : ''}</p></div>
+          </div>
+          {!f.group && <div className="field"><span className="lbl">Ages <span className="muted">(optional, helps pick places that fit)</span></span>
+            <div className="grid2 tight">
+              {[['planner', f.plannerName || 'You'], ['partner', f.partnerName || 'Them']].map(([k, name]) => (
+                <select key={k} aria-label={`${name}: age range`} value={f.ages?.[k] ?? ''} onChange={(e) => set('ages', { ...f.ages, [k]: e.target.value || null })}>
+                  <option value="">{name}: age</option>
+                  {AGE_RANGES.map((a) => <option key={a} value={a}>{name}: {a}</option>)}
+                </select>
+              ))}
+            </div>
+          </div>}
         </>}
 
         {S === 'Review' && tune && <>
@@ -303,15 +309,12 @@ export default function StartWizard({ themes }) {
             <div className="chips" role="radiogroup" aria-labelledby="pz-l">
               {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} aria-pressed={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
             </div></div>
-          {!f.group && <div className="field"><label>Vibe</label><div className="grid3">
-            {[['romantic', 'Romantic', 'Cozy & sweet'], ['playful', 'Playful', 'Games & laughs'], ['friends', 'Friends', 'No romance']].map(([v, t, d]) => <Choice key={v} on={f.vibe === v} onClick={() => set('vibe', v)} title={t}>{d}</Choice>)}
-          </div></div>}
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 
         {S === 'Review' && tune && <>
           <h3>Pick a theme</h3>
-          <div className="grid2">{themes.map((t) => (
+          <div className="grid2 theme-grid">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
               <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />
                 <div><strong style={{ color: t.palette.ink }}>{t.name}</strong><span className="small" style={{ color: t.palette.ink, opacity: .75 }}>{t.voice}</span></div></div>

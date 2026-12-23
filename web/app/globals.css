@@ -965,3 +965,36 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .wizard-msg { color: #A3221A; margin: 0; min-height: 0; }
 .wizard-msg:empty { display: none; }
 .wizard-nav { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+/* Signup steps 2–4: same tightening as step 1 */
+.wizard-card .seg.four { grid-template-columns: repeat(4, 1fr); }
+.wizard-card .seg.slots button { padding: 6px 2px; min-height: 52px; font-size: .875rem; }
+.wizard-card .seg.slots button span { font-size: .6875rem; }
+.wizard-card .cal { padding: 10px 12px; }
+.wizard-card .cal-title { height: 38px; line-height: 38px; }
+.wizard-card .cal-head { margin-bottom: -38px; }
+.wizard-card .cal-head .cal-nav { height: 38px; }
+.wizard-card .cal-day { max-height: 40px; }
+.wizard-card .cal-dow { padding: 2px 0; }
+.wizard-card .picked { gap: 6px; }
+.wizard-card .picked li { min-height: 40px; padding: 4px 6px 4px 12px; }
+.wizard-card .picked-time { padding: 4px 10px; }
+.wizard-card .chip { min-height: 40px; padding: 7px 13px; }
+.wizard-card h3 { margin: 6px 0 0; font-size: 1.1rem; }
+.wizard-card .theme-grid .choice { padding: 10px 12px; }
+.wizard-card .theme-grid svg { width: 56px; height: auto; }
+/* Phones: one month at a time (the arrows move through months); wider screens show two */
+@media (max-width: 619px) { .wizard-card .cal-months > div:nth-child(2) { display: none; } }
+@media (min-width: 620px) {
+  .wizard-card .picked { grid-template-columns: 1fr 1fr; }
+  .wizard-card .theme-grid { grid-template-columns: repeat(4, 1fr); }
+  .wizard-card .theme-grid .choice .row { flex-direction: column; align-items: flex-start; }
+}
+/* Signup step 3: hints sit beside the chip label, one line each */
+.wizard-card .chip.hinted { display: inline-flex; align-items: baseline; gap: 6px; padding-top: 7px; padding-bottom: 7px; }
+.wizard-card .choice > span { font-size: .875rem; }
+.wizard-card .speak { padding: 12px 14px; gap: 8px; }
+.wizard-card .speak textarea { min-height: 64px; }
+@media (max-width: 619px) { .wizard-card .theme-grid .choice .row { gap: 8px; } .wizard-card .theme-grid svg { width: 44px; } .wizard-card .theme-grid .choice span.small { display: none; } }
+@media (max-width: 619px) { .wizard-card .chip.hinted { display: inline-grid; gap: 1px; } }
+.wizard-card .pair { display: grid; gap: 12px; }
+@media (min-width: 620px) { .wizard-card .pair { grid-template-columns: 1fr 1fr; } }
