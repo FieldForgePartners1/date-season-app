@@ -86,7 +86,7 @@ export default async function Home({ searchParams }) {
           <HeroEnvelope />
           <Link className="hero-meet" href="/meet">
             <span aria-hidden="true" style={{ fontSize: '1.4rem' }}>📍</span>
-            <span><strong>First date? Let Mallow pick a spot for us</strong><span className="small muted">You each share a few preferences. Mallow picks where to meet.</span></span>
+            <span><strong>First date? Let Mallow pick the spot</strong><span className="small muted">You each share a few preferences. Mallow picks where to meet.</span></span>
             <span className="arrow" aria-hidden="true">→</span>
           </Link>
         </div>
