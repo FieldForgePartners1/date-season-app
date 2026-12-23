@@ -2,9 +2,10 @@
 // One page for both people on a "Pick a spot for us" link. What shows depends on the stage:
 // invite → time → pick → confirmed → after. Refreshing restores the stage; while one person waits
 // on the other, the page checks for changes every 15 seconds.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useCopy from './useCopy';
-import { PrefsFields, usePrefs, whenText, post } from './MeetForm';
+import MeetFun from './MeetFun';
+import { PrefsFields, usePrefs, whenText, windowText, clock, post } from './MeetForm';
 
 const money = ([lo, hi]) => `$${lo}–${hi}`;
 
@@ -36,8 +37,10 @@ function useMeet(token, initial) {
 function Share({ v, origin, fresh }) {
   const url = `${origin}/m/${v.invite}`;
   const soon = (Date.parse(`${v.time.date}T12:00:00Z`) - Date.now()) / 864e5 < 6;
-  const when = whenText(v.time.date, v.time.time).replace(/:00 /, ' ');
-  const msg = `Free ${soon ? when.replace(/, \w+ \d+/, '') : when}? Add what works for you and Mallow will pick a place for us.`;
+  const when = (v.time.starts ? windowText(v.time.date, v.time.from, v.time.until).replace(', free', ',') : whenText(v.time.date, v.time.time)).replace(/:00 /g, ' ');
+  const msg = v.time.starts
+    ? `I’m free ${soon ? when.replace(/, \w+ \d+/, '') : when}. Pick a time that works and Mallow will pick a place for us.`
+    : `Free ${soon ? when.replace(/, \w+ \d+/, '') : when}? Add what works for you and Mallow will pick a place for us.`;
   const { copy, copied, failed } = useCopy();
   // Many desktop browsers have no share sheet. There, copying is the action, not a button that does nothing.
   const [canShare, setCanShare] = useState(false);
@@ -62,20 +65,23 @@ function Share({ v, origin, fresh }) {
 function Invited({ v, act, busy }) {
   const [p, set] = usePrefs({});
   const [timeOk, setTimeOk] = useState(true);
+  const win = v.time.starts;
+  const [start, setStart] = useState(win ? null : v.time.time);
   const [counter, setCounter] = useState({ date: v.time.date, time: v.time.time });
   const who = v.them.name ?? 'They';
   return (
-    <form className="card stack" onSubmit={(e) => { e.preventDefault(); act({ action: 'prefs', ...p, timeOk, counter }); }}>
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); act({ action: 'prefs', ...p, timeOk, counter, start }); }}>
       <div className="stack" style={{ gap: 4 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>{who} wants to meet</p>
-        <h1 style={{ margin: 0 }}>{whenText(v.time.date, v.time.time)}</h1>
-        <p className="muted" style={{ margin: 0 }}>Add what works for you and Mallow picks a place for you both.</p>
+        <h1 style={{ margin: 0 }}>{win ? windowText(v.time.date, v.time.from, v.time.until) : whenText(v.time.date, v.time.time)}</h1>
+        <p className="muted" style={{ margin: 0 }}>{win ? 'Pick a start time in their window, add what works for you, and Mallow picks a place for you both.' : 'Add what works for you and Mallow picks a place for you both.'}</p>
       </div>
       <div className="field">
-        <span className="lbl" id="l-time">Does that time work?</span>
+        <span className="lbl" id="l-time">{win ? 'When should you meet?' : 'Does that time work?'}</span>
         <div className="chips" role="radiogroup" aria-labelledby="l-time">
-          <button type="button" role="radio" className="chip" aria-checked={timeOk} aria-pressed={timeOk} onClick={() => setTimeOk(true)}>That works</button>
-          <button type="button" role="radio" className="chip" aria-checked={!timeOk} aria-pressed={!timeOk} onClick={() => setTimeOk(false)}>Suggest another</button>
+          {win ? win.map((t) => <button key={t} type="button" role="radio" className="chip" aria-checked={timeOk && start === t} aria-pressed={timeOk && start === t} onClick={() => { setTimeOk(true); setStart(t); }}>{clock(t)}</button>)
+            : <button type="button" role="radio" className="chip" aria-checked={timeOk} aria-pressed={timeOk} onClick={() => setTimeOk(true)}>That works</button>}
+          <button type="button" role="radio" className="chip" aria-checked={!timeOk} aria-pressed={!timeOk} onClick={() => setTimeOk(false)}>{win ? 'None of these work' : 'Suggest another'}</button>
         </div>
         {!timeOk && (
           <div className="row" style={{ flexWrap: 'nowrap', marginTop: 10 }}>
@@ -85,7 +91,7 @@ function Invited({ v, act, busy }) {
         )}
       </div>
       <PrefsFields v={p} set={set} />
-      <button className="btn" disabled={busy}>{busy ? 'Finding a spot…' : timeOk ? 'Pick our spot' : 'Send my time'} <span className="arrow" aria-hidden="true">→</span></button>
+      <button className="btn" disabled={busy || (timeOk && !start)}>{busy ? 'Finding a spot…' : timeOk ? (start ? `Meet at ${clock(start)}: pick our spot` : 'Pick a start time first') : 'Send my time'} <span className="arrow" aria-hidden="true">→</span></button>
       <p className="small muted" style={{ margin: 0 }}>No account. Your area and budget stay private.</p>
     </form>
   );
@@ -266,6 +272,7 @@ function Done({ v, act, busy, token, mailOn }) {
       </div>
       <p className="small muted" style={{ margin: 0 }}>Meeting someone new? Tell a friend where you’ll be.</p>
       {(v.canLonger || v.longer) && <Longer v={v} act={act} busy={busy} />}
+      <MeetFun seed={`${v.time.date}|${p.venue.name}`} />
       {mailOn && <Remind v={v} act={act} busy={busy} />}
     </Card>
   );
@@ -333,16 +340,19 @@ function EditMine({ v, act, busy, open }) {
 
 export default function MeetClient({ token, initial, origin, fresh, mailOn }) {
   const { v, err, busy, act } = useMeet(token, initial);
+  // The button is often far below the message, so bring the message to the reader.
+  const errRef = useRef(null);
+  useEffect(() => { if (err) errRef.current?.scrollIntoView({ block: 'center' }); }, [err]);
   const s = v.stage;
   return (
     <div className="stack">
-      {err && <p className="pill bad" role="alert" style={{ display: 'block' }}>{err}</p>}
+      {err && <p ref={errRef} className="pill bad" role="alert" style={{ display: 'block' }}>{err}</p>}
       {v.role === 'a' && s === 'invite' && (
         <>
           <section className="stack" style={{ gap: 4 }}>
             <p className="eyebrow accent" style={{ margin: 0 }}>{fresh ? 'Your link is ready' : 'Pick a spot for us'}</p>
             <h1 style={{ margin: 0 }}>{fresh ? 'Send them your link' : 'Waiting for their preferences'}</h1>
-            <p className="muted" style={{ margin: 0 }}>For {whenText(v.time.date, v.time.time)}. Once they add theirs, Mallow picks one spot for you both.</p>
+            <p className="muted" style={{ margin: 0 }}>For {v.time.starts ? windowText(v.time.date, v.time.from, v.time.until) : whenText(v.time.date, v.time.time)}. They pick a start time, add what works for them, and Mallow picks one spot for you both.</p>
           </section>
           <Share v={v} origin={origin} fresh={fresh} />
         </>

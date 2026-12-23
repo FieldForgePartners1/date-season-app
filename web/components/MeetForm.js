@@ -14,6 +14,13 @@ export const whenText = (date, time) => {
   return `${d} at ${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'PM' : 'AM'}`;
 };
 
+export const clock = (time) => { const [h, m] = time.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h >= 12 ? 'PM' : 'AM'}`; };
+// "Friday, Jan 8, free 5 PM to 9 PM"
+export const windowText = (date, from, until) => {
+  const d = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${d}, free ${clock(from)} to ${clock(until)}`;
+};
+
 export const blankPrefs = { name: '', area: '', travel: 20, budget: 25, likes: [], noBars: false };
 
 export function Chips({ label, options, value, onChange, fmt = (x) => x }) {
