@@ -82,6 +82,24 @@ function readTime(t, tz, now = new Date()) {
   return { date: t.date, time: t.time };
 }
 
+// Person 1 offers a window ("free 5 to 9 PM"); person 2 picks a start inside it. The window must hold the full hour.
+export const WINDOW_STEP = 30;
+function readWindow(t, tz, now = new Date()) {
+  const base = readTime(t, tz, now);
+  if (base.error || !t?.until) return base;
+  if (!HHMM.test(t.until)) return { error: 'Pick when you’re free until.' };
+  if (parseHHMM(t.until) - parseHHMM(t.time) < MEET_MINUTES) return { error: `Give at least an hour between from and until.` };
+  return { ...base, until: t.until };
+}
+// Start times person 2 can choose, every 30 minutes, each leaving the full hour before the window ends.
+export function startsIn(time) {
+  if (!time?.until) return [time.time];
+  const out = [];
+  for (let x = parseHHMM(time.from ?? time.time); x + MEET_MINUTES <= parseHHMM(time.until); x += WINDOW_STEP) out.push(fmtHHMM(x));
+  return out;
+}
+const fmtHHMM = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+
 // ---------- the pick ----------
 
 export function kindsFor(a, b) {
@@ -289,8 +307,9 @@ export async function funnel() {
 export async function createMeet(input, deps = {}) {
   const got = await readPrefs(input, deps);
   if (got.error) return { error: got.error };
-  const t = readTime(input, got.prefs.tz);
+  const t = readWindow(input, got.prefs.tz);
   if (t.error) return { error: t.error };
+  if (t.until) t.from = t.time;
   const m = {
     id: randomUUID(), createdAt: new Date().toISOString(), tz: got.prefs.tz,
     tokens: { a: token(), b: token() },
@@ -323,7 +342,7 @@ export function meetView(m, role, now = new Date()) {
     role, stage: stage(m, now), tz: m.tz,
     me: ownPrefs(m.people[role]),
     them: { name: m.people[them]?.name ?? null, joined: !!m.people[them] },
-    time: { date: m.time.date, time: m.time.time, agreed: m.time.agreed, mine: m.time.by === role },
+    time: { date: m.time.date, time: m.time.time, agreed: m.time.agreed, mine: m.time.by === role, from: m.time.from ?? null, until: m.time.until ?? null, starts: m.time.until && !m.time.agreed ? startsIn(m.time) : null },
     pick: p && {
       round: p.round, venue: p.venue, kind: p.kind, kindLabel: KINDS[p.kind].label, est: p.est,
       minutes: round5(p.minutes[role]), why: p.why, checks: p.checks,
@@ -352,15 +371,23 @@ export async function meetAction(m, role, input, deps = {}) {
     const got = await readPrefs(input, deps);
     if (got.error) return { error: got.error };
     const first = !m.people[me];
-    m.people[me] = got.prefs;
+    // Check the time before saving anything, so a refused try can simply be sent again.
+    let nextTime = null;
     if (first && me === 'b') {
-      await track(m, 'prefs');
       if (input.timeOk === false) {
         const t = readTime(input.counter ?? {}, m.tz);
         if (t.error) return { error: t.error };
-        m.time = { ...t, by: 'b', agreed: false };
-      } else m.time.agreed = true;
+        nextTime = { ...t, by: 'b', agreed: false }; // their own specific time replaces the window
+      } else if (m.time.until) {
+        const start = input.start ?? m.time.from;
+        if (!startsIn(m.time).includes(start)) return { error: 'Pick a start time inside their window.' };
+        const t = readTime({ date: m.time.date, time: start }, m.tz);
+        if (t.error) return { error: t.error };
+        nextTime = { ...m.time, time: start, agreed: true };
+      } else nextTime = { ...m.time, agreed: true };
     }
+    m.people[me] = got.prefs;
+    if (nextTime) { await track(m, 'prefs'); m.time = nextTime; }
     if (ready(m)) await runPick(m, deps);
     return save();
   }

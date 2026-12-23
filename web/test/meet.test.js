@@ -196,3 +196,16 @@ test('more stops asked for late start from now, and the end time follows the las
   assert.equal(late[0].at, '7:40 PM');
   assert.equal(endMinutes({ time: { time: '18:00' }, extend: { agreed: true, stops: late } }), 160);
 });
+
+test('meet window: person 1 offers a window, person 2 picks a start inside it', async () => {
+  const day = new Date(Date.now() + 5 * 864e5).toLocaleDateString('en-CA');
+  const { startsIn } = await import('../lib/meet.js');
+  assert.ok((await createMeet({ area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '17:00', until: '17:30' }, deps)).error, 'under an hour is refused');
+  const { meet: m } = await createMeet({ area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '17:00', until: '19:00' }, deps);
+  assert.deepEqual(startsIn(m.time), ['17:00', '17:30', '18:00']);
+  assert.deepEqual(meetView(m, 'b').time.starts, ['17:00', '17:30', '18:00']);
+  assert.ok((await meetAction(m, 'b', { action: 'prefs', area: 'Spring, TX', travel: 20, budget: 25, start: '18:30' }, deps)).error, 'a start that would run past the window is refused');
+  await meetAction(m, 'b', { action: 'prefs', area: 'Spring, TX', travel: 20, budget: 25, start: '17:30' }, deps);
+  assert.equal(m.time.time, '17:30'); assert.equal(m.time.agreed, true);
+  assert.equal(meetView(m, 'a').time.starts, null);
+});
