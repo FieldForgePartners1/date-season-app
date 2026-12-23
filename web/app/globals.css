@@ -821,7 +821,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 520px) { .pstop-top .pstop-name { grid-column: 1 / -1; grid-row: 2; } .pstop-top .pstop-map { justify-self: end; } }
 
 .top-cta { white-space: nowrap; }
-.how-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 22px; }
+.how-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 @media (max-width: 560px) { .pilot-pill { display: none; } .topbar-right { gap: 10px; } .top-cta { padding-inline: 14px; } }
 
 /* Never let the reveal show through before the flip (Safari can ignore backface-visibility in nested 3D):
@@ -954,7 +954,7 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .meet-longer { border-top: 1px dashed var(--line); padding-top: 12px; }
 .meet-stops { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 /* Homepage: the legend of Mallow (video) */
-.legend { display: grid; gap: 14px; justify-items: start; }
+.legend { margin-top: 72px; display: grid; gap: 14px; justify-items: start; }
 .legend h2 { margin: 4px 0 6px; }
 .legend-video { width: 100%; max-width: 760px; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: #2B1A22; box-shadow: 0 24px 50px -30px color-mix(in srgb, var(--ink) 70%, transparent); }
 .legend-words { max-width: 760px; }
@@ -1021,7 +1021,7 @@ h1 { line-height: 1.06; }
 /* Pick a spot: same width as the rest of the site */
 .meet { max-width: 880px; }
 /* How it works: the sticky heading owns the left column, so the button sits under the steps, never under the heading */
-@media (min-width: 860px) { .how-cta { grid-column: 2; margin-top: 0; } }
+@media (min-width: 860px) { .how-cta { grid-column: 2; } }
 /* Themes: four small cards in one row; two by two on phones */
 .moments { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 980px; gap: 14px; }
 @media (max-width: 760px) { .moments { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 520px; gap: 12px; } }
@@ -1059,15 +1059,13 @@ h1 { line-height: 1.06; }
 .meet-window > label { min-width: 0; }
 .meet-window > label input { min-width: 0; flex: 1; padding-inline: 8px; }
 /* "First date?" now sits under the envelope, centred in that column */
-.stage .hero-meet { margin: 22px auto 0; width: 100%; background: color-mix(in srgb, #fff 70%, transparent); }
+.stage { display: grid; gap: 22px; }
+.stage .hero-meet { margin: 0; width: 100%; background: color-mix(in srgb, #fff 70%, transparent); }
 /* How it works: keep the wide column gap, but put the button right under the last step */
-@media (min-width: 860px) { .how { row-gap: 8px; } }
-.how-cta { margin-top: -8px; }
+@media (min-width: 860px) { .how { row-gap: 24px; } }
 .steps.big li:last-child { padding-bottom: 0; }
 /* How it works heading stays put (no sticky) */
 @media (min-width: 860px) { .how-head { position: static; } }
-@media (min-width: 860px) { .how-cta { margin-top: 16px; } }
-.how + .legend, .how ~ .legend { margin-top: 72px; }
 /* In their words: heading on the left, quotes in a card on the right */
 .story { max-width: none; display: grid; gap: 20px; align-items: center; }
 @media (min-width: 860px) { .story { grid-template-columns: .8fr 1.2fr; gap: 64px; } }
