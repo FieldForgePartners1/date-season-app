@@ -28,7 +28,7 @@ export default function QuoteCarousel({ items }) {
           <figure key={q.quote} className="quote-slide" data-on={i === at || undefined} aria-hidden={i !== at} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`}>
             {q.theme && <p className="eyebrow accent" style={{ margin: 0 }}>{q.theme}</p>}
             <blockquote className="serif">“{q.quote}”</blockquote>
-            <figcaption className="small muted">{q.who}{q.where ? `, ${q.where}` : ''}{q.month ? ` · ${q.month}` : ''}</figcaption>
+            {q.who && <figcaption className="small muted">{q.who}{q.where ? `, ${q.where}` : ''}{q.month ? ` · ${q.month}` : ''}</figcaption>}
           </figure>
         ))}
       </div>
