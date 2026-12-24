@@ -36,7 +36,7 @@ function Clamp({ children, lines = 2, className = '' }) {
   );
 }
 
-export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, canRewrite, onEdit, onDismissWeather, defaultOpen, show }) {
+export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, kept, canRewrite, onEdit, onDismissWeather, defaultOpen, show }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
   const [open, setOpen] = useState(defaultOpen);
   const [replan, setReplan] = useState(false);
@@ -108,7 +108,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               {busy && <p className="small muted" style={{ margin: '8px 0 0' }}>{busy}</p>}
             </section>
           )}
-          {!d.ok && d.errors.length > 0 && <div className="error small"><strong>Needs a fix before it can be shared.</strong> {d.errors.join(' · ')}</div>}
+          {!d.ok && d.errors.length > 0 && <div className="error small"><strong>{kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' · ')}</div>}
           {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
           {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
 
@@ -117,7 +117,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
             {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Your budget: <strong>{budgetLabel(budget)}</strong> for two, at the places.</p>}
-            {d.times && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
+            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (
               <div className="peditor">
@@ -133,15 +133,15 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               <div className="peditor">
                 <label htmlFor={`mv-${d.date}`}>New day</label>
                 <input id={`mv-${d.date}`} type="date" min={todayIso()} value={form.newDate} onChange={(e) => setForm({ newDate: e.target.value })} />
-                <p className="small muted" style={{ margin: '6px 0 0' }}>Places that are open that day are found again, and {surprised ? `the ${n.one} is re-planned` : 'you get new stops and a new clue'}. Takes about a minute.</p>
+                <p className="small muted" style={{ margin: '6px 0 0' }}>Places that are open that day are found again, and {surprised ? `the ${n.one} is re-planned` : kept ? 'you get new stops' : 'you get new stops and a new clue'}. Takes about a minute.</p>
                 <SaveCancel label="Move and re-plan" onSave={() => run({ kind: 'move', newDate: form.newDate }, 'Re-planning… about a minute')} disabled={!form.newDate} />
               </div>
             )}
           </section>
 
           {!surprised && d.teaser !== undefined && <>
-            {/* Puzzle */}
-            <section className="psec box puzzle">
+            {/* Puzzle. A kept plan has no use for it, unless its wording is what needs the fix. */}
+            {(!kept || !d.ok) && <section className="psec box puzzle">
               <div className="psec-head"><h4>The puzzle</h4>
                 <span className="row" style={{ gap: 14 }}>
                   <Edit k="puzzle" init={{ teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword }}>Edit words</Edit>
@@ -176,7 +176,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                   </details>
                 </>
               )}
-            </section>
+            </section>}
 
             {/* Stops */}
             <section className="psec box stops">
@@ -225,7 +225,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               <section className="psec box bonus">
                 <div className="psec-head"><h4>Bonus photo spots</h4></div>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                  {d.bonus.map((b, i) => <li key={i}><strong>{b.name}</strong>{b.fromYou ? ' (your pick)' : ''}: {b.text} <span className="muted">+{b.points} pts</span></li>)}
+                  {d.bonus.map((b, i) => <li key={i}><strong>{b.name}</strong>{b.fromYou ? ' (your pick)' : ''}: {b.text}{!kept && <span className="muted"> +{b.points} pts</span>}</li>)}
                 </ul>
               </section>
             )}
@@ -260,7 +260,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               </button>
               <button type="button" className="btn ghost small danger" disabled={!!busy} onClick={() => run({ kind: 'remove' }, 'Removing…')}>Remove {n.one}</button>
               <ConfirmDialog open={replan} title={`Re-plan ${fmtLong(d.date)}?`} action={`Re-plan this ${n.one}`} onClose={() => setReplan(false)} onConfirm={() => { setReplan(false); run({ kind: 'move', newDate: d.date }, 'Re-planning… about a minute'); }}>
-                Its places{surprised ? '' : ', clue and your edits'} are replaced with new ones. It takes about a minute, and your other {n.many} stay as they are.
+                Its places{surprised ? '' : kept ? ' and your edits' : ', clue and your edits'} are replaced with new ones. It takes about a minute, and your other {n.many} stay as they are.
               </ConfirmDialog>
             </div>
           )}

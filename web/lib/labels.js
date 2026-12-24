@@ -13,7 +13,6 @@ export const CLUE_STYLE = { sequence: 'Three clues', single: 'One clue' };
 export const VIBE = { romantic: 'Romantic', playful: 'Playful', friends: 'Friends' };
 export const TONE = { sweet: 'Sweet (PG)', flirty: 'Flirty (PG-13)' };
 export const PUZZLE = { riddle: 'Riddles', wordsearch: 'Word searches', crossword: 'Mini crosswords', mix: 'A mix of riddles, word searches and crosswords' };
-export const MODE = { A: 'You plan; they’re surprised', B: 'Surprise us both' };
 
 // Groups and the Friends vibe go on adventures; couples go on dates. One switch for every label.
 const DATE_WORDS = { one: 'date', many: 'dates', One: 'Date', Many: 'Dates' };

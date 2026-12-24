@@ -143,5 +143,5 @@ export async function signupStats() {
   const ids = await store.flagged('signups');
   const seasons = (await Promise.all(ids.map((id) => store.get(id).catch(() => null)))).filter(Boolean);
   const count = (pick) => seasons.reduce((m, s) => { const k = pick(s) ?? 'no answer'; m[k] = (m[k] ?? 0) + 1; return m; }, {});
-  return { total: seasons.length, buyer: count((s) => s.profile?.buyer), mode: count((s) => (s.profile?.mode === 'B' ? 'both surprised' : 'one plans')), vibe: count((s) => s.profile?.vibe) };
+  return { total: seasons.length, buyer: count((s) => s.profile?.buyer), mode: count((s) => (s.profile?.mode === 'B' ? 'both surprised' : s.kept ? 'one plans, keeps it private' : 'one plans')), vibe: count((s) => s.profile?.vibe) };
 }

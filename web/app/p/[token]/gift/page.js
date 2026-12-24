@@ -11,7 +11,7 @@ export const metadata = { title: 'Gift card · Mallow', robots: { index: false }
 
 export default async function GiftPrint({ params }) {
   const s = await byPlannerToken((await params).token);
-  if (!s || s.status !== 'live' || !s.gift) notFound();
+  if (!s || s.status !== 'live' || s.kept || !s.gift) notFound();
   const h = await headers();
   const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`;
   const url = `${origin}/s/${s.coupleToken}`;

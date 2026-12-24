@@ -41,22 +41,25 @@ function Share({ v, origin, fresh }) {
   const msg = v.time.starts
     ? `I’m free ${soon ? when.replace(/, \w+ \d+/, '') : when}. Pick a time that works and Mallow will pick a place for us.`
     : `Free ${soon ? when.replace(/, \w+ \d+/, '') : when}? Add what works for you and Mallow will pick a place for us.`;
-  const { copy, copied, failed } = useCopy();
+  const { copy, copied, failed } = useCopy(); // the link on its own
+  const whole = useCopy(); // the message with the link in it
+  const linkRef = useRef(null), msgRef = useRef(null);
   // Many desktop browsers have no share sheet. There, copying is the action, not a button that does nothing.
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare(typeof navigator.share === 'function'), []);
   const share = async () => {
-    try { await navigator.share({ text: msg, url }); } catch (e) { if (e?.name !== 'AbortError') copy(`${msg} ${url}`); }
+    try { await navigator.share({ text: msg, url }); } catch (e) { if (e?.name !== 'AbortError') whole.copy(`${msg} ${url}`, msgRef.current); }
   };
   return (
     <section className="card stack" aria-labelledby="sh-h">
-      <h2 id="sh-h" style={{ margin: 0 }}>{fresh ? 'Copy this into a message' : 'Not sent it yet?'}</h2>
-      <p className="meet-share">{msg}<br /><span className="small muted" style={{ wordBreak: 'break-all' }}>{url}</span></p>
+      <h2 id="sh-h" style={{ margin: 0 }}>{fresh ? 'Send this to them' : 'Not sent it yet?'}</h2>
+      <p ref={msgRef} className="meet-share">{msg}<br /><span ref={linkRef} className="small muted" style={{ wordBreak: 'break-all' }}>{url}</span></p>
       <div className={canShare ? 'meet-actions' : 'row'}>
         {canShare && <button className="btn" type="button" onClick={share}>Share link</button>}
-        <button className={`btn ${canShare ? 'ghost' : ''}`} type="button" onClick={() => copy(`${msg} ${url}`)}>{copied ? 'Copied' : 'Copy link'}</button>
+        <button className={`btn ${canShare ? 'ghost' : ''}`} type="button" onClick={() => copy(url, linkRef.current)}>{copied ? 'Link copied' : 'Copy link'}</button>
       </div>
-      {(copied || failed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them. This page updates when they answer.' : 'Your browser blocked copying. Press and hold the message above to copy it.'}</p>}
+      <button className="linkish small" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => whole.copy(`${msg} ${url}`, msgRef.current)}>{whole.copied ? 'Message copied' : 'Copy the whole message'}</button>
+      {(copied || failed || whole.copied || whole.failed) && <p className="small" role="status">{copied || whole.copied ? 'Copied. Paste it into a message to them. This page updates when they answer.' : 'Your browser blocked copying. It’s highlighted above: copy it from there.'}</p>}
       <p className="small muted" style={{ margin: 0 }}>This page is yours. Keep it to check back: it’s not the link you send.</p>
     </section>
   );

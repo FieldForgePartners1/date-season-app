@@ -637,3 +637,41 @@ test('feedback: the friend answer is quotable, the "to fix" note stays private',
   assert.equal(f.quote.approved, false, 'nothing shows until the developer approves it');
   assert.ok((await addFeedback({ id: 'fb2-' + Date.now(), feedback: [] }, 'couple', { fix: 'Only a fix note.' })).ok, 'a fix note alone is enough to send');
 });
+
+test('keep it to myself: the partner has no way in, and nothing they might see names Mallow', async () => {
+  const { approve, updateSettings, byCoupleToken, calendarFor } = await import('../lib/seasons.js');
+  const { dueReminders, plannerReminders } = await import('../lib/reminders.js');
+  const { lockedReason } = await import('../lib/edits.js');
+  const s = editable(); s.id = 'keep1'; s.plannerToken = 'pk'; s.coupleToken = 'ck'; s.profile.id = 'keep1';
+  s.draft.dates[0].bookingTasks = ['Book Secret Bistro'];
+  assert.equal(plannerView(s).canKeep, true);
+  assert.equal((await updateSettings(s, { keep: true })).ok, true);
+  await approve(s);
+  const v = plannerView(s);
+  assert.equal(v.kept, true); assert.equal(v.coupleToken, null); assert.equal(v.toast, null);
+  assert.ok(!JSON.stringify(v).includes('"ck"'));
+  assert.equal(await byCoupleToken('ck'), null);
+  const day = [{ date: '2027-01-02', start: '18:00', end: '22:00' }];
+  assert.equal(dueReminders(s, day, after).length, 0);
+  assert.ok(plannerReminders(s, {}, new Date('2026-12-28T16:01:00Z')).some((r) => r.kind === 'book')); // the planner still gets theirs
+  assert.equal(lockedReason(s, '2027-01-02', after), null); // no clue went out, so it can still change
+  const ics = calendarFor(s, 'planner');
+  assert.ok(ics.includes('Secret Bistro') && ics.includes('SUMMARY:Our date'));
+  for (const w of [/mallow/i, /clue/i, /locked/i, /tease/i]) assert.ok(!w.test(ics), String(w));
+  // Changing their mind turns the link on.
+  assert.equal((await updateSettings(s, { keep: false })).ok, true);
+  assert.equal(plannerView(s).coupleToken, 'ck');
+  assert.equal((await byCoupleToken('ck')).id, 'keep1');
+  assert.equal(dueReminders(s, day, after).length > 0, true);
+});
+
+test('keep it to myself: refused once they are part of it, for groups, gifts and shared surprises', async () => {
+  const { updateSettings } = await import('../lib/seasons.js');
+  const refused = async (change) => { const s = editable(); change(s); return (await updateSettings(s, { keep: true })).ok === false && !s.kept; };
+  assert.ok(await refused((s) => { s.status = 'live'; s.progress.opened = true; }));
+  assert.ok(await refused((s) => { s.profile.mode = 'B'; }));
+  assert.ok(await refused((s) => { s.profile.party = { kind: 'group', size: 4 }; s.guests = [{ key: 'a', name: 'A' }]; }));
+  assert.ok(await refused((s) => { s.gift = { to: 'Sam' }; }));
+  const kept = editable(); await updateSettings(kept, { keep: true });
+  assert.equal((await updateSettings(kept, { gift: { to: 'Sam' } })).ok, false);
+});

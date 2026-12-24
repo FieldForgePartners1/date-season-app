@@ -6,7 +6,7 @@ import Brand from '../../components/Brand';
 import Mascot from '../../components/Mascot';
 import ThemeVars from '../../components/ThemeVars';
 import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
-import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, MODE, PUZZLE } from '../../lib/labels';
+import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, PUZZLE } from '../../lib/labels';
 import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
 
@@ -35,9 +35,9 @@ const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We dec
 
 // Homepage cards: /start?for=... fills in what the card already told us. Anything here can still be changed.
 const FOR = {
-  surprise: { mode: 'A', buyer: 'me-for-partner', planCount: 1, group: false },
-  night: { mode: 'A', buyer: '', planCount: PLAN_DATES, group: false },
-  friends: { mode: 'A', buyer: 'friends', planCount: 1, group: true, vibe: 'friends' },
+  surprise: { mode: 'A', keep: false, buyer: 'me-for-partner', planCount: 1, group: false },
+  night: { mode: 'A', keep: false, buyer: '', planCount: PLAN_DATES, group: false },
+  friends: { mode: 'A', keep: false, buyer: 'friends', planCount: 1, group: true, vibe: 'friends' },
 };
 
 function Choice({ on, onClick, title, children }) {
@@ -88,7 +88,7 @@ export default function StartWizard({ themes }) {
   const [place, setPlace] = useState(null);
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
-    mode: 'A', plannerName: '', partnerName: '', buyer: '', group: false, guests: [],
+    mode: 'A', keep: false, plannerName: '', partnerName: '', buyer: '', group: false, guests: [],
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: false, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
@@ -114,7 +114,7 @@ export default function StartWizard({ themes }) {
       const want = new URLSearchParams(window.location.search).get('dates');
       if (want === '1' || want === '4' || want === 'month') setF((x) => ({ ...x, planCount: want === 'month' ? PLAN_DATES : Number(want) }));
       // /start?gift=1: a present. The planner page opens the gift card (note, opening day, printable card).
-      if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', buyer: 'gift' }));
+      if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', keep: false, buyer: 'gift' }));
       const why = FOR[new URLSearchParams(window.location.search).get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
@@ -154,11 +154,12 @@ export default function StartWizard({ themes }) {
     step >= 1 && f.dayTrip && farDates > f.farTripsPerMonth && `You marked ${farDates} day trips but allowed ${f.farTripsPerMonth}.`,
   ].filter(Boolean);
   const canNext = blockers.length === 0;
+  const keep = f.keep && f.mode === 'A' && !f.group; // a group always gets links
 
   async function submit() {
     setBusy(true); setErrors([]);
     const payload = {
-      ...f,
+      ...f, keep,
       farMinutes: f.dayTrip ? f.farMinutes : f.travelMinutes,
       farTripsPerMonth: f.dayTrip ? f.farTripsPerMonth : 0,
       dates: f.dates.map((d) => ({ ...d, farOk: f.dayTrip && d.farOk })),
@@ -199,25 +200,26 @@ export default function StartWizard({ themes }) {
 
       <div className="card stack wizard-card">
         {S === 'Review' && <>
-          <h2>Ready?</h2>
+          <h2 id="sees-l">Who sees the plan?</h2>
+          <div className="stack" role="group" aria-labelledby="sees-l" style={{ gap: 10 }}>
+            <Choice on={f.mode === 'A' && !keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: false }))} title={f.group ? 'Send everyone a link' : 'Send them a link'}>You see the plan. {f.group ? 'They each get a link with' : 'They get'} clues to solve.</Choice>
+            {!f.group && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
+            <Choice on={f.mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={f.group ? 'Surprise us all' : 'Surprise us both'}>{f.group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>
+          </div>
+          <h3>Your plan</h3>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {f.group && <li>A group adventure for {f.guests.length + 1}: you, {f.guests.join(', ')}. Everyone gets their own link.</li>}
-            <li>{MODE[f.mode]}{f.mode === 'B' ? ' (free, no bookings)' : ''}.</li>
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} date${f.dates.length === 1 ? '' : 's'}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
             <li>Budget: {budgetLabel(f.budget)} {f.group ? 'per person' : 'for two'}, per {f.group ? 'adventure' : 'date'}{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
-            <li>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. {f.group ? '' : <>Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. </>} Theme: {theme.name}.</li>
+            <li>{!keep && <>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. </>}{f.group ? '' : <>Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. </>} Theme: {theme.name}.</li>
           </ul>
           <p className="muted small">Takes about 2 minutes.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
         </>}
-        {S === 'Review' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} aria-expanded={tune} onClick={() => setTune(!tune)}>{tune ? 'Hide fine-tuning' : 'Fine-tune (optional): who plans, puzzles, vibe, theme'}</button>}
+        {S === 'Review' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} aria-expanded={tune} onClick={() => setTune(!tune)}>{tune ? 'Hide fine-tuning' : `Fine-tune (optional): names, ${keep ? 'interests' : 'puzzles'}, theme`}</button>}
         {S === 'Review' && tune && <>
           <h3>Who is this for?</h3>
-          <div className="grid2 tight">
-            <Choice on={f.mode === 'A'} onClick={() => set('mode', 'A')} title="I'm planning">You see the plan. They get the clues.</Choice>
-            <Choice on={f.mode === 'B'} onClick={() => set('mode', 'B')} title="Surprise us both">Neither of you sees the plan ahead. Free places only, so there’s nothing to book.</Choice>
-          </div>
           <div className="grid2">
             <div><label htmlFor="pn">Your name <span className="muted">(optional)</span></label><input id="pn" value={f.plannerName} maxLength={40} onChange={(e) => set('plannerName', e.target.value)} /></div>
             <div><label htmlFor="qn">Their name <span className="muted">(optional)</span></label><input id="qn" placeholder="Partner or friend" value={f.partnerName} maxLength={40} onChange={(e) => set('partnerName', e.target.value)} /></div>
@@ -316,7 +318,7 @@ export default function StartWizard({ themes }) {
           {f.about && <p className="note small" style={{ margin: 0 }}>{f.about} <button type="button" className="linkish" onClick={() => set('about', '')}>Remove</button></p>}
           <div className="field"><label>You both enjoy</label><Chips options={INTERESTS.map((i) => [i, i[0].toUpperCase() + i.slice(1)])} value={f.interests} onChange={(v) => set('interests', v)} /></div>
           <div className="field"><label>Bonus photo spots <span className="muted small">(optional, extra points)</span></label><TagInput value={f.bonusSpots ?? []} onChange={(v) => set('bonusSpots', v)} max={6} maxLen={80} placeholder="e.g. You Are Loved bench" /></div>
-          <div className="field"><label>Puzzle difficulty</label><div className="grid3">
+          {!keep && <><div className="field"><label>Puzzle difficulty</label><div className="grid3">
             {[['easy', 'Easy', 'Under a minute'], ['cryptic', 'Cryptic', 'A riddle'], ['hard', 'Hard', 'Ciphers & anagrams']].map(([v, t, d]) => <Choice key={v} on={f.difficulty === v} onClick={() => set('difficulty', v)} title={t}>{d}</Choice>)}
           </div></div>
           <div className="field"><label>How clues arrive</label><div className="grid2 tight">
@@ -326,6 +328,7 @@ export default function StartWizard({ themes }) {
             <div className="chips" role="radiogroup" aria-labelledby="pz-l">
               {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} aria-pressed={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
             </div></div>
+          </>}
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 
