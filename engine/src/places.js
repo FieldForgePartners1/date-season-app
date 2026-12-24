@@ -80,14 +80,22 @@ export async function geocode(query, { fetchImpl } = {}) {
   };
   let pick = null;
   if (zip) pick = (await find(zip))[0];
-  else for (const text of spellings(name)) {
-    const inState = (await find(text)).filter((r) => stateOf(r.admin1) === state || (state === US_STATES.DC && /^washington,? d\.?c/i.test(r.admin1 ?? '')));
+  else {
     const want = plain(name);
     const biggest = (list) => list.reduce((a, b) => (!a || (b.population ?? 0) > (a.population ?? 0) ? b : a), null);
-    pick = biggest(inState.filter((r) => plain(r.name) === want))
-      // "Hilton Head" is Hilton Head Island and "NYC" is New York, but "Spring" is not Springfield.
-      ?? inState.find((r) => plain(r.name).startsWith(`${want} `) || !plain(r.name).startsWith(want));
-    if (pick) break;
+    const inState = (r) => stateOf(r.admin1) === state || (state === US_STATES.DC && /^washington,? d\.?c/i.test(r.admin1 ?? ''));
+    // Towns only: the map data also has zoos, airports and creeks.
+    const isTown = (r) => !r.feature_code || r.feature_code.startsWith('PPL');
+    const seen = [];
+    for (const text of spellings(name)) {
+      seen.push(...(await find(text)).filter((r) => inState(r) && isTown(r)));
+      pick = biggest(seen.filter((r) => plain(r.name) === want));
+      if (pick) break;
+    }
+    // Near misses that are the same place: "Hilton Head" is Hilton Head Island, "NYC" is New York. A small
+    // town that only matches by some old name isn't: "Spring, MO" is neither Springfield nor Palmyra.
+    pick ??= biggest(seen.filter((r) => plain(r.name).startsWith(`${want} `) && /^(island|city|beach|village|town|township|borough|dc)$/.test(plain(r.name).slice(want.length + 1))))
+      ?? biggest(seen.filter((r) => !plain(r.name).startsWith(want) && (r.population ?? 0) >= 100000));
   }
   if (!pick) return null;
   return {

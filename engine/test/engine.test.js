@@ -274,11 +274,16 @@ test('a place needs its state (or a ZIP), and never lands in another state', asy
   assert.deepEqual(parsePlace('New York, NY'), { name: 'New York', state: 'New York' });
   for (const q of ['Spring', 'New York', 'Kansas City', 'Spring, ZZ', '']) assert.equal(needsState(q), true, q);
   const us = (name, admin1, population) => ({ name, admin1, population, country_code: 'US', latitude: 1, longitude: 1, timezone: 'America/Chicago' });
-  const results = [us('Springfield', 'Missouri', 170000), us('Spring', 'Texas', 54000), us('Spring', 'Texas', 90), us('Foley', 'Minnesota', 2600), us('Hilton Head Island', 'South Carolina', 39000)];
+  const results = [us('Springfield', 'Missouri', 170000), us('Spring', 'Texas', 54000), us('Spring', 'Texas', 90), us('Foley', 'Minnesota', 2600), us('Hilton Head Island', 'South Carolina', 39000),
+    us('Palmyra', 'Missouri', 3600), { ...us('Saint Louis Zoo', 'Missouri', 0), feature_code: 'ZOO' }, us('Saint Louis Park', 'Missouri', 50000), us('St. Louis', 'Missouri', 300000), us('New York', 'New York', 8000000), us('Washington D.C.', 'District of Columbia', 600000)];
   const at = (q) => geocodeDirect(q, { fetchImpl: fakeFetch({ results }) });
   assert.equal((await at('Spring TX')).population, 54000);
   assert.equal(await at('Spring'), null);
-  assert.equal(await at('Spring, MO'), null, 'not Springfield');
+  const spring = results.filter((r) => /^Spring|Palmyra/.test(r.name)); // what a search for "Spring" returns
+  assert.equal(await geocodeDirect('Spring, MO', { fetchImpl: fakeFetch({ results: spring }) }), null, 'not Springfield, and not Palmyra, once called Spring something');
+  assert.equal((await at('Saint Louis, MO')).label, 'St. Louis, Missouri');
+  assert.equal((await at('NYC, NY')).label, 'New York, New York');
+  assert.equal((await at('Washington DC')).label, 'Washington D.C., District of Columbia');
   assert.equal(await at('Foley, WA'), null, 'not Minnesota');
   assert.equal((await at('Hilton Head, SC')).label, 'Hilton Head Island, South Carolina');
 });
