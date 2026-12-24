@@ -10,17 +10,21 @@ import { searchListings } from '@date-season/engine/dfs';
 import { travelMinutes, radiusKm, haversineKm } from '@date-season/engine/geo';
 import { openOverlap, hoursSummary, fmt as fmtMin, parseHHMM } from '@date-season/engine/hours';
 import { forbiddenReason, MIN_RATING } from '@date-season/engine/rules';
+import { fitScore, isQuick, looksUpscale, neverADate, moodWords, sayName } from './venueFit.js';
 import { localAt, shiftDays } from './schedule.js';
 import { notifyDeveloper } from './mail.js';
 import { meetStore } from './meetStore.js';
 import { store } from './store.js';
 
 export const KINDS = {
-  coffee: { label: 'Coffee or tea', ids: ['coffee_shop', 'tea_house'], spend: [5, 12], noun: 'coffee spot' },
-  sweet: { label: 'Something sweet', ids: ['dessert_shop', 'bakery'], spend: [5, 12], noun: 'dessert spot' },
-  food: { label: 'Casual food', ids: ['mexican_restaurant', 'pizza_restaurant', 'american_restaurant'], spend: [12, 25], noun: 'casual restaurant' },
+  coffee: { label: 'Coffee or tea', ids: ['coffee_shop', 'tea_house', 'cafe'], spend: [5, 12], noun: 'coffee spot' },
+  sweet: { label: 'Something sweet', ids: ['dessert_shop', 'bakery', 'ice_cream_shop', 'creperie'], spend: [5, 12], noun: 'dessert spot' },
+  food: { label: 'Casual food', ids: ['mexican_restaurant', 'italian_restaurant', 'mediterranean_restaurant', 'thai_restaurant', 'american_restaurant', 'pizza_restaurant'], spend: [12, 25], noun: 'casual restaurant' },
   drinks: { label: 'Drinks', ids: ['wine_bar', 'cocktail_bar'], spend: [15, 30], noun: 'bar', drinks: true },
 };
+// The kind a place belongs to is its main category. Some listings only carry its name, not its id.
+const mainCategory = (v) => v.categoryIds?.[0] ?? String(v.category ?? '').toLowerCase().replace(/ /g, '_');
+const toVenue = (v, kind) => ({ id: v.id, kind, name: v.name, category: v.category, categoryIds: [mainCategory(v)], address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, priceLevel: v.priceLevel, timetable: v.timetable, lastUpdated: v.lastUpdated, mapsUrl: v.mapsUrl, topics: v.topics, tags: v.tags });
 const OPEN_TO_ANYTHING = ['coffee', 'sweet', 'food'];
 // Google's price level, per person. Coffee and dessert at "inexpensive" or unlisted use their own range.
 const PRICE = { inexpensive: [8, 15], moderate: [15, 25], expensive: [30, 50], very_expensive: [50, 100] };
@@ -41,7 +45,7 @@ export function canLonger(m, now = new Date()) {
 }
 export const endMinutes = (m) => (m.extend?.agreed && m.extend.stops.length ? m.extend.stops.at(-1).start + STOP_MINUTES - parseHHMM(m.time.time) : MEET_MINUTES);
 export const MAX_PICKS = 6;
-const DAILY_SEARCHES = 300; // a free, no-account link: cap the paid venue searches per day
+const DAILY_SEARCHES = 160; // a free, no-account link: cap the paid venue searches per day
 
 const clip = (s, n) => String(s ?? '').trim().slice(0, n);
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -120,7 +124,7 @@ export function estimate(kind, priceLevel) {
 }
 
 // Pure: choose the best venue in a pool for both people. Returns { pick } or { none: reason }.
-export function choose(pool, a, b, time, { exclude = [], now = new Date() } = {}) {
+export function choose(pool, a, b, time, { exclude = [], after = null, now = new Date() } = {}) {
   const { kinds, shared, drinksOk } = kindsFor(a, b);
   const solo = !!b.standIn; // say "your budget", and only compare trips we know about
   if (!kinds.length) return { none: 'kinds' };
@@ -128,44 +132,51 @@ export function choose(pool, a, b, time, { exclude = [], now = new Date() } = {}
   const ceiling = Math.min(a.budget, b.budget);
   const minVotes = a.areaType === 'small-town' || b.areaType === 'small-town' ? 15 : 40;
   const tally = { travel: 0, budget: 0, hours: 0, quality: 0 };
-  let best = null;
+  let best = null, change = null; // change: the best place that's a different kind from the last pick
   for (const v of pool) {
     if (!kinds.includes(v.kind) || exclude.includes(v.id)) continue;
     if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
-    if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes) { tally.quality++; continue; }
+    if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes || neverADate(v)) { tally.quality++; continue; }
     if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) { tally.quality++; continue; }
     const ta = travelMinutes(a.area, v), tb = travelMinutes(b.area, v);
     if (ta > a.travel || tb > b.travel) { tally.travel++; continue; }
-    const est = estimate(v.kind, v.priceLevel);
+    const est = estimate(v.kind, v.priceLevel ?? (looksUpscale(v) ? 'expensive' : null));
     if (est[1] > ceiling) { tally.budget++; continue; }
     const overlap = openOverlap(v.timetable, time.date, start, end);
     if (overlap === null || overlap < MEET_MINUTES) { tally.hours++; continue; }
     // Past ~1,000 reviews, more reviews stop counting: a fair trip for both matters more on a first meet.
-    const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.06 * Math.max(ta, tb) - 0.06 * Math.abs(ta - tb);
+    const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.06 * Math.max(ta, tb) - 0.06 * Math.abs(ta - tb)
+      + fitScore(v, time.date) - (after?.category && after.category === v.category ? 0.6 : 0);
     if (!best || score > best.score) best = { v, ta, tb, est, score };
+    if (after && v.kind !== after.kind && !isQuick(v) && (!change || score > change.score)) change = { v, ta, tb, est, score };
   }
   if (!best) {
     const top = Object.entries(tally).sort((x, y) => y[1] - x[1])[0];
     return { none: top[1] ? top[0] : 'empty' };
   }
-  const { v, ta, tb, est } = best;
+  const { v, ta, tb, est } = change ?? best;
+  const mood = moodWords(v);
   const close = v.timetable?.[new Date(`${time.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toLowerCase()]
     ?.map((s) => (s.close.hour * 60 + s.close.minute) || 1440).find((c) => c >= end);
+  // Without a listed price, a restaurant or bar's cost is our guess: say so instead of promising it fits.
+  const priced = !!v.priceLevel || v.kind === 'coffee' || v.kind === 'sweet';
   const why = [
     `${v.rating.toFixed(1)}★ from ${v.votes.toLocaleString('en-US')} reviews`,
-    close ? `open until ${fmtMin(close % 1440)} that night` : 'open the whole time you’ll be there',
+    close ? `open until ${fmtMin(close % 1440)} that ${start >= 17 * 60 ? 'night' : 'day'}` : 'open the whole time you’ll be there',
     (!solo || b.townKnown) && Math.abs(ta - tb) <= 6 ? 'about the same trip for both of you' : null,
-    solo ? 'and it fits your budget' : 'and it fits both budgets',
+    priced && (solo ? 'it fits your budget' : 'it fits both budgets'),
   ].filter(Boolean);
+  if (why.length > 1) why.push(`and ${why.pop()}`);
   const checks = [];
   if (v.kind === 'food' && (start >= 17 * 60 || v.priceLevel === 'expensive')) checks.push('Dinner time can get busy. Worth calling ahead to ask about a table.');
+  if (!priced) checks.push('Google doesn’t list a price here, so the spend is a typical range. Look at the menu first.');
   if (!shared) checks.push('You two picked different things, so this one is a bit of both lists.');
   checks.push('Hours come from Google Maps. A quick check before you go never hurts.');
   return {
     pick: {
       venue: { id: v.id, name: v.name, category: v.category, address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, mapsUrl: v.mapsUrl, hoursThatDay: hoursSummary(v.timetable, time.date) },
       kind: v.kind, est, minutes: { a: ta, b: tb },
-      why: `A well-loved ${KINDS[v.kind].noun}: ${why.join(', ')}.`,
+      why: `A well-loved ${KINDS[v.kind].noun}: ${why.join(', ')}.${mood.length ? ` Reviewers bring up ${mood.join(' and ')}.` : ''}`,
       checks,
     },
   };
@@ -188,15 +199,15 @@ export function chooseMore(pool, first, a, b, time, { now = new Date(), from = 0
       if (ids.includes(v.id) || used.includes(v.kind)) continue;
       if (KINDS[v.kind].drinks && !drinksOk) continue;
       if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
-      if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes) continue;
+      if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes || neverADate(v)) continue;
       if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) continue;
       const km = haversineKm(prev, v);
       if (km > HOP_KM) continue;
-      const est = estimate(v.kind, v.priceLevel);
+      const est = estimate(v.kind, v.priceLevel ?? (looksUpscale(v) ? 'expensive' : null));
       if (est[1] > ceiling) continue;
       const overlap = openOverlap(v.timetable, time.date, start, end);
       if (overlap === null || overlap < STOP_MINUTES) continue;
-      const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.4 * km;
+      const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.4 * km + fitScore(v, time.date);
       if (!best || score > best.score) best = { v, km, est, score };
     }
     if (!best) break;
@@ -211,6 +222,13 @@ export function chooseMore(pool, first, a, b, time, { now = new Date(), from = 0
   return stops;
 }
 
+function addTo(venues, items, kind) {
+  for (const v of items) {
+    if (!v.id || v.lat == null || v.closed || venues.some((x) => x.id === v.id)) continue;
+    if (KINDS[kind].ids.includes(mainCategory(v))) venues.push(toVenue(v, kind)); // the main category has to fit
+  }
+}
+
 // The add-on searches every kind of place around the first spot, once per first spot.
 async function morePoolFor(m, { search = searchListings } = {}) {
   const v = m.pick.venue;
@@ -222,14 +240,9 @@ async function morePoolFor(m, { search = searchListings } = {}) {
   const have = new Set(venues.map((x) => x.kind));
   for (const kind of Object.keys(KINDS)) {
     if (have.has(kind)) continue;
-    for (const category of KINDS[kind].ids) {
-      const items = await search({ category, lat: v.lat, lng: v.lng, radiusKm: 3, limit: 30 });
-      await store.flag(`meet-search-${day}`, `${m.id}-more-${category}`).catch(() => {});
-      for (const x of items) {
-        if (!x.id || x.lat == null || venues.some((y) => y.id === x.id) || !KINDS[kind].ids.includes(x.categoryIds?.[0])) continue;
-        venues.push({ id: x.id, kind, name: x.name, category: x.category, categoryIds: x.categoryIds, address: x.address, lat: x.lat, lng: x.lng, rating: x.rating, votes: x.votes, priceLevel: x.priceLevel, timetable: x.timetable, lastUpdated: x.lastUpdated, mapsUrl: x.mapsUrl });
-      }
-    }
+    const items = await search({ primary: KINDS[kind].ids, minRating: MIN_RATING, lat: v.lat, lng: v.lng, radiusKm: 3, limit: 40 });
+    await store.flag(`meet-search-${day}`, `${m.id}-more-${kind}`).catch(() => {});
+    addTo(venues, items, kind);
   }
   m.morePool = { key: v.id, venues };
   return { pool: venues };
@@ -244,33 +257,27 @@ async function poolFor(m, { search = searchListings } = {}) {
   if (d > ra + rb) return { none: 'apart' };
   const center = { lat: (a.area.lat + b.area.lat) / 2, lng: (a.area.lng + b.area.lng) / 2 };
   const radius = Math.min(40, Math.ceil(d / 2 + Math.min(ra, rb)));
-  const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)},${radius},${kinds.join('+')}`;
+  const key = `v2,${center.lat.toFixed(3)},${center.lng.toFixed(3)},${radius},${kinds.join('+')}`;
   if (m.pool?.key === key) return { pool: m.pool.venues };
   const day = new Date().toISOString().slice(0, 10);
   const used = await store.flagged(`meet-search-${day}`).catch(() => []);
   if (used.length >= DAILY_SEARCHES) return { busy: true };
   const venues = [];
-  for (const kind of kinds) {
-    for (const category of KINDS[kind].ids) {
-      const items = await search({ category, lat: center.lat, lng: center.lng, radiusKm: radius, limit: 40 });
-      await store.flag(`meet-search-${day}`, `${m.id}-${category}-${radius}`).catch(() => {});
-      for (const v of items) {
-        if (!v.id || v.lat == null || venues.some((x) => x.id === v.id)) continue;
-        if (!KINDS[kind].ids.includes(v.categoryIds?.[0])) continue; // the main category has to fit
-        venues.push({ id: v.id, kind, name: v.name, category: v.category, categoryIds: v.categoryIds, address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, priceLevel: v.priceLevel, timetable: v.timetable, lastUpdated: v.lastUpdated, mapsUrl: v.mapsUrl, topics: v.topics });
-      }
-    }
-  }
+  await Promise.all(kinds.map(async (kind) => {
+    const items = await search({ primary: KINDS[kind].ids, minRating: MIN_RATING, lat: center.lat, lng: center.lng, radiusKm: radius, limit: 100 });
+    await store.flag(`meet-search-${day}`, `${m.id}-${kind}-${radius}`).catch(() => {});
+    addTo(venues, items, kind);
+  }));
   m.pool = { key, venues, at: new Date().toISOString() };
   return { pool: venues };
 }
 
-async function runPick(m, deps) {
+async function runPick(m, deps, { after = null } = {}) {
   m.pick = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
   const res = await poolFor(m, deps);
   if (res.busy) { m.none = 'busy'; return; }
   if (res.none) { m.none = res.none; return; }
-  const got = choose(res.pool, m.people.a, m.people.b, m.time, { exclude: m.seen });
+  const got = choose(res.pool, m.people.a, m.people.b, m.time, { exclude: m.seen, after });
   if (got.none) { m.none = m.seen.length && got.none === 'empty' ? 'seen' : got.none; return; }
   m.round += 1;
   m.pick = { ...got.pick, round: m.round, at: new Date().toISOString() };
@@ -367,7 +374,7 @@ export function meetView(m, role, now = new Date()) {
     them: { name: m.people[them]?.name ?? null, joined: !!m.people[them] },
     time: { date: m.time.date, time: m.time.time, agreed: m.time.agreed, mine: m.time.by === role, from: m.time.from ?? null, until: m.time.until ?? null, starts: m.time.until && !m.time.agreed ? startsIn(m.time) : null },
     pick: p && {
-      round: p.round, venue: p.venue, kind: p.kind, kindLabel: KINDS[p.kind].label, est: p.est,
+      round: p.round, venue: p.venue, sayName: sayName(p.venue), kind: p.kind, kindLabel: KINDS[p.kind].label, est: p.est,
       minutes: round5(p.minutes[role]), why: p.why, checks: p.checks, theirMinutes: m.solo && m.people.b.townKnown ? round5(p.minutes.b) : null,
       askedBy: p.askedBy ? (p.askedBy === role ? 'me' : 'them') : null,
       directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${p.venue.name}, ${p.venue.address ?? ''}`)}`,
@@ -455,7 +462,8 @@ export async function meetAction(m, role, input, deps = {}) {
     if (stale()) return { error: 'There’s already a newer pick. Take a look first.', stale: true };
     if (m.round >= MAX_PICKS) return { error: `That’s all ${MAX_PICKS} picks for this link. Changing your preferences opens up new places.` };
     await track(m, 'replaced');
-    await runPick(m, deps);
+    // They passed on this one, so try a different kind of place first.
+    await runPick(m, deps, { after: m.pick && { kind: m.pick.kind, category: m.pick.venue.category } });
     if (m.pick) m.pick.askedBy = me;
     return save();
   }

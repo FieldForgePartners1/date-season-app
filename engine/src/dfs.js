@@ -11,16 +11,21 @@ let spent = 0;
 
 export const costSoFar = () => Math.round(spent * 10000) / 10000;
 
-export async function searchListings({ category, title, lat, lng, radiusKm, limit = 25 }) {
+// `primary` (category ids) matches a place's main category only. Plain `category` also matches side
+// categories, sorted by reviews: "bakery" is mostly Walmarts and "coffee_shop" mostly McDonald's.
+const categoryName = (id) => { const s = id.replace(/_/g, ' '); return s[0].toUpperCase() + s.slice(1); };
+
+export async function searchListings({ category, primary, minRating, title, lat, lng, radiusKm, limit = 25 }) {
   // By category (venue pools) or by name (geocoding an event venue).
   const body = [{
     ...(category ? { categories: [category] } : {}),
+    ...(primary ? { filters: [['category', 'in', primary.map(categoryName)], ...(minRating ? ['and', ['rating.value', '>=', minRating]] : [])] } : {}),
     ...(title ? { filters: [['title', 'like', `%${title.replace(/%/g, '')}%`]] } : {}),
     location_coordinate: `${lat},${lng},${radiusKm}`,
     limit,
     order_by: ['rating.votes_count,desc'],
   }];
-  category = category ?? 'title';
+  category = category ?? (primary ? primary[0] : 'title');
   const key = createHash('sha1').update(JSON.stringify(body)).digest('hex').slice(0, 16);
   mkdirSync(CACHE_DIR, { recursive: true });
   const file = new URL(`${category}-${key}.json`, CACHE_DIR);
@@ -64,5 +69,8 @@ function slim(i) {
     lastUpdated: i.last_updated_time ?? null,
     mapsUrl: i.check_url ?? null,
     topics: Object.keys(i.place_topics ?? {}).slice(0, 6),
+    // Everything reviewers mention, plus what the listing says about its atmosphere and service.
+    tags: [...Object.keys(i.place_topics ?? {}), ...['atmosphere', 'service_options', 'dining_options', 'planning', 'highlights'].flatMap((k) => i.attributes?.available_attributes?.[k] ?? [])],
+    closed: /closed/.test(i.work_time?.work_hours?.current_status ?? ''),
   };
 }

@@ -24,7 +24,7 @@ const VENUES = {
   dessert_shop: [venue('Far Sweets', 'dessert_shop', { lat: 30.4, lng: -95.7 })],
 };
 let searches = 0;
-const search = async ({ category }) => { searches++; return VENUES[category] ?? []; };
+const search = async ({ primary }) => { searches++; return primary.flatMap((c) => VENUES[c] ?? []); };
 const deps = { geocodeImpl, search };
 const day = (() => { const d = new Date(Date.now() + 3 * 864e5); return d.toISOString().slice(0, 10); })();
 
@@ -148,7 +148,7 @@ test('longer date: up to two more stops nearby, different kinds, needs the other
     wine_bar: [venue('Wine Here', 'wine_bar', { ...near, timetable: week(16, 23) })],
     bakery: [], tea_house: [], cocktail_bar: [], mexican_restaurant: [], american_restaurant: [],
   };
-  const s2 = async ({ category }) => more[category] ?? [];
+  const s2 = async ({ primary }) => primary.flatMap((c) => more[c] ?? []);
   const d2 = { geocodeImpl, search: s2 };
   const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: ['coffee'], date: day, time: '18:00' }, d2);
   await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 40, likes: ['coffee'], timeOk: true }, d2);
@@ -249,4 +249,45 @@ test('solo: works without their town, and says so when a town is not found or pl
   assert.equal(meetView(down.meet, 'a').none, 'busy');
   await meetAction(down.meet, 'a', { action: 'retry' }, deps);
   assert.equal(stage(down.meet), 'pick');
+});
+
+test('picks suit a date: a place to sit beats a better-rated drive-through or snow cone stand', () => {
+  const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
+  const b = { ...a, area: PLACES['Spring, TX'] };
+  const at = { date: day, time: '18:00' };
+  const mk = (id, cat, kind, over) => ({ ...venue(id, cat, over), kind });
+  const cozy = mk('Cozy Coffee', 'coffee_shop', 'coffee', { rating: 4.5, tags: ['lattes', 'patio', 'live music'] });
+  const drive = mk('Zoom Coffee', 'coffee_shop', 'coffee', { rating: 4.9, votes: 4000, tags: ['drive thru', 'mobile ordering'] });
+  const cones = mk('Icy', 'dessert_shop', 'sweet', { rating: 4.9, votes: 4000, tags: ['snow cones'] });
+  const chain = mk('7 Brew Coffee', 'coffee_shop', 'coffee', { rating: 5, votes: 4000, tags: ['drive-thru'] });
+  const taco = mk('Taco Patio', 'mexican_restaurant', 'food', { rating: 4.4, priceLevel: null, tags: ['patio'] });
+  const got = choose([chain, drive, cones, cozy, taco], a, b, at).pick;
+  assert.equal(got.venue.name, 'Cozy Coffee');
+  assert.match(got.why, /Reviewers bring up the live music and the patio\.$/);
+  // Passing on it brings a different kind of place, and only then more of the same.
+  const after = { kind: 'coffee', category: 'coffee_shop' };
+  const next = choose([chain, drive, cozy, taco], a, b, at, { exclude: ['Cozy Coffee'], after }).pick;
+  assert.equal(next.venue.name, 'Taco Patio');
+  // No price listed: never claim it fits the budget.
+  assert.doesNotMatch(next.why, /budget/); assert.match(next.checks.join(' '), /doesn’t list a price/);
+  assert.equal(choose([chain, drive, cozy], a, b, at, { exclude: ['Cozy Coffee'], after }).pick.venue.name, 'Zoom Coffee');
+  assert.equal(choose([{ ...taco, tags: ['feels_upscale'] }], a, b, at).none, 'budget', 'upscale with no listed price is not a $25 night');
+  assert.equal(choose([chain], a, b, at).none, 'quality', 'a drive-through chain is never the pick');
+});
+
+test('the message says the name the way a person would', async () => {
+  const { sayName } = await import('../lib/venueFit.js');
+  const say = (name, address = '1 Main St, Spring, TX 77388') => sayName({ name, address });
+  assert.equal(say('Crust Pizza Co. - Gosling Pines'), 'Crust Pizza Co.');
+  assert.equal(say('Gringo’s Mexican Kitchen {Champions}'), 'Gringo’s Mexican Kitchen');
+  assert.equal(say('Adriatic Cafe Italian Grill Spring TX'), 'Adriatic Cafe Italian Grill');
+  assert.equal(say('Kung-Fu Tea'), 'Kung-Fu Tea');
+  assert.equal(say('Via 313 Pizza'), 'Via 313 Pizza');
+  assert.equal(say('TX - Grill'), 'TX - Grill');
+});
+
+test('closed places never reach the pool, and a side category does not count', async () => {
+  const list = [venue('Gone', 'coffee_shop', { closed: true, rating: 5 }), venue('Superstore', 'department_store', { rating: 5 }), venue('Here', 'coffee_shop')];
+  const { meet: m } = await createMeet({ solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: ['coffee'], date: day, time: '18:00' }, { geocodeImpl, search: async () => list });
+  assert.deepEqual(m.pool.venues.map((v) => v.name), ['Here']);
 });
