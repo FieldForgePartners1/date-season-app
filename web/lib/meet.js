@@ -5,7 +5,7 @@
 // Solo ("keep it to myself"): person "a" gets the pick straight away and suggests it as their own idea.
 // There is no second link; person "b" is a stand-in with a's preferences (and b's town, if a knows it).
 import { randomBytes, randomUUID } from 'node:crypto';
-import { geocode } from '@date-season/engine';
+import { geocode, needsState } from '@date-season/engine';
 import { searchListings, searchMaps } from '@date-season/engine/dfs';
 import { travelMinutes, radiusKm, haversineKm } from '@date-season/engine/geo';
 import { openOverlap, hoursSummary, fmt as fmtMin, parseHHMM } from '@date-season/engine/hours';
@@ -60,10 +60,11 @@ const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
 async function readPrefs(input, { geocodeImpl = geocode } = {}) {
   const area = clip(input.area, 60);
   if (!area || /\d+\s+\w+\s+(st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|ct|way)\b/i.test(area)) {
-    return { error: area ? 'Just a town or ZIP code is plenty. No street address needed.' : 'Where are you coming from? A town or ZIP code.' };
+    return { error: area ? 'Just a city and state, or a ZIP code. No street address needed.' : 'Where are you coming from? A city and state, or a ZIP code.' };
   }
-  const place = await geocodeImpl(/^\d{5}$/.test(area) ? area : area.includes(',') ? area : `${area}`).catch(() => null);
-  if (!place) return { error: `We couldn’t find “${area}”. Try a nearby town, like “Spring, TX”, or a ZIP code.` };
+  if (needsState(area)) return { error: `Which state is “${area}” in? Add it, like “Spring, TX”, or use a ZIP code.` };
+  const place = await geocodeImpl(area).catch(() => null);
+  if (!place) return { error: `We couldn’t find “${area}”. Check the city and state, or use a ZIP code.` };
   const travel = Number(input.travel);
   const budget = Number(input.budget);
   if (!TRAVEL.includes(travel)) return { error: 'Pick how far you’re happy to travel.' };
@@ -354,8 +355,9 @@ async function standIn(a, input, { geocodeImpl = geocode } = {}) {
   const town = clip(input.theirArea, 60);
   let area = a.area, townKnown = false;
   if (town) {
+    if (needsState(town)) return { error: `Which state is “${town}” in? Add it, like “Spring, TX”, use a ZIP code, or leave it empty.` };
     const place = await geocodeImpl(town).catch(() => null);
-    if (!place) return { error: `We couldn’t find “${town}”. Try a nearby town or a ZIP code, or leave it empty.` };
+    if (!place) return { error: `We couldn’t find “${town}”. Check the city and state, use a ZIP code, or leave it empty.` };
     area = { label: place.label, lat: place.lat, lng: place.lng, typed: town }; townKnown = true;
   }
   return { b: { ...a, name: clip(input.theirName, 30) || null, area, standIn: true, townKnown } };
