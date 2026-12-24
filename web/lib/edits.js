@@ -54,7 +54,7 @@ export function swapOptions(season, date, i) {
 }
 
 export function lockedReason(season, date, now = new Date()) {
-  if (season.status !== 'live') return null;
+  if (season.status !== 'live' || season.kept) return null; // kept plans have no clues to go out
   if (season.progress?.unlocked?.[date]) return 'Already solved, so it is locked.';
   const win = season.shortlist?.dates?.find((x) => x.date === date);
   if (!win) return null;

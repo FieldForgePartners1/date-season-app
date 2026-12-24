@@ -1,5 +1,5 @@
 // Calendar file. The planner's token gives the planner version (venues, booking tasks);
-// the couple's token gives the secret version ("Somewhere secret").
+// the couple's token gives the secret version ("Somewhere secret"). A plan kept to the planner never says Mallow.
 import { byPlannerToken, byCoupleToken, calendarFor } from '../../../lib/seasons.js';
 
 export async function GET(_req, { params }) {
@@ -10,6 +10,6 @@ export async function GET(_req, { params }) {
   if (!s || !['ready', 'live'].includes(s.status)) return new Response('Not found', { status: 404 });
   if (version === 'couple' && s.status !== 'live') return new Response('Not found', { status: 404 });
   return new Response(calendarFor(s, version), {
-    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="mallow-${version}.ics"`, 'Cache-Control': 'no-store' },
+    headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Content-Disposition': `attachment; filename="${s.kept ? 'our-dates' : `mallow-${version}`}.ics"`, 'Cache-Control': 'no-store' },
   });
 }

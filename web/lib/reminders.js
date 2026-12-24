@@ -27,7 +27,7 @@ export function eveAt(isoDate, timezone) {
 // Which reminders should go out now? Pure: reads the season, changes nothing.
 // `dates` are the couple-visible dates: [{ date, start, end }].
 export function dueReminders(season, dates, now = new Date()) {
-  if (season.status !== 'live') return [];
+  if (season.status !== 'live' || season.kept) return [];
   const sent = season.push?.sent ?? {};
   const tz = season.profile.timezone;
   const out = [];

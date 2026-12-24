@@ -33,6 +33,11 @@ const MAX_GUESSES_PER_HOUR = 30;
 // Groups are 4 to 6 people, the planner included. Bigger groups are future work.
 export const MIN_GUESTS = 3, MAX_GUESTS = 5;
 const isGroup = (season) => season.profile?.party?.kind === 'group';
+// "Keep it to myself": the planner uses the plan as their own idea. There is no partner link, clue or
+// reminder, and nothing the partner might see names Mallow. Only for a planner planning for one person:
+// a group, a surprise for both, and a gift all need a link. Once a partner has opened it, it can't be un-shared.
+const canKeep = (season) => season.profile?.mode === 'A' && !isGroup(season) && !season.gift
+  && !season.progress?.opened && !Object.keys(season.progress?.unlocked ?? {}).length && !season.push?.subs?.length;
 
 export async function createSeason(input) {
   const place = input.area ? await geocode(input.area) : null;
@@ -50,6 +55,7 @@ export async function createSeason(input) {
     status: 'new',
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
     ...(guests.length ? { guests } : {}),
+    ...(input.keep === true && profile.mode === 'A' && !guests.length ? { kept: true } : {}), // see canKeep
     profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...([1, 4].includes(Number(input.planCount)) ? { keepDates: Number(input.planCount) } : {}) },
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
@@ -113,7 +119,7 @@ export async function approve(season) {
   if (season.status !== 'ready') throw new Error('Only a ready season can be approved.');
   season.status = 'live';
   season.approvedAt = new Date().toISOString();
-  note(season, 'Approved and shared');
+  note(season, season.kept ? 'Approved, kept to the planner' : 'Approved and shared');
   return store.put(season);
 }
 
@@ -349,7 +355,10 @@ export function plannerView(season) {
     startedAt: season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt,
     profile: season.profile,
     names: season.names,
-    coupleToken: season.status === 'live' ? season.coupleToken : null,
+    kept: !!season.kept,
+    canKeep: canKeep(season),
+    anyOver: season.status === 'live' && liveDates(season).some((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
+    coupleToken: season.status === 'live' && !season.kept ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
     usage: usageFor(season),
     planPick: season.planPick?.plan ?? null,
@@ -357,7 +366,7 @@ export function plannerView(season) {
     giftLatest: season.draft ? giftLatest(season) : null,
     giftCanShift: !started(season),
     buyer: season.profile.buyer ?? null,
-    toast: season.status === 'live' ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
+    toast: season.status === 'live' && !season.kept ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
     group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,
@@ -545,6 +554,13 @@ export async function updateSettings(season, input = {}) {
     if (!['single', 'sequence'].includes(input.clueStyle)) return { ok: false, error: 'Unknown clue style.' };
     season.profile.clueStyle = input.clueStyle; changed.push(`clues: ${input.clueStyle}`);
   }
+  if ('keep' in input) {
+    if (input.keep === true) {
+      if (!canKeep(season)) return { ok: false, error: season.gift ? 'A gift needs a link. Remove the gift first.' : 'This one can’t be kept to yourself: they’re already part of it.' };
+      season.kept = true;
+    } else delete season.kept;
+    changed.push(season.kept ? 'kept to the planner' : 'clues for the partner');
+  }
   if ('puzzleStyle' in input) {
     if (!PUZZLE_KEYS.includes(input.puzzleStyle)) return { ok: false, error: 'Unknown puzzle style.' };
     season.profile.puzzleStyle = input.puzzleStyle; changed.push(`puzzles: ${input.puzzleStyle}`);
@@ -552,6 +568,7 @@ export async function updateSettings(season, input = {}) {
   if ('gift' in input) {
     if (input.gift === null) { delete season.gift; changed.push('gift removed'); }
     else {
+      if (season.kept) return { ok: false, error: 'A gift needs a link. Choose “Send them a link” first.' };
       const g = input.gift ?? {};
       const opensOn = g.opensOn ? String(g.opensOn) : null;
       if (opensOn && !ISO_DAY.test(opensOn)) return { ok: false, error: 'Pick a day for it to open.' };
@@ -597,6 +614,7 @@ export async function updateSettings(season, input = {}) {
 
 export function calendarFor(season, version) {
   if (version === 'planner' && season.profile.mode === 'B') version = 'couple';
+  if (version === 'planner' && season.kept) version = 'kept';
   return seasonIcs(season.profile, season.shortlist, season.draft, season.results, version);
 }
 
@@ -632,6 +650,7 @@ export const byPlannerToken = (t) => store.byToken('plannerToken', t);
 export async function byCoupleToken(t) {
   const [base, key] = String(t ?? '').split('~');
   const s = await store.byToken('coupleToken', base);
+  if (s?.kept) return null; // the one door to everything a partner can reach
   if (!s || key === undefined) return s;
   const guest = (s.guests ?? []).find((g) => g.key === key);
   if (!guest) return null;

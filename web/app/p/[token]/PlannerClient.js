@@ -30,11 +30,12 @@ const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { wee
 // One guest's personal link, with its own Copy button. Only the next one to send is filled.
 function GuestLink({ name, url, next, onCopied }) {
   const { copy, copied, failed } = useCopy();
+  const ref = useRef();
   return (
     <div className="row guest-link" style={{ flexWrap: 'nowrap', alignItems: 'center' }}>
       <strong style={{ minWidth: 84 }}>{name}</strong>
-      <input readOnly value={url} aria-label={`Link for ${name}`} onFocus={(e) => e.target.select()} />
-      <button className={`btn small ${next ? '' : 'ghost'}`} onClick={async () => { if (await copy(url)) onCopied(); }}>{copied ? 'Copied' : failed ? 'Blocked' : 'Copy'}</button>
+      <input ref={ref} readOnly value={url} aria-label={`Link for ${name}`} onFocus={(e) => e.target.select()} />
+      <button className={`btn small ${next ? '' : 'ghost'}`} onClick={async () => { if (await copy(url, ref.current)) onCopied(); }}>{copied ? 'Copied' : failed ? 'Blocked' : 'Copy'}</button>
     </div>
   );
 }
@@ -49,6 +50,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const [confirming, setConfirming] = useState(''); // 'start-over' | 'delete'
   const [show, setShow] = useState(null); // a date to open and scroll to, from the weather banner
   const shareRef = useRef();
+  const linkRef = useRef();
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
@@ -72,6 +74,16 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
     } catch { setErr('Could not reach the server. Check your connection and try again.'); return null; }
   };
   const regenerate = async () => { const j = await post('generate', v.status === 'ready' ? JSON.stringify({ confirm: 'start-over' }) : undefined); if (j) setV({ ...v, status: j.status, error: null }); };
+  // Send them the clues, or keep the plan to myself. Nothing goes out either way: this only decides whether a link exists.
+  const setKeep = async (keep) => {
+    setErr('');
+    try {
+      const r = await fetch(`/api/p/${token}/settings`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keep }) });
+      const j = await r.json();
+      if (j.view) setV(j.view);
+      if (!j.ok) setErr(j.error ?? 'Could not save.');
+    } catch { setErr('Could not reach the server. Check your connection and try again.'); }
+  };
   const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); setTimeout(() => { shareRef.current?.scrollIntoView({ block: 'start' }); shareRef.current?.focus({ preventScroll: true }); }, 60); } };
   const removeAll = async () => {
     const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) }).catch(() => null);
@@ -89,7 +101,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       const j = await r.json();
       if (j.view) setV({ ...j.view, edits: (v.edits ?? 0) + (j.ok ? 1 : 0) });
       if (j.ok) {
-        setToast(`${j.message}${v.status === 'live' ? ` ${them} ${v.group ? 'see' : 'sees'} it straight away.` : ''}`);
+        setToast(`${j.message}${v.status === 'live' && !v.kept ? ` ${them} ${v.group ? 'see' : 'sees'} it straight away.` : ''}`);
         clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000);
       }
       return j;
@@ -113,15 +125,15 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <Confetti burst={burst} theme={theme.id} palette={theme.palette} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
         <Brand theme={theme.id} palette={theme.palette} />
-        <span className="muted small">🔒 Private page{v.surprised ? '' : ': it shows the answers'}</span>
+        <span className="muted small">🔒 Private page{v.surprised || v.kept ? '' : ': it shows the answers'}</span>
       </div>
 
       <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap', marginBottom: 20 }}>
         <div {...hold} title="Hold me to ask for a change" style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}><Mascot theme={theme.id} palette={theme.palette} interactive mood={askMood ?? (busy ? 'cheer' : v.status === 'failed' ? 'oops' : ['new', 'shortlisting', 'drafting'].includes(v.status) ? 'think' : v.status === 'ready' ? 'wow' : 'idle')} /></div>
         <div className="speech">
-          {busy && 'I’m on it. No peeking at the clues!'}
-          {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} ${passed.length === 1 ? n.one : n.many}. Have a look before I share.`)}
-          {v.status === 'live' && 'Shared! Now act natural. Hold me if you want something changed.'}
+          {busy && (v.kept ? 'I’m on it. This stays between us.' : 'I’m on it. No peeking at the clues!')}
+          {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} ${passed.length === 1 ? n.one : n.many}. ${v.kept ? 'Just between us.' : 'Have a look before I share.'}`)}
+          {v.status === 'live' && (v.kept ? 'It’s your idea now. Hold me if you want something changed.' : 'Shared! Now act natural. Hold me if you want something changed.')}
           {v.status === 'failed' && 'That did not work. Let me try again.'}
           {v.status === 'awaiting-draft' && 'I found the places. The clue writer is not connected on this server yet.'}
         </div>
@@ -130,12 +142,12 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <p className="eyebrow accent">{theme.name} · {v.profile.label}</p>
       <h1>{v.title ?? `Your ${n.many}`}</h1>
       <p className="muted">
-        <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{STATUS[v.status] ?? v.status}</span>{' '}
-        {v.profile.mode === 'A' ? (v.group ? 'You plan, the group is surprised.' : 'You plan, your partner is surprised.') : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
+        <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{v.kept && v.status === 'live' ? 'Yours' : v.kept && v.status === 'drafting' ? 'Writing it up' : STATUS[v.status] ?? v.status}</span>{' '}
+        {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? (v.group ? 'You plan, the group is surprised.' : 'You plan, your partner is surprised.') : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
       </p>
 
       {busy && (
-        <PlanningProgress status={v.status} startedAt={v.startedAt} area={v.profile.label?.split(',')[0]} />
+        <PlanningProgress status={v.status} startedAt={v.startedAt} area={v.profile.label?.split(',')[0]} kept={v.kept} />
       )}
 
       {v.status === 'failed' && (
@@ -160,7 +172,16 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <div className="save-place"><EmailLink api={`/api/p/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device. Keep the code secret." /></div>
       {['ready', 'live'].includes(v.status) && (
         <>
-          {v.status === 'live' ? (
+          {v.status === 'live' && v.kept ? (
+            <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
+              <h2>This one’s your idea</h2>
+              <p style={{ margin: 0 }}>{v.names.partner || 'Your partner'} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
+              <p className="small muted" style={{ margin: 0 }}>The calendar entries say “Our {n.one}” and list your stops, so skip this if they can see your calendar.</p>
+              <div className="row"><a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a></div>
+              <Nudges token={token} pushKey={pushKey} who="planner" />
+              <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>Get a link to send them</button></p>
+            </div>
+          ) : v.status === 'live' ? (
             <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
               {v.guestLinks?.length ? <>
                 <h2>Send each person their own link</h2>
@@ -170,8 +191,8 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               </> : <>
               <h2>Send this to {v.names.partner || (v.surprised ? 'both of you' : 'your partner')}</h2>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <input readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
-                <button className="btn small" onClick={() => copy(coupleUrl)}>{copied ? 'Copied' : 'Copy'}</button>
+                <input ref={linkRef} readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
+                <button className="btn small" onClick={() => copy(coupleUrl, linkRef.current)}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
               {(copied || copyFailed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
               </>}
@@ -181,15 +202,26 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
                 {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a>}
               </div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
+              {v.canKeep && <p className="small" style={{ margin: 0 }}>Not sent it? <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
             </div>
-          ) : (
+          ) : (<>
+
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} n={n} /><span className="muted small">Only {n.many} that pass go to {v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <button className="linkish small" onClick={() => setConfirming('start-over')}>Start over</button>
               </div>
             </div>
-          )}
+            {(v.kept || v.canKeep) && (
+              <section className="card stack" style={{ marginBottom: 20 }} aria-labelledby="sees-h">
+                <h2 id="sees-h" style={{ margin: 0 }}>Who sees the plan?</h2>
+                <div className="grid2">
+                  <button type="button" className="choice" aria-pressed={!v.kept} onClick={() => v.kept && setKeep(false)}><strong>Send them a link</strong><span className="muted small">They get clues to solve. You send the link yourself.</span></button>
+                  <button type="button" className="choice" aria-pressed={v.kept} onClick={() => !v.kept && setKeep(true)}><strong>Keep it to myself</strong><span className="muted small">No link, no clues, so you can make it your own idea.</span></button>
+                </div>
+              </section>
+            )}
+          </>)}
 
 
           <div className="row" style={{ justifyContent: 'space-between', margin: '8px 0 10px' }}>
@@ -203,7 +235,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} show={show?.date === d.date ? show.at : 0} />
+              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} kept={v.kept} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} show={show?.date === d.date ? show.at : 0} />
             ))}
           </div>
           {v.removed?.length > 0 && (
@@ -216,18 +248,21 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
           )}
           <div style={{ marginTop: 24 }} />
-          {v.opener && <div className="card" style={{ margin: '0 0 16px' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
+          {v.opener && !v.kept && <div className="card" style={{ margin: '0 0 16px' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {v.toast && <section className="card stack" style={{ marginBottom: 16 }}>
             <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
-          {!v.group && <GiftCard v={v} token={token} onView={setV} />}
+          {!v.group && !v.kept && <GiftCard v={v} token={token} onView={setV} />}
           <AboutUs v={v} token={token} onView={setV} />
           <PlanCard v={v} token={token} onView={setV} n={n} />
-          {v.status === 'live' && v.usage?.opened > 0 && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
+          {v.status === 'live' && (v.kept ? v.anyOver : v.usage?.opened > 0) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <p style={{ margin: '24px 0 0' }}><button type="button" className="linkish small danger-link" onClick={() => setConfirming('delete')}>Delete these {n.many}</button></p>
           <ConfirmDialog open={confirming === 'delete'} danger title={`Delete these ${n.many}?`} action="Delete for good" onClose={() => setConfirming('')} onConfirm={removeAll}>
-            This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}. It can’t be undone.
+            {v.kept ? `This removes every ${n.one} and its calendar entry.` : <>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}.</>} It can’t be undone.
+          </ConfirmDialog>
+          <ConfirmDialog open={confirming === 'keep'} title="Keep it to yourself?" action="Turn off the link" onClose={() => setConfirming('')} onConfirm={async () => { await setKeep(true); setConfirming(''); }}>
+            The link stops working and nothing is sent to them. If you’ve already sent it, they’ll see “not found”.
           </ConfirmDialog>
           <ConfirmDialog open={confirming === 'start-over'} danger title="Start this plan over?" action="Replace my plan" onClose={() => setConfirming('')} onConfirm={async () => { setConfirming(''); await regenerate(); }}>
             All {v.dates.length} {v.dates.length === 1 ? n.one : n.many} and every change you made are replaced with new ones. You can’t get this plan back. To change just one, open it and choose “Re-plan this {n.one}”.
@@ -237,8 +272,8 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <div className="approve-bar" role="region" aria-label="Approve your plan">
               {err && <div className="error small" role="alert">{err}</div>}
               <span className="small"><strong>{passed.length} of {v.dates.length}</strong> ready</span>
-              <a className="btn ghost small" href={`/p/${token}/preview`}>Preview</a>
-              <button className="btn" onClick={approve} disabled={!passed.length}>Approve and share</button>
+              {!v.kept && <a className="btn ghost small" href={`/p/${token}/preview`}>Preview</a>}
+              <button className="btn" onClick={approve} disabled={!passed.length}>{v.kept ? 'Use this plan' : 'Approve and share'}</button>
             </div>
           )}
           {['ready', 'live'].includes(v.status) && <AskMallow dates={v.dates} token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}

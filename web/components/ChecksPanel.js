@@ -34,7 +34,7 @@ const plainWarning = (w) => w
   .replace(/^far trip \((\d+) min from home\): this season's one longer outing$/, 'Day trip: about $1 min from home.')
   .replace(/should be presented as optional spending/, 'buying something here is optional');
 
-export default function ChecksPanel({ dates, surprised, n = { one: 'date', many: 'dates' } }) {
+export default function ChecksPanel({ dates, surprised, kept, n = { one: 'date', many: 'dates' } }) {
   const passed = dates.filter((d) => d.ok);
   const fmt = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const confirm = [];
@@ -54,7 +54,7 @@ export default function ChecksPanel({ dates, surprised, n = { one: 'date', many:
         <summary>{passed.length === dates.length
           ? <strong>{confirm.length ? `Your plan is ready. ${headline(confirm)}` : 'Your plan is ready. Every stop checked.'}</strong>
           : <strong>{passed.length} of {dates.length} {n.many} are ready.{confirm.length ? ` ${headline(confirm)}` : ''}</strong>} <span className="muted small">What we checked</span></summary>
-        <ul className="small">{CHECKED.map((c) => <li key={c}>✓ {c}</li>)}</ul>
+        <ul className="small">{CHECKED.filter((c) => !kept || !/clue/.test(c)).map((c) => <li key={c}>✓ {c}</li>)}</ul>
         <p className="small muted" style={{ margin: 0 }}>{NOT_CHECKED}</p>
       </details>
       {confirm.length > 0 && <div className="confirm">

@@ -65,6 +65,7 @@ export default async function Home({ searchParams }) {
           <p className="lede">One night or a whole month. Mallow plans it from real places near you, and hides where you’re going behind a clue.</p>
           <div className="hero-cta">
             <Link className="btn" href="/start?dates=1" data-track="hero">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+            <Link className="btn ghost" href="/meet" data-track="hero-spot">Let Mallow pick a spot for us</Link>
             <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
           </div>
         </div>
