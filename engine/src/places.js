@@ -38,14 +38,57 @@ export function areaTypeFor(population) {
   return 'city';
 }
 
+const STATE_BY_NAME = new Map(Object.values(US_STATES).map((n) => [n.toLowerCase(), n]));
+const stateOf = (t) => {
+  const s = String(t ?? '').replace(/\./g, '').replace(/\s+/g, ' ').trim();
+  return US_STATES[s.toUpperCase()] ?? STATE_BY_NAME.get(s.toLowerCase()) ?? null;
+};
+
+// What someone typed, as { zip } or { name, state }. "Spring TX", "Spring, Texas" and "Spring, TX 77380"
+// all work. A city alone has no state: there's a Spring in several, and guessing sends people to the wrong one.
+export function parsePlace(query) {
+  const q = String(query ?? '').replace(/,?\s*(USA|U\.S\.A\.|United States)\s*$/i, '').replace(/\s+/g, ' ').trim();
+  const zip = q.match(/^(\d{5})(-\d{4})?$/);
+  if (zip) return { zip: zip[1] };
+  const text = q.replace(/[\s,]+\d{5}(-\d{4})?$/, '');
+  if (text.includes(',')) {
+    const cut = text.lastIndexOf(',');
+    return { name: text.slice(0, cut).trim(), state: stateOf(text.slice(cut + 1)) };
+  }
+  const parts = text.split(' ');
+  for (const n of [3, 2, 1]) { // "District of Columbia", "New York", "TX"
+    const state = parts.length > n && stateOf(parts.slice(-n).join(' '));
+    if (state) return { name: parts.slice(0, -n).join(' '), state };
+  }
+  return { name: text, state: null };
+}
+export const needsState = (query) => { const p = parsePlace(query); return !p.zip && !p.state; };
+
+const plain = (t) => String(t ?? '').toLowerCase().replace(/\bsaint\b/g, 'st').replace(/\bfort\b/g, 'ft').replace(/\bmount\b/g, 'mt').replace(/[.'’]/g, '').replace(/[-\s]+/g, ' ').trim();
+// The map data knows some towns only as "St. Louis" and others only as "Fort Worth".
+const spellings = (name) => [...new Set([name, name.replace(/\bft\b\.?/i, 'Fort').replace(/\bmt\b\.?/i, 'Mount').replace(/\bst\b\.?/i, 'Saint'), name.replace(/\bsaint\b/i, 'St.')])];
+
+// Null when the place isn't found, or when it's a city with no state. Never a town in another state.
 export async function geocode(query, { fetchImpl } = {}) {
-  const [rawName, rawRegion] = String(query).split(',').map((s) => s.trim());
-  const region = rawRegion ? (US_STATES[rawRegion.toUpperCase()] ?? rawRegion) : null;
-  const q = { name: rawName, count: 10, language: 'en' };
-  const d = await openMeteo('https://geocoding-api.open-meteo.com/v1/search', { ...q, format: 'json' },
-    () => alexandria('open-meteo-com', 'weather/geocode', q), fetchImpl);
-  const results = (d.results ?? []).filter((r) => r.country_code === 'US' || r.country === 'United States');
-  const pick = (region && results.find((r) => [r.admin1, r.admin2].some((a) => a?.toLowerCase() === region.toLowerCase()))) ?? results[0];
+  const { zip, name, state } = parsePlace(query);
+  if (!zip && (!name || !state)) return null;
+  const find = async (text) => {
+    const q = { name: text, count: 20, language: 'en' };
+    const d = await openMeteo('https://geocoding-api.open-meteo.com/v1/search', { ...q, count: 100, countryCode: 'US', format: 'json' },
+      () => alexandria('open-meteo-com', 'weather/geocode', q), fetchImpl);
+    return (d.results ?? []).filter((r) => r.country_code === 'US' || r.country === 'United States');
+  };
+  let pick = null;
+  if (zip) pick = (await find(zip))[0];
+  else for (const text of spellings(name)) {
+    const inState = (await find(text)).filter((r) => stateOf(r.admin1) === state || (state === US_STATES.DC && /^washington,? d\.?c/i.test(r.admin1 ?? '')));
+    const want = plain(name);
+    const biggest = (list) => list.reduce((a, b) => (!a || (b.population ?? 0) > (a.population ?? 0) ? b : a), null);
+    pick = biggest(inState.filter((r) => plain(r.name) === want))
+      // "Hilton Head" is Hilton Head Island and "NYC" is New York, but "Spring" is not Springfield.
+      ?? inState.find((r) => plain(r.name).startsWith(`${want} `) || !plain(r.name).startsWith(want));
+    if (pick) break;
+  }
   if (!pick) return null;
   return {
     label: [pick.name, pick.admin1].filter(Boolean).join(', '),

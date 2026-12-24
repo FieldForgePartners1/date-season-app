@@ -53,7 +53,7 @@ test('the whole flow: invite, private inputs, swap needs two fresh yeses, calend
   assert.equal(stage(m), 'invite');
   assert.equal(meetView(m, 'a').invite, m.tokens.b);
   assert.equal(meetView(m, 'b').invite, undefined);
-  assert.equal((await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Nowhere', travel: 20, budget: 25 }, deps)).error?.includes('couldn’t find'), true);
+  assert.equal((await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Nowhere, TX', travel: 20, budget: 25 }, deps)).error?.includes('couldn’t find'), true);
   assert.match((await meetAction(m, 'b', { action: 'prefs', area: '12 Oak Street, Spring', travel: 20, budget: 25 }, deps)).error, /street address/);
   await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 25, likes: [], timeOk: true }, deps);
   assert.equal(stage(m), 'pick');
@@ -244,7 +244,7 @@ test('solo: works without their town, and says so when a town is not found or pl
   assert.doesNotMatch(m.pick.why, /trip for both/);
   await meetAction(m, 'a', { action: 'prefs', area: 'Spring, TX', travel: 20, budget: 25, likes: ['coffee'] }, deps);
   assert.equal(m.people.b.area.label, 'Spring, Texas'); assert.equal(m.pick.kind, 'coffee');
-  assert.match((await createMeet({ ...base, theirArea: 'Nowhere' }, deps)).error, /leave it empty/);
+  assert.match((await createMeet({ ...base, theirArea: 'Nowhere, TX' }, deps)).error, /leave it empty/);
   const err = console.error; console.error = () => {};
   const down = await createMeet(base, { geocodeImpl, maps: async () => { throw new Error('down'); }, search: async () => { throw new Error('down'); } }); console.error = err;
   assert.equal(meetView(down.meet, 'a').none, 'busy');
@@ -323,4 +323,10 @@ test('a place that calls itself upscale is not a $25 night, even listed as moder
   const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
   const v = { ...venue('Waterway | Upscale Dining', 'american_restaurant'), kind: 'food' };
   assert.equal(choose([v], a, a, { date: day, time: '18:00' }).none, 'budget');
+});
+
+test('a city without its state is asked for the state, for both people', async () => {
+  const base = { solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' };
+  assert.match((await createMeet({ ...base, area: 'Spring' }, deps)).error, /Which state is “Spring” in/);
+  assert.match((await createMeet({ ...base, theirArea: 'Spring' }, deps)).error, /leave it empty/);
 });

@@ -6,12 +6,12 @@ import { buildShortlist } from './shortlist.js';
 import { SYSTEM, userMessage } from './prompt.js';
 import { validateSeason } from './validate.js';
 import { seasonIcs } from './ics.js';
-import { geocode, forecastFor } from './places.js';
+import { geocode, needsState, forecastFor } from './places.js';
 import { THEMES } from './themes.js';
 import { costSoFar } from './dfs.js';
 import { firecrawlCredits } from './firecrawl.js';
 
-export { geocode, THEMES, seasonIcs, validateSeason };
+export { geocode, needsState, THEMES, seasonIcs, validateSeason };
 
 const SPEND = ['restaurants', 'coffee-dessert', 'drinks', 'movies', 'museums', 'shows', 'activities', 'active', 'classes', 'wellness', 'attractions', 'shopping'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -24,7 +24,7 @@ export function profileFromSignup(input, place) {
   const p = [];
   const dates = (input.dates ?? []).filter((d) => d?.date);
   if (!['A', 'B'].includes(input.mode)) p.push('Choose who plans: one of you (A) or both surprised (B).');
-  if (!place) p.push('We could not find that town or city.');
+  if (!place) p.push(needsState(input.area) ? 'Add the state to your city, like “Spring, TX”, or use a ZIP code.' : 'We couldn’t find that place. Check the city and state, or use a ZIP code.');
   if (dates.length < 1 || dates.length > MAX_OFFERED) p.push(`Pick between 1 and ${MAX_OFFERED} days.`);
   for (const d of dates) {
     if (!ISO.test(d.date) || !HHMM.test(d.start) || !HHMM.test(d.end)) p.push(`Date ${d.date}: needs a day, a start and an end time.`);
