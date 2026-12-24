@@ -71,7 +71,7 @@ function Suggest({ v }) {
   const p = v.pick;
   const { copy, copied, failed } = useCopy();
   const ref = useRef(null);
-  const msg = `${v.them.name ? `Hey ${v.them.name}! ` : ''}${ASK[p.kind] ?? 'Want to meet at'} ${p.venue.name} on ${whenText(v.time.date, v.time.time)}?`;
+  const msg = `${v.them.name ? `Hey ${v.them.name}! ` : ''}${ASK[p.kind] ?? 'Want to meet at'} ${p.sayName} on ${whenText(v.time.date, v.time.time)}?`;
   const where = p.venue.mapsUrl || p.venue.address;
   return (
     <div className="stack" style={{ gap: 10 }}>
