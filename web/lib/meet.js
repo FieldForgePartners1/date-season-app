@@ -6,11 +6,11 @@
 // There is no second link; person "b" is a stand-in with a's preferences (and b's town, if a knows it).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { geocode } from '@date-season/engine';
-import { searchListings } from '@date-season/engine/dfs';
+import { searchListings, searchMaps } from '@date-season/engine/dfs';
 import { travelMinutes, radiusKm, haversineKm } from '@date-season/engine/geo';
 import { openOverlap, hoursSummary, fmt as fmtMin, parseHHMM } from '@date-season/engine/hours';
 import { forbiddenReason, MIN_RATING } from '@date-season/engine/rules';
-import { fitScore, isQuick, looksUpscale, neverADate, moodWords, sayName } from './venueFit.js';
+import { dateScore, dateSearches, fitScore, isQuick, kindOf, looksUpscale, moodWords, neverADate, sayName, starScore } from './venueFit.js';
 import { localAt, shiftDays } from './schedule.js';
 import { notifyDeveloper } from './mail.js';
 import { meetStore } from './meetStore.js';
@@ -22,9 +22,8 @@ export const KINDS = {
   food: { label: 'Casual food', ids: ['mexican_restaurant', 'italian_restaurant', 'mediterranean_restaurant', 'thai_restaurant', 'american_restaurant', 'pizza_restaurant'], spend: [12, 25], noun: 'casual restaurant' },
   drinks: { label: 'Drinks', ids: ['wine_bar', 'cocktail_bar'], spend: [15, 30], noun: 'bar', drinks: true },
 };
-// The kind a place belongs to is its main category. Some listings only carry its name, not its id.
-const mainCategory = (v) => v.categoryIds?.[0] ?? String(v.category ?? '').toLowerCase().replace(/ /g, '_');
-const toVenue = (v, kind) => ({ id: v.id, kind, name: v.name, category: v.category, categoryIds: [mainCategory(v)], address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, priceLevel: v.priceLevel, timetable: v.timetable, lastUpdated: v.lastUpdated, mapsUrl: v.mapsUrl, topics: v.topics, tags: v.tags });
+const slug = (c) => String(c ?? '').toLowerCase().replace(/ /g, '_');
+const toVenue = (v, kind) => ({ id: v.id, kind, name: v.name, category: /espresso bar/i.test(v.category ?? '') ? 'Coffee shop' : v.category, categoryIds: [/espresso.bar/i.test(v.category ?? '') ? 'coffee_shop' : slug(v.category)], address: v.address, lat: v.lat, lng: v.lng, rating: v.rating, votes: v.votes, priceLevel: v.priceLevel, timetable: v.timetable, lastUpdated: v.lastUpdated, mapsUrl: v.mapsUrl, topics: v.topics, tags: v.tags, description: v.description, rank: v.rank, hits: 1 });
 const OPEN_TO_ANYTHING = ['coffee', 'sweet', 'food'];
 // Google's price level, per person. Coffee and dessert at "inexpensive" or unlisted use their own range.
 const PRICE = { inexpensive: [8, 15], moderate: [15, 25], expensive: [30, 50], very_expensive: [50, 100] };
@@ -45,7 +44,7 @@ export function canLonger(m, now = new Date()) {
 }
 export const endMinutes = (m) => (m.extend?.agreed && m.extend.stops.length ? m.extend.stops.at(-1).start + STOP_MINUTES - parseHHMM(m.time.time) : MEET_MINUTES);
 export const MAX_PICKS = 6;
-const DAILY_SEARCHES = 160; // a free, no-account link: cap the paid venue searches per day
+const DAILY_SEARCHES = 160; // a free, no-account link: cap the paid rounds of venue searches per day (5 to 15 cents each)
 
 const clip = (s, n) => String(s ?? '').trim().slice(0, n);
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,6 +122,14 @@ export function estimate(kind, priceLevel) {
   return PRICE[priceLevel] ?? KINDS[kind].spend;
 }
 
+// A place that calls itself upscale costs more than "moderate", whatever the listing says. Reviewers
+// or a tag saying so only decide it when no price is listed.
+const priceOf = (v) => {
+  if (v.kind !== 'food' && v.kind !== 'drinks') return v.priceLevel;
+  const claims = looksUpscale({ name: v.name, category: v.category, description: v.description });
+  return (claims && v.priceLevel !== 'very_expensive') || (!v.priceLevel && looksUpscale(v)) ? 'expensive' : v.priceLevel;
+};
+
 // Pure: choose the best venue in a pool for both people. Returns { pick } or { none: reason }.
 export function choose(pool, a, b, time, { exclude = [], after = null, now = new Date() } = {}) {
   const { kinds, shared, drinksOk } = kindsFor(a, b);
@@ -135,17 +142,17 @@ export function choose(pool, a, b, time, { exclude = [], after = null, now = new
   let best = null, change = null; // change: the best place that's a different kind from the last pick
   for (const v of pool) {
     if (!kinds.includes(v.kind) || exclude.includes(v.id)) continue;
-    if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
+    if (forbiddenReason(v, { drinks: drinksOk })) continue;
     if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes || neverADate(v)) { tally.quality++; continue; }
     if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) { tally.quality++; continue; }
     const ta = travelMinutes(a.area, v), tb = travelMinutes(b.area, v);
     if (ta > a.travel || tb > b.travel) { tally.travel++; continue; }
-    const est = estimate(v.kind, v.priceLevel ?? (looksUpscale(v) ? 'expensive' : null));
+    const est = estimate(v.kind, priceOf(v));
     if (est[1] > ceiling) { tally.budget++; continue; }
     const overlap = openOverlap(v.timetable, time.date, start, end);
     if (overlap === null || overlap < MEET_MINUTES) { tally.hours++; continue; }
-    // Past ~1,000 reviews, more reviews stop counting: a fair trip for both matters more on a first meet.
-    const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.06 * Math.max(ta, tb) - 0.06 * Math.abs(ta - tb)
+    // Good for a date first, then stars, then an easy and fair trip.
+    const score = dateScore(v) + starScore(v) - 0.04 * Math.max(ta, tb) - 0.04 * Math.abs(ta - tb)
       + fitScore(v, time.date) - (after?.category && after.category === v.category ? 0.6 : 0);
     if (!best || score > best.score) best = { v, ta, tb, est, score };
     if (after && v.kind !== after.kind && !isQuick(v) && (!change || score > change.score)) change = { v, ta, tb, est, score };
@@ -198,16 +205,16 @@ export function chooseMore(pool, first, a, b, time, { now = new Date(), from = 0
     for (const v of pool) {
       if (ids.includes(v.id) || used.includes(v.kind)) continue;
       if (KINDS[v.kind].drinks && !drinksOk) continue;
-      if (forbiddenReason(v, { drinks: drinksOk && KINDS[v.kind].drinks })) continue;
+      if (forbiddenReason(v, { drinks: drinksOk })) continue;
       if ((v.rating ?? 0) < MIN_RATING || v.votes < minVotes || neverADate(v)) continue;
       if (v.lastUpdated && now - Date.parse(v.lastUpdated.replace(' +00:00', 'Z')) > 365 * 864e5) continue;
       const km = haversineKm(prev, v);
       if (km > HOP_KM) continue;
-      const est = estimate(v.kind, v.priceLevel ?? (looksUpscale(v) ? 'expensive' : null));
+      const est = estimate(v.kind, priceOf(v));
       if (est[1] > ceiling) continue;
       const overlap = openOverlap(v.timetable, time.date, start, end);
       if (overlap === null || overlap < STOP_MINUTES) continue;
-      const score = (v.rating - 4) * Math.min(3, Math.log10(v.votes + 1)) - 0.4 * km + fitScore(v, time.date);
+      const score = dateScore(v) + starScore(v) - 0.4 * km + fitScore(v, time.date);
       if (!best || score > best.score) best = { v, km, est, score };
     }
     if (!best) break;
@@ -222,54 +229,76 @@ export function chooseMore(pool, first, a, b, time, { now = new Date(), from = 0
   return stops;
 }
 
-function addTo(venues, items, kind) {
-  for (const v of items) {
-    if (!v.id || v.lat == null || v.closed || venues.some((x) => x.id === v.id)) continue;
-    if (KINDS[kind].ids.includes(mainCategory(v))) venues.push(toVenue(v, kind)); // the main category has to fit
+// Places Google ranks for a date around a point, with what their reviewers mention. Costs about 5 cents.
+async function datePool(kinds, at, { evening, ceiling }, { maps = searchMaps, search = searchListings } = {}) {
+  const asks = kinds.flatMap((kind) => dateSearches(kind, { evening, ceiling }));
+  const got = await Promise.allSettled(asks.map((keyword) => maps({ keyword, ...at })));
+  if (got.every((g) => g.status === 'rejected')) throw got[0].reason;
+  const byId = new Map();
+  for (const g of got) for (const v of g.value ?? []) {
+    const kind = kindOf(v.category);
+    if (!v.id || v.lat == null || v.closed || !kinds.includes(kind) || (v.rating ?? 0) < MIN_RATING) continue;
+    const had = byId.get(v.id);
+    if (had) { had.hits += 1; had.rank = Math.min(had.rank ?? 99, v.rank ?? 99); } else byId.set(v.id, toVenue(v, kind));
   }
+  const venues = [...byId.values()].sort((x, y) => (x.rank ?? 99) - (y.rank ?? 99)).slice(0, 100);
+  // Maps doesn't say what reviewers mention. The listings do. Without them the ranking still stands.
+  const more = venues.length ? await search({ ids: venues.map((v) => v.id), limit: 100 }).catch((e) => { console.error('review topics failed', e?.message); return []; }) : [];
+  for (const x of more) {
+    const v = byId.get(x.id);
+    if (v) Object.assign(v, { tags: x.tags, topics: x.topics, description: x.description, priceLevel: v.priceLevel ?? x.priceLevel });
+  }
+  return venues;
 }
 
-// The add-on searches every kind of place around the first spot, once per first spot.
-async function morePoolFor(m, { search = searchListings } = {}) {
-  const v = m.pick.venue;
-  if (m.morePool?.key === v.id) return { pool: m.morePool.venues };
+// The safety net: every well-reviewed place of these kinds, for when the date spots don't fit.
+async function widePool(kinds, at, have, { search = searchListings } = {}) {
+  const lists = await Promise.all(kinds.map((kind) => search({ primary: KINDS[kind].ids, minRating: MIN_RATING, ...at, limit: 60 }).then((items) => [kind, items])));
+  const venues = [];
+  for (const [kind, items] of lists) for (const v of items) {
+    if (!v.id || v.lat == null || v.closed || kindOf(v.category) !== kind || [...have, ...venues].some((x) => x.id === v.id)) continue;
+    venues.push(toVenue(v, kind));
+  }
+  return venues;
+}
+
+// One flag per paid round of searches, so a day's spend has a ceiling.
+async function spend(m, what) {
   const day = new Date().toISOString().slice(0, 10);
   const used = await store.flagged(`meet-search-${day}`).catch(() => []);
-  if (used.length >= DAILY_SEARCHES) return { busy: true };
-  const venues = [...(m.pool?.venues ?? [])];
-  const have = new Set(venues.map((x) => x.kind));
-  for (const kind of Object.keys(KINDS)) {
-    if (have.has(kind)) continue;
-    const items = await search({ primary: KINDS[kind].ids, minRating: MIN_RATING, lat: v.lat, lng: v.lng, radiusKm: 3, limit: 40 });
-    await store.flag(`meet-search-${day}`, `${m.id}-more-${kind}`).catch(() => {});
-    addTo(venues, items, kind);
-  }
+  if (used.length >= DAILY_SEARCHES) return false;
+  await store.flag(`meet-search-${day}`, `${m.id}-${what}`).catch(() => {});
+  return true;
+}
+
+// The add-on looks at every kind of place around the first spot, once per first spot.
+async function morePoolFor(m, deps) {
+  const v = m.pick.venue, { a, b } = m.people;
+  if (m.morePool?.key === v.id) return { pool: m.morePool.venues };
+  if (!(await spend(m, `more-${v.id}`))) return { busy: true };
+  const near = await datePool(Object.keys(KINDS), { lat: v.lat, lng: v.lng, radiusKm: 3 }, { evening: parseHHMM(m.time.time) >= 16 * 60, ceiling: Math.min(a.budget, b.budget) }, deps);
+  const venues = [...near, ...(m.pool?.venues ?? []).filter((x) => !near.some((y) => y.id === x.id))];
   m.morePool = { key: v.id, venues };
   return { pool: venues };
 }
 
 // Search once per area pair and keep the pool on the link, so "Pick another spot" costs nothing.
-async function poolFor(m, { search = searchListings } = {}) {
+async function poolFor(m, deps, { wide = false } = {}) {
   const { a, b } = m.people;
   const { kinds } = kindsFor(a, b);
   const d = haversineKm(a.area, b.area);
   const ra = radiusKm(a.travel), rb = radiusKm(b.travel);
   if (d > ra + rb) return { none: 'apart' };
-  const center = { lat: (a.area.lat + b.area.lat) / 2, lng: (a.area.lng + b.area.lng) / 2 };
-  const radius = Math.min(40, Math.ceil(d / 2 + Math.min(ra, rb)));
-  const key = `v2,${center.lat.toFixed(3)},${center.lng.toFixed(3)},${radius},${kinds.join('+')}`;
-  if (m.pool?.key === key) return { pool: m.pool.venues };
-  const day = new Date().toISOString().slice(0, 10);
-  const used = await store.flagged(`meet-search-${day}`).catch(() => []);
-  if (used.length >= DAILY_SEARCHES) return { busy: true };
-  const venues = [];
-  await Promise.all(kinds.map(async (kind) => {
-    const items = await search({ primary: KINDS[kind].ids, minRating: MIN_RATING, lat: center.lat, lng: center.lng, radiusKm: radius, limit: 100 });
-    await store.flag(`meet-search-${day}`, `${m.id}-${kind}-${radius}`).catch(() => {});
-    addTo(venues, items, kind);
-  }));
-  m.pool = { key, venues, at: new Date().toISOString() };
-  return { pool: venues };
+  const at = { lat: (a.area.lat + b.area.lat) / 2, lng: (a.area.lng + b.area.lng) / 2, radiusKm: Math.min(40, Math.ceil(d / 2 + Math.min(ra, rb))) };
+  const evening = parseHHMM(m.time.time) >= 17 * 60, ceiling = Math.min(a.budget, b.budget);
+  const key = ['v3', at.lat.toFixed(3), at.lng.toFixed(3), at.radiusKm, kinds.join('+'), evening, ceiling].join();
+  if (m.pool?.key === key && (!wide || m.pool.wide)) return { pool: m.pool.venues };
+  if (!(await spend(m, key + wide))) return { busy: true };
+  if (wide) {
+    m.pool.venues.push(...await widePool(kinds, at, m.pool.venues, deps));
+    m.pool.wide = true;
+  } else m.pool = { key, venues: await datePool(kinds, at, { evening, ceiling }, deps), at: new Date().toISOString() };
+  return { pool: m.pool.venues };
 }
 
 async function runPick(m, deps, { after = null } = {}) {
@@ -277,7 +306,11 @@ async function runPick(m, deps, { after = null } = {}) {
   const res = await poolFor(m, deps);
   if (res.busy) { m.none = 'busy'; return; }
   if (res.none) { m.none = res.none; return; }
-  const got = choose(res.pool, m.people.a, m.people.b, m.time, { exclude: m.seen, after });
+  let got = choose(res.pool, m.people.a, m.people.b, m.time, { exclude: m.seen, after });
+  if (got.none && !m.pool.wide) {
+    const more = await poolFor(m, deps, { wide: true }).catch((e) => { console.error('wide search failed', e?.message); return {}; });
+    if (more.pool) got = choose(more.pool, m.people.a, m.people.b, m.time, { exclude: m.seen, after });
+  }
   if (got.none) { m.none = m.seen.length && got.none === 'empty' ? 'seen' : got.none; return; }
   m.round += 1;
   m.pick = { ...got.pick, round: m.round, at: new Date().toISOString() };

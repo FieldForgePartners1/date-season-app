@@ -25,7 +25,7 @@ export default function Privacy() {
 
       <h2>Pick a spot for us</h2>
       <p>On a “Pick a spot for us” link, each person types a town or ZIP code, how far they’ll travel, what they’re comfortable spending, what they’re in the mood for, and, if they like, a first name. We look the town or ZIP up to its rough center, the same way as above, and never ask for a street address. The other person sees your first name and the place Mallow picked. They never see your town, travel limit or budget.</p>
-      <p>To find places, we send DataForSEO the point halfway between your two towns and a search distance. It sends back public Google Maps listings. Nothing else about either of you is sent.</p>
+      <p>To find places, we send DataForSEO the point halfway between your two towns, how far to look, and the kind of place to look for. It sends back public Google Maps listings. Nothing else about either of you is sent.</p>
       <p><strong>The follow-up email.</strong> If you ask for a nudge after you meet, we keep your email address only to send one email, through Twilio SendGrid, asking how it went. We delete the address once that email is sent, once you answer “Did you meet?” yourself, or if it couldn’t go out within three days of your meet. You can remove it sooner on your page. The other person never sees it, and we never use it for anything else.</p>
       <p><strong>The survey.</strong> Your “How’s Mallow?” rating and comment are saved with the link. Comments, and ratings of 3 or lower, are also emailed to our team inbox.</p>
       <p><strong>Deleting.</strong> A link and what each person entered stay until you ask us to delete them. Email <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a> with your link.</p>
