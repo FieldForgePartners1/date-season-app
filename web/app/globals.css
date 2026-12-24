@@ -663,7 +663,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 560px) { .preview-bar { padding: 8px 10px; gap: 6px 10px; } .preview-bar .small { font-size: .78rem; line-height: 1.35; } }
 
 .release-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
-.release-list span { display: inline-block; min-width: 9.5em; color: var(--muted); }
+.release-list li { display: flex; }
+.release-list span { flex: none; width: 9.5em; color: var(--muted); }
+.release-list b { font-weight: inherit; }
+.release-list small { display: block; }
 
 .todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
 .todo li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; }

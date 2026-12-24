@@ -721,3 +721,19 @@ test('once every date is over, the couple page offers the town for the next one,
   assert.equal(coupleView(s, { now: after }).town, undefined);
   assert.equal(coupleView(s, { now: new Date('2027-01-03T06:00:00Z') }).town, 'Town');
 });
+
+test('the planner list says when the place really opens, and matches the couple page', async () => {
+  const { releases } = await import('../lib/scheduleText.js');
+  for (const s of [season(), seq()]) { // 6pm Chicago
+    const r = releases(plannerView(s).dates[0]).find((x) => x.key === 'place');
+    assert.equal(r.at, '2027-01-02T22:30:00.000Z', '4:30pm'); assert.equal(r.from, '2027-01-02T13:00:00.000Z', '7am if solved');
+    const at = (iso, ms) => coupleView(s, { now: new Date(Date.parse(iso) + ms) }).dates[0];
+    assert.equal(at(r.from, 1000).unlocked, false, 'not at 7am when unsolved');
+    assert.equal(at(r.at, -1000).unlocked, false); assert.equal(at(r.at, 0).unlocked, true);
+    s.progress.unlocked['2027-01-02'] = '2027-01-01T13:00:00Z';
+    assert.equal(at(r.from, -1000).unlocked, false); assert.equal(at(r.from, 0).unlocked, true);
+  }
+  // An 8am start: 90 minutes before is 6:30am, but nothing opens before 7am, so it says 7am.
+  const early = scheduleFor('2027-01-02', '08:00', 'America/Chicago');
+  assert.equal(early.auto.toISOString(), early.place.toISOString());
+});

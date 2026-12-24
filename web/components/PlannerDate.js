@@ -121,7 +121,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
             {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Your budget: <strong>{budgetLabel(budget)}</strong> for two, at the places.</p>}
-            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
+            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> <b>{when(r.at, tz)}{r.from && <small className="muted">or from {when(r.from, tz).split(' · ')[1]}, once the clue is solved</small>}</b></li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (
               <div className="peditor">

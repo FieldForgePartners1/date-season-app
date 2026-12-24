@@ -292,7 +292,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     const dayOpen = preview || now >= sched.place;
     const solved = !!p.unlocked[d.date];
     // Safety net: a couple who never cracks it still gets the place in time to leave.
-    const autoAt = new Date(sched.start.getTime() - AUTO_REVEAL_MIN * 6e4);
+    const autoAt = sched.auto;
     const auto = !preview && now >= autoAt;
     const unlocked = (solved || auto) && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
@@ -354,7 +354,7 @@ function releaseFields(season, date, win) {
   if (!win?.start) return {};
   const t = scheduleFor(date, win.start, season.profile.timezone);
   const seq = isSequence(season);
-  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(),
+  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(), autoAt: t.auto.toISOString(),
     times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.riddle.toISOString() } };
 }
 
@@ -433,7 +433,6 @@ function allowGuess(season, now = Date.now()) {
 }
 
 // "We're stuck": open the place for no points, but only on the day once the last clue is out.
-const AUTO_REVEAL_MIN = 90;
 const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
 export async function giveUp(season, date, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };

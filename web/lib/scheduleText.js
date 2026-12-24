@@ -17,12 +17,13 @@ export function when(iso, tz) {
   return `${day} · ${time}`;
 }
 
-// The release list for one date, in order: [{ key, label, at }].
+// The release list for one date: [{ key, label, at, from }]. The place opens by itself at `at`,
+// or as soon as the clue is solved, once it's past `from`.
 export function releases(d) {
   const out = d.sequence && d.times
     ? ['cipher', 'cryptic', 'easy'].map((k) => ({ key: k, label: STAGE_NAMES[k], at: d.times[k] }))
     : [{ key: 'cryptic', label: 'Clue', at: d.opensAt }];
-  if (d.placeAt) out.push({ key: 'place', label: STAGE_NAMES.place, at: d.placeAt });
+  if (d.placeAt) out.push({ key: 'place', label: STAGE_NAMES.place, at: d.autoAt ?? d.placeAt, from: d.autoAt && d.autoAt > d.placeAt ? d.placeAt : null });
   return out;
 }
 
