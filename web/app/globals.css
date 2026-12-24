@@ -453,6 +453,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .save-place { margin: 0 0 16px; }
 .save-place .email-link { background: var(--card); padding: 14px; border-radius: var(--radius-sm); box-shadow: var(--lift-1); }
 .grid2.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Two or three choices: equal boxes in one row, stacked on a phone where a third of the width is too narrow to read. */
+.across { display: grid; gap: 10px; }
+@media (min-width: 640px) { .across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; } }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) {
   .grid2.tight .choice, .grid3 .choice { padding: 12px; border-radius: 14px; }

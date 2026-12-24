@@ -218,7 +218,7 @@ export default function StartWizard({ themes }) {
       <div className="card stack wizard-card">
         {S === 'Review' && <>
           <h2 id="sees-l">Who sees the plan?</h2>
-          <div className="stack" role="group" aria-labelledby="sees-l" style={{ gap: 10 }}>
+          <div className="across" role="group" aria-labelledby="sees-l">
             <Choice on={f.mode === 'A' && !keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: false }))} title={f.group ? 'Send everyone a link' : 'Send them a link'}>You see the plan. {f.group ? 'They each get a link with' : 'They get'} clues to solve.</Choice>
             {!f.group && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
             <Choice on={f.mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={f.group ? 'Surprise us all' : 'Surprise us both'}>{f.group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>
