@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 const REASONS = [
-  ['card-first', '/meet', '📍', 'It’s a first date', 'We matched. Now where do we meet?', 'You each share a few preferences. Mallow picks the spot.'],
+  ['card-first', '/meet', '📍', 'It’s a first date', 'We matched. Now where do we meet?', 'Mallow picks the spot. Suggest it yourself, or choose together.'],
   ['card-surprise', '/start?for=surprise', '💌', 'It’s a surprise', 'I want to plan something. I just never know what.', 'You see the plan. They get the clues.'],
   ['card-night', '/start?for=night', '❤️', 'We need a date night', 'We used to go on adventures. Now we go to Costco.', 'New dates each month, on both your calendars.'],
   ['card-friends', '/start?for=friends', '🎲', 'It’s for friends', 'The group chat has been deciding since March.', 'Two of you, or a group of 4 to 6. Strictly platonic.'],

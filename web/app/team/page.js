@@ -41,6 +41,7 @@ export default async function Team({ searchParams }) {
       <section className="card stack" aria-labelledby="meet-h">
         <h2 id="meet-h" style={{ margin: 0 }}>Pick a spot for us</h2>
         <p style={{ margin: 0 }}><strong>{meets.prefs ? Math.round((100 * meets.met) / meets.prefs) : 0}%</strong> of pairs who both shared preferences said they met ({meets.met} of {meets.prefs}). Self-reported, so a floor.</p>
+        <p style={{ margin: 0 }}>Kept to themselves: <strong>{meets['solo-created']}</strong> picks, {meets['solo-both']} chose a spot, {meets['solo-met']} said they met. Sent a link: <strong>{meets.created}</strong>.</p>
         <p style={{ margin: 0 }}>How’s Mallow: <strong>{meets.ratings.length ? (meets.ratings.reduce((x, y) => x + y, 0) / meets.ratings.length).toFixed(1) : '–'}</strong> / 5 from {meets.ratings.length} {meets.ratings.length === 1 ? 'answer' : 'answers'}</p>
         {meets.comments.slice(0, 20).map((c) => <p key={c.at} className="small" style={{ margin: 0 }}><span className="pill">{c.rating}/5{c.met === false ? ' · didn’t meet' : ''}</span> {c.text}</p>)}
         <div className="row" style={{ gap: 8 }}>{[['created', 'Links made'], ['prefs', 'They joined'], ['shown', 'Saw a pick'], ['replaced', 'Asked for another'], ['both', 'Both said yes'], ['remind', 'Asked for a reminder'], ['reminded', 'Reminder sent'], ['met', 'Met'], ['survey', 'Answered survey'], ['next', 'Started a month']].map(([k, l]) => <span key={k} className="pill">{l}: {meets[k]}</span>)}</div>
