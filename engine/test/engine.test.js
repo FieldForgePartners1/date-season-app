@@ -265,3 +265,20 @@ test('at-home dates: candlelit is never for friends, and home stops need no sear
   for (const t of TEMPLATES.filter((x) => x.atHome)) assert.ok(t.slots.some((s) => s.home && s.free), `${t.id} has a free home stop`);
   assert.ok(ids({ ...base, mode: 'B', vibe: 'romantic' }).includes('candlelit-at-home'), 'works in both-surprised mode');
 });
+test('a place needs its state (or a ZIP), and never lands in another state', async () => {
+  const { parsePlace, needsState } = await import('../src/places.js');
+  for (const q of ['Spring, TX', 'Spring,TX', 'Spring TX', 'spring tx', 'Spring, Texas', 'spring texas', 'Spring, TX 77380', 'Spring, T.X.', 'Spring, TX, USA']) assert.deepEqual({ ...parsePlace(q), name: parsePlace(q).name.toLowerCase() }, { name: 'spring', state: 'Texas' }, q);
+  assert.deepEqual(parsePlace('77380-1234'), { zip: '77380' });
+  assert.deepEqual(parsePlace('Washington DC'), { name: 'Washington', state: 'District of Columbia' });
+  assert.deepEqual(parsePlace('Charleston West Virginia'), { name: 'Charleston', state: 'West Virginia' });
+  assert.deepEqual(parsePlace('New York, NY'), { name: 'New York', state: 'New York' });
+  for (const q of ['Spring', 'New York', 'Kansas City', 'Spring, ZZ', '']) assert.equal(needsState(q), true, q);
+  const us = (name, admin1, population) => ({ name, admin1, population, country_code: 'US', latitude: 1, longitude: 1, timezone: 'America/Chicago' });
+  const results = [us('Springfield', 'Missouri', 170000), us('Spring', 'Texas', 54000), us('Spring', 'Texas', 90), us('Foley', 'Minnesota', 2600), us('Hilton Head Island', 'South Carolina', 39000)];
+  const at = (q) => geocodeDirect(q, { fetchImpl: fakeFetch({ results }) });
+  assert.equal((await at('Spring TX')).population, 54000);
+  assert.equal(await at('Spring'), null);
+  assert.equal(await at('Spring, MO'), null, 'not Springfield');
+  assert.equal(await at('Foley, WA'), null, 'not Minnesota');
+  assert.equal((await at('Hilton Head, SC')).label, 'Hilton Head Island, South Carolina');
+});

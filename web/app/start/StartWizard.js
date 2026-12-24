@@ -151,7 +151,7 @@ export default function StartWizard({ themes }) {
     const t = setTimeout(async () => {
       try {
         const r = await fetch(`/api/geocode?q=${encodeURIComponent(f.area)}`).then((x) => x.json());
-        setPlace(r.place); setPlaceState(r.place ? 'found' : 'missing');
+        setPlace(r.place); setPlaceState(r.place ? 'found' : r.needsState ? 'state' : 'missing');
       } catch { setPlaceState('missing'); }
     }, 600);
     return () => clearTimeout(t);
@@ -161,7 +161,7 @@ export default function StartWizard({ themes }) {
   const blockers = [
     !f.mode && 'Pick who plans.',
     f.group && f.guests.length < 3 && 'Add at least 3 names: a group is 4 to 6 people, you included.',
-    placeState !== 'found' && 'Find your town first.',
+    placeState !== 'found' && (placeState === 'state' ? 'Add your state, or use a ZIP code.' : 'Tell us where you are: a city and state, or a ZIP code.'),
     step >= 1 && f.dates.length < f.planCount && (f.planCount === 1 ? 'Pick a day.' : `Pick at least ${f.planCount} days: your plan has ${f.planCount} dates.`),
     step >= 1 && f.dates.some((d) => !d.date || d.end <= d.start) && 'Each date needs an end time after its start.',
     step >= 1 && f.dayTrip && farDates > f.farTripsPerMonth && `You marked ${farDates} day trips but allowed ${f.farTripsPerMonth}.`,
@@ -269,15 +269,16 @@ export default function StartWizard({ themes }) {
             </div></div>}
           <h2 style={{ marginTop: 8 }}>Where are you?</h2>
           <div className="field">
-            <label htmlFor="area">Town or city</label>
+            <label htmlFor="area">City and state, or ZIP code</label>
             <div className="input-check" data-ok={placeState === 'found' ? '' : undefined}>
-              <input id="area" value={f.area} placeholder="e.g. The Woodlands, TX" onChange={(e) => set('area', e.target.value)} autoComplete="address-level2" />
+              <input id="area" value={f.area} placeholder="e.g. The Woodlands, TX" onChange={(e) => set('area', e.target.value)} autoComplete="postal-code" />
               {placeState === 'found' && <span className="tick" aria-hidden="true" title={place.label}>✓</span>}
             </div>
             <p className="small" style={{ margin: '6px 0 0' }} aria-live="polite">
               {placeState === 'looking' && <span className="muted">Looking…</span>}
-              {placeState === 'found' && <span className="sr-only">Found {place.label}</span>}
-              {placeState === 'missing' && <span className="pill bad">Not found. Try "Town, ST".</span>}
+              {placeState === 'found' && <strong className="muted">{place.label}</strong>}
+              {placeState === 'state' && <span className="muted">Add the state, like “Spring, TX”, or use a ZIP.</span>}
+              {placeState === 'missing' && <span className="pill bad">Not found. Check the city and state, or use a ZIP.</span>}
             </p>
           </div>
           <div className="field">

@@ -1,6 +1,6 @@
 // Storage for "Pick a spot for us" links. Kept apart from seasons so nothing that walks seasons
 // (crons, the team page, deletes) ever meets one. Vercel Blob in production, JSON files in dev.
-import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir, rename } from 'node:fs/promises';
 import path from 'node:path';
 
 const DIR = path.join(process.cwd(), '.data', 'meets');
@@ -9,7 +9,10 @@ const TOKEN = /^[\w-]{10,64}$/;
 const fileStore = {
   async put(m) {
     await mkdir(DIR, { recursive: true });
-    await writeFile(path.join(DIR, `${m.id}.json`), JSON.stringify(m));
+    // Written aside, then renamed, so a page loading mid-save never reads half a file.
+    const tmp = path.join(path.dirname(DIR), `${m.id}.${Math.random().toString(36).slice(2)}.tmp`);
+    await writeFile(tmp, JSON.stringify(m));
+    await rename(tmp, path.join(DIR, `${m.id}.json`));
     return m;
   },
   async get(id) {

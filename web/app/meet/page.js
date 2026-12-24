@@ -19,7 +19,7 @@ export default function MeetPage() {
         <h1 style={{ margin: 0 }}>You pick the time. Mallow picks the place.</h1>
         <p className="muted" style={{ margin: 0 }}>One real place, open when you’ll be there. Free now, no account.</p>
         <details className="small how-works"><summary>How this works</summary>
-          <p>Keep it to yourself: you get a spot now and suggest it in your own words. Or send a link: you each share a few preferences, and Mallow picks a place that fits you both. Either way it’s about an hour at one spot, and you can add more stops. After the pilot it’s $10.</p>
+          <p>Keep it to yourself: you get a spot now and suggest it in your own words. Or send a link: you each share a few preferences, and Mallow picks a place that fits you both. Mallow starts with the places Google’s reviewers like for a date, then checks hours, distance and your budget. Either way it’s about an hour at one spot, and you can add more stops. After the pilot it’s $10.</p>
         </details>
       </div>
       <MeetStart />

@@ -55,15 +55,34 @@ function useLookup(q) {
     setState('looking');
     const id = setTimeout(async () => {
       const r = await fetch(`/api/geocode?q=${encodeURIComponent(t)}`).then((x) => x.json()).catch(() => ({}));
-      setState(r.place ? { label: r.place.label } : 'missing');
+      setState(r.place ? { label: r.place.label } : r.needsState ? 'state' : 'missing');
     }, 500);
     return () => clearTimeout(id);
   }, [q]);
   return state;
 }
 
+// A city with its state, or a ZIP. It says which place it found: a tick alone can't tell Texas from Missouri.
+function AreaField({ id, label, value, onChange, hint, ...input }) {
+  const found = useLookup(value ?? '');
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="input-check" data-ok={found?.label ? '' : undefined}>
+        <input id={id} value={value ?? ''} maxLength={60} onChange={(e) => onChange(e.target.value)} placeholder="City, state or ZIP" aria-describedby={`${id}-h`} {...input} />
+        {found?.label && <span className="tick" aria-hidden="true">✓</span>}
+      </div>
+      <p id={`${id}-h`} className="small muted" style={{ margin: '4px 0 0' }} aria-live="polite">
+        {found === 'looking' ? 'Looking…'
+          : found === 'state' ? 'Add the state, like “Spring, TX”, or use a ZIP.'
+            : found === 'missing' ? <span className="pill bad">Not found. Check the city and state, or use a ZIP.</span>
+              : <>{found?.label && <strong>{found.label}. </strong>}{hint}</>}
+      </p>
+    </div>
+  );
+}
+
 export function PrefsFields({ v, set, askName = true, solo = false }) {
-  const found = useLookup(v.area);
   const toggle = (k) => set({ likes: v.likes.includes(k) ? v.likes.filter((x) => x !== k) : [...v.likes, k] });
   return (
     <>
@@ -71,8 +90,7 @@ export function PrefsFields({ v, set, askName = true, solo = false }) {
         <div className="grid2">
           <div><label htmlFor="m-their">Their first name <span className="muted small">(optional)</span></label>
             <input id="m-their" value={v.theirName ?? ''} maxLength={30} autoComplete="off" onChange={(e) => set({ theirName: e.target.value })} /></div>
-          <div><label htmlFor="m-theirarea">Their town <span className="muted small">(optional)</span></label>
-            <input id="m-theirarea" value={v.theirArea ?? ''} maxLength={60} autoComplete="off" onChange={(e) => set({ theirArea: e.target.value })} placeholder="Keeps the trip fair" /></div>
+          <AreaField id="m-theirarea" label={<>Where they’re coming from <span className="muted small">(optional)</span></>} value={v.theirArea} onChange={(theirArea) => set({ theirArea })} hint="Keeps the trip fair." autoComplete="off" />
         </div>
       )}
       {askName && !solo && (
@@ -81,17 +99,7 @@ export function PrefsFields({ v, set, askName = true, solo = false }) {
           <input id="m-name" value={v.name} maxLength={30} autoComplete="given-name" onChange={(e) => set({ name: e.target.value })} placeholder="So they know it’s you" />
         </div>
       )}
-      <div className="field">
-        <label htmlFor="m-area">Where you’ll be coming from</label>
-        <div className="input-check" data-ok={found?.label ? '' : undefined}>
-          <input id="m-area" value={v.area} maxLength={60} required autoComplete="address-level2" onChange={(e) => set({ area: e.target.value })} placeholder="Town or ZIP, like The Woodlands, TX" />
-          {found?.label && <span className="tick" aria-hidden="true" title={found.label}>✓</span>}
-        </div>
-        <p className="small muted" style={{ margin: '4px 0 0' }} aria-live="polite">
-          {found === 'looking' ? 'Looking…' : found === 'missing' ? <span className="pill bad">Not found. Try “Town, ST” or a ZIP.</span> : solo ? 'Just a town or ZIP.' : 'Just a town or ZIP. They never see it.'}
-          {found?.label && <span className="sr-only"> Found {found.label}</span>}
-        </p>
-      </div>
+      <AreaField id="m-area" label="Where you’ll be coming from" value={v.area} onChange={(area) => set({ area })} hint={solo ? 'No street address needed.' : 'No street address needed. They never see it.'} required autoComplete="postal-code" />
       <Chips label="Most I’ll travel" options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
       <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={(n) => `$${n}${n === 100 ? '+' : ''}`} />
       {!solo && <p className="small muted" style={{ margin: '4px 0 0' }}>Private too. Mallow only tells you both a place fits.</p>}

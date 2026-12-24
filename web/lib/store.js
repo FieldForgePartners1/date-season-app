@@ -10,8 +10,7 @@ const fileStore = {
   async put(season) {
     await mkdir(DIR, { recursive: true });
     // Written aside, then renamed, so a page loading mid-save never reads half a file.
-    const file = path.join(DIR, `${season.id}.json`), tmp = path.join(FLAGS, `${season.id}.${Math.random().toString(36).slice(2)}.tmp`);
-    await mkdir(FLAGS, { recursive: true });
+    const file = path.join(DIR, `${season.id}.json`), tmp = path.join(path.dirname(DIR), `${season.id}.${Math.random().toString(36).slice(2)}.tmp`);
     await writeFile(tmp, JSON.stringify(season));
     await rename(tmp, file);
     return season;
