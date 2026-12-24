@@ -245,12 +245,10 @@ export function shiftSeason(season, weeks) {
   return { next, broke };
 }
 
-// Nobody misses a date over the first riddle: the letter opens by itself when the first date's place does.
-function letterOpensItself(season, now) {
-  const first = liveDates(season)[0];
-  if (!first) return false;
-  const { start } = scheduleFor(first.date, windowFor(season, first.date).start, season.profile.timezone);
-  return now.getTime() >= start.getTime() - AUTO_REVEAL_MIN * 6e4;
+// The sealed letter's clue. Made from the answer itself, so letters already sent have one too.
+function letterClue(season) {
+  const w = String(season.draft?.opener?.keyword ?? '').trim().toUpperCase();
+  return w ? `It has ${w.length} letters, starts with ${w[0]} and ends with ${w.at(-1)}.` : null;
 }
 
 export function coupleView(season, { now = new Date(), preview = false } = {}) {
@@ -265,8 +263,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     mode: season.profile.mode,
     names: season.names,
     live: season.status === 'live' || preview,
-    opened: p.opened || preview || letterOpensItself(season, now),
-    opener: { teaser: season.draft?.opener?.teaser ?? '' },
+    opened: p.opened || preview,
+    opener: { teaser: season.draft?.opener?.teaser ?? '', clue: p.openerClue ? letterClue(season) : null },
     points: points(season),
     maxPoints: maxPoints(season),
     breakdown: pointsBreakdown(season),
@@ -439,11 +437,11 @@ const AUTO_REVEAL_MIN = 90;
 const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
 export async function giveUp(season, date, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };
-  if (date === 'opener') { // the letter is worth no points and names no place, so it can be skipped any time
+  if (date === 'opener') { // the letter is worth no points and names no place, so it can be revealed any time
     if (giftSealed(season, now)) return { ok: false, reason: 'gift-sealed' };
     season.progress.opened = true;
     await store.put(season);
-    return { ok: true, reason: null, revealed: true };
+    return { ok: true, reason: null, revealed: true, answer: season.draft?.opener?.keyword ?? null };
   }
   const d = liveDates(season).find((x) => x.date === date);
   if (!d) return { ok: false, reason: 'no-such-date' };
@@ -501,6 +499,12 @@ export function previewGuess(season, date, guess, { reveal = false, revealed = [
 }
 
 export async function useHint(season, date, now = new Date()) {
+  if (date === 'opener') { // free: the letter is worth no points
+    if (season.status !== 'live' || giftSealed(season, now) || !letterClue(season)) return false;
+    season.progress.openerClue = true;
+    await store.put(season);
+    return true;
+  }
   const d = liveDates(season).find((x) => x.date === date);
   if (!d || season.status !== 'live') return false;
   const st = stageOf(season, d, now);

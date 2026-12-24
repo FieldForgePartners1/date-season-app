@@ -679,7 +679,7 @@ test('keep it to myself: refused once they are part of it, for groups, gifts and
 // ---------- nobody gets stuck ----------
 const { giveUp, isStalled } = await import('../lib/seasons.js');
 
-test('the sealed letter can be skipped any time, for no points and without naming the place', async () => {
+test('the sealed letter can be revealed any time, for no points and without naming the place', async () => {
   const s = season(); await store.put(s);
   assert.equal(coupleView(s, { now: before }).opened, false);
   assert.equal((await giveUp(s, 'opener', before)).ok, true);
@@ -693,14 +693,17 @@ test('the sealed letter can be skipped any time, for no points and without namin
   assert.equal(gift.progress.opened, false);
 });
 
-test('the sealed letter opens by itself when the first place does, 90 minutes before', () => {
-  for (const mode of ['A', 'B']) {
-    const s = season(mode); // 6pm Chicago is midnight UTC
-    assert.equal(coupleView(s, { now: new Date('2027-01-02T22:29:00Z') }).opened, false);
-    const v = coupleView(s, { now: new Date('2027-01-02T22:30:00Z') });
-    assert.equal(v.opened, true);
-    assert.equal(v.dates[0].stops[0].name, 'Secret Bistro');
-  }
+test('the sealed letter never opens by itself: a free clue on request, then reveal', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T00:30:00Z') }).opened, false, 'still sealed after the date starts');
+  assert.equal(coupleView(s, { now: before }).opener.clue, null, 'no clue until they ask');
+  assert.equal(await useHint(s, 'opener', before), true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opener.clue, 'It has 7 letters, starts with M and ends with S.');
+  assert.equal(v.opened, false); assert.equal(v.points, 0); assert.ok(!JSON.stringify(v).includes('MITTENS'));
+  assert.equal((await giveUp(s, 'opener', before)).answer, 'MITTENS');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal(await useHint(gift, 'opener', new Date('2027-01-01T12:00:00Z')), false);
 });
 
 test('a planning job cut off part-way can be started again, a running one cannot', () => {

@@ -141,10 +141,11 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           <section className={`card stack envelope locked ${shake === 'opener' ? 'shake' : ''}`}>
             <p className="eyebrow">A sealed letter</p>
             <p className="serif rich" style={{ fontSize: '1.25rem', lineHeight: 1.45 }}>{v.opener.teaser}</p>
+            {v.opener.clue && <p className="small rich" role="status" style={{ margin: 0 }}><strong>Clue:</strong> {v.opener.clue}</p>}
             <GuessForm onGuess={(w) => guess('opener', w)} label="Your answer" />
-            <div className="stuck small">
-              <button type="button" className="linkish small" onClick={async () => { const j = await call('unlock', { which: 'opener', stuck: true }); if (j?.ok) react('love', 'No shame. You’re in!', 2600); }}>We’re stuck. Just open the letter</button>
-              <p className="muted" style={{ margin: '4px 0 0' }}>This one isn’t worth points, so skipping it costs nothing.</p>
+            <div className="row" style={{ gap: 10 }}>
+              {!v.opener.clue && <button type="button" className="btn ghost small" onClick={async () => { const j = await call('hint', { date: 'opener' }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}>Give us a clue</button>}
+              <button type="button" className="btn ghost small" onClick={async () => { const j = await call('unlock', { which: 'opener', stuck: true }); if (j?.ok) react('love', j.answer ? `It was “${j.answer.toLowerCase()}”. You’re in!` : 'You’re in!', 4000); }}>Reveal the letter</button>
             </div>
           </section>
         );
