@@ -53,12 +53,20 @@ function useLookup(q) {
   return state;
 }
 
-export function PrefsFields({ v, set, askName = true }) {
+export function PrefsFields({ v, set, askName = true, solo = false }) {
   const found = useLookup(v.area);
   const toggle = (k) => set({ likes: v.likes.includes(k) ? v.likes.filter((x) => x !== k) : [...v.likes, k] });
   return (
     <>
-      {askName && (
+      {solo && askName && (
+        <div className="grid2">
+          <div><label htmlFor="m-their">Their first name <span className="muted small">(optional)</span></label>
+            <input id="m-their" value={v.theirName ?? ''} maxLength={30} autoComplete="off" onChange={(e) => set({ theirName: e.target.value })} /></div>
+          <div><label htmlFor="m-theirarea">Their town <span className="muted small">(optional)</span></label>
+            <input id="m-theirarea" value={v.theirArea ?? ''} maxLength={60} autoComplete="off" onChange={(e) => set({ theirArea: e.target.value })} placeholder="Keeps the trip fair" /></div>
+        </div>
+      )}
+      {askName && !solo && (
         <div className="field">
           <label htmlFor="m-name">Your first name <span className="muted small">(optional)</span></label>
           <input id="m-name" value={v.name} maxLength={30} autoComplete="given-name" onChange={(e) => set({ name: e.target.value })} placeholder="So they know it’s you" />
@@ -71,13 +79,13 @@ export function PrefsFields({ v, set, askName = true }) {
           {found?.label && <span className="tick" aria-hidden="true" title={found.label}>✓</span>}
         </div>
         <p className="small muted" style={{ margin: '4px 0 0' }} aria-live="polite">
-          {found === 'looking' ? 'Looking…' : found === 'missing' ? <span className="pill bad">Not found. Try “Town, ST” or a ZIP.</span> : 'Just a town or ZIP. They never see it.'}
+          {found === 'looking' ? 'Looking…' : found === 'missing' ? <span className="pill bad">Not found. Try “Town, ST” or a ZIP.</span> : solo ? 'Just a town or ZIP.' : 'Just a town or ZIP. They never see it.'}
           {found?.label && <span className="sr-only"> Found {found.label}</span>}
         </p>
       </div>
       <Chips label="Most I’ll travel" options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
       <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={(n) => `$${n}${n === 100 ? '+' : ''}`} />
-      <p className="small muted" style={{ margin: '4px 0 0' }}>Private too. Mallow only tells you both a place fits.</p>
+      {!solo && <p className="small muted" style={{ margin: '4px 0 0' }}>Private too. Mallow only tells you both a place fits.</p>}
       <div className="field">
         <span className="lbl" id="l-likes">In the mood for <span className="muted small">(optional)</span></span>
         <div className="chips" aria-labelledby="l-likes">

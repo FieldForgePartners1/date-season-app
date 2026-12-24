@@ -209,3 +209,44 @@ test('meet window: person 1 offers a window, person 2 picks a start inside it', 
   assert.equal(m.time.time, '17:30'); assert.equal(m.time.agreed, true);
   assert.equal(meetView(m, 'a').time.starts, null);
 });
+
+test('solo: a spot straight away, no second link, and nothing to send that names Mallow', async () => {
+  const { meetByToken, meetIcs } = await import('../lib/meet.js');
+  const { store } = await import('../lib/store.js');
+  const pairs = (await store.flagged('meet-created')).length;
+  const { meet: m } = await createMeet({ solo: true, theirName: 'Jo', theirArea: 'Spring, TX', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  assert.equal(stage(m), 'pick');
+  const v = meetView(m, 'a');
+  assert.equal(v.solo, true); assert.equal(v.invite, undefined);
+  assert.ok(!JSON.stringify(v).includes(m.tokens.b));
+  assert.equal(await meetByToken(m.tokens.b), null);
+  assert.equal((await meetByToken(m.tokens.a)).id, m.id);
+  assert.match(v.pick.why, /fits your budget/); assert.doesNotMatch(v.pick.why, /both budgets/);
+  assert.ok(v.pick.theirMinutes > 0);
+  assert.equal((await store.flagged('meet-created')).length, pairs, 'counted apart from pairs');
+  await meetAction(m, 'a', { action: 'yes', round: 1 }, deps);
+  assert.equal(stage(m), 'confirmed');
+  const place = m.pick.venue.id;
+  // Another time they suggest: same place while it's open, a new one when it isn't.
+  await meetAction(m, 'a', { action: 'time', date: day, time: '19:00' }, deps);
+  assert.equal(m.pick.venue.id, place); assert.equal(stage(m), 'confirmed'); assert.equal(m.time.time, '19:00');
+  assert.doesNotMatch(meetIcs(m, 'a', 'https://mallowdates.com'), /mallow/i);
+  await meetAction(m, 'a', { action: 'time', date: day, time: '06:00' }, deps);
+  assert.notEqual(m.pick?.venue.id, place);
+  assert.equal(stage(m), m.pick ? 'pick' : 'none');
+});
+
+test('solo: works without their town, and says so when a town is not found or places are down', async () => {
+  const base = { solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '12:00' };
+  const { meet: m } = await createMeet(base, deps);
+  assert.equal(meetView(m, 'a').pick.theirMinutes, null);
+  assert.doesNotMatch(m.pick.why, /trip for both/);
+  await meetAction(m, 'a', { action: 'prefs', area: 'Spring, TX', travel: 20, budget: 25, likes: ['coffee'] }, deps);
+  assert.equal(m.people.b.area.label, 'Spring, Texas'); assert.equal(m.pick.kind, 'coffee');
+  assert.match((await createMeet({ ...base, theirArea: 'Nowhere' }, deps)).error, /leave it empty/);
+  const err = console.error; console.error = () => {};
+  const down = await createMeet(base, { geocodeImpl, search: async () => { throw new Error('down'); } }); console.error = err;
+  assert.equal(meetView(down.meet, 'a').none, 'busy');
+  await meetAction(down.meet, 'a', { action: 'retry' }, deps);
+  assert.equal(stage(down.meet), 'pick');
+});

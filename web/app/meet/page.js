@@ -7,7 +7,7 @@ import { quoteBy } from '../../data/testimonials';
 
 export const metadata = {
   title: 'Pick a spot for us · Mallow',
-  description: 'You each share a few preferences. Mallow picks where to meet. Free during the pilot, no account.',
+  description: 'Tell Mallow when, and it picks where to meet. Suggest it as your own idea, or send a link and choose together. Free during the pilot, no account.',
 };
 
 export default function MeetPage() {
@@ -17,9 +17,9 @@ export default function MeetPage() {
       <div className="stack" style={{ gap: 6 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>Pick a spot for us</p>
         <h1 style={{ margin: 0 }}>You pick the time. Mallow picks the place.</h1>
-        <p className="muted" style={{ margin: 0 }}>No back-and-forth about where to go, and neither of you shares your address. Free now, no account.</p>
+        <p className="muted" style={{ margin: 0 }}>One real place, open when you’ll be there. Free now, no account.</p>
         <details className="small how-works"><summary>How this works</summary>
-          <p>You each share a few preferences and Mallow picks one real, open place that fits you both. It’s about an hour at one spot, with more stops if you both want. After the pilot it’s $10.</p>
+          <p>Keep it to yourself: you get a spot now and suggest it in your own words. Or send a link: you each share a few preferences, and Mallow picks a place that fits you both. Either way it’s about an hour at one spot, and you can add more stops. After the pilot it’s $10.</p>
         </details>
       </div>
       <MeetStart />
