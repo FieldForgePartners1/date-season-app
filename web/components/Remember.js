@@ -2,6 +2,7 @@
 // Each plan's private link is the key (accounts just keep a list of them). This phone remembers the links it has opened,
 // so the home page can offer "pick up where you left off". Stored only on this device.
 import { useEffect, useState } from 'react';
+import { DRAFT, readDraft } from '../lib/draft';
 
 const KEY = 'mallow:places';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -33,7 +34,7 @@ export default function WelcomeBack() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     setList(read());
-    try { setDraft(!!localStorage.getItem('mallow:signup')); } catch { /* ignore */ }
+    try { setDraft(!!readDraft(localStorage.getItem(DRAFT))); } catch { /* ignore */ }
   }, []);
   useEffect(() => {
     if (!open) return;

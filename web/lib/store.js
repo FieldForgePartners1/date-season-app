@@ -1,6 +1,6 @@
 // Season storage. Vercel Blob when BLOB_READ_WRITE_TOKEN is set; Supabase when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set; otherwise JSON
 // files in web/.data (development only: a serverless host forgets local files).
-import { mkdir, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 const DIR = path.join(process.cwd(), '.data', 'seasons');
@@ -9,7 +9,11 @@ const FLAGS = path.join(process.cwd(), '.data', 'flags');
 const fileStore = {
   async put(season) {
     await mkdir(DIR, { recursive: true });
-    await writeFile(path.join(DIR, `${season.id}.json`), JSON.stringify(season));
+    // Written aside, then renamed, so a page loading mid-save never reads half a file.
+    const file = path.join(DIR, `${season.id}.json`), tmp = path.join(FLAGS, `${season.id}.${Math.random().toString(36).slice(2)}.tmp`);
+    await mkdir(FLAGS, { recursive: true });
+    await writeFile(tmp, JSON.stringify(season));
+    await rename(tmp, file);
     return season;
   },
   async get(id) {

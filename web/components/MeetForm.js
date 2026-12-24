@@ -2,10 +2,11 @@
 // The few preferences each person shares for "Pick a spot for us". Same fields for both people;
 // what one person enters is never shown to the other.
 import { useEffect, useState } from 'react';
+import { holidayOn, holidayNote } from '../lib/holidays';
 
 export const LIKES = [['coffee', 'Coffee or tea'], ['sweet', 'Something sweet'], ['food', 'Casual food'], ['drinks', 'Drinks']];
 export const TRAVEL = [10, 15, 20, 30, 45];
-export const BUDGETS = [10, 15, 25, 40, 60, 100];
+export const BUDGETS = [15, 25, 40, 60, 100];
 
 export const whenText = (date, time) => {
   if (!date || !time) return '';
@@ -20,6 +21,14 @@ export const windowText = (date, from, until) => {
   const d = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
   return `${d}, free ${clock(from)} to ${clock(until)}`;
 };
+
+// Same warning as the date planner: "Dec 25 is Christmas Day: many places close or change hours."
+export function HolidayLine({ date }) {
+  const name = date ? holidayOn(date) : null;
+  if (!name) return null;
+  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return <p className="small holiday-note" role="status" style={{ margin: '4px 0 0' }}>{day} is {name}: {holidayNote(name)}.</p>;
+}
 
 export const blankPrefs = { name: '', area: '', travel: 20, budget: 25, likes: [], noBars: false };
 
@@ -107,6 +116,7 @@ export function usePrefs(initial) {
 }
 
 export async function post(url, data) {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => null);
+  if (!r) return { error: 'No connection, so nothing was sent. Your answers are still here. Try again?' };
   return r.json().catch(() => ({ error: 'Something went wrong. Try again?' }));
 }

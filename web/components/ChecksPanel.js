@@ -58,7 +58,7 @@ export default function ChecksPanel({ dates, surprised, kept, n = { one: 'date',
         <p className="small muted" style={{ margin: 0 }}>{NOT_CHECKED}</p>
       </details>
       {confirm.length > 0 && <div className="confirm">
-        <p className="small" style={{ margin: '0 0 6px' }}><strong>Before you approve:</strong> <span className="muted">{ticked} of {confirm.length} done</span></p>
+        <p className="small" style={{ margin: '0 0 6px' }}><strong>Worth checking first:</strong> <span className="muted">{ticked} of {confirm.length} done</span></p>
         <ul className="confirm-list small">{confirm.map((c, i) => (
           <li key={i}><label className="check" data-done={done[key(c)] ? '' : undefined}>
             <input type="checkbox" checked={!!done[key(c)]} onChange={() => tick(c)} />

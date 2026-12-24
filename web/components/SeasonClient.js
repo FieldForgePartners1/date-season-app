@@ -18,6 +18,7 @@ import FavorShop from './FavorShop';
 import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
 import { words } from '../lib/labels';
+import { nextDateHref } from '../lib/draft';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const CHEERS = ['You cracked it!', 'Ha! Too clever.', 'Seal broken. Go on, look.', 'High five!'];
@@ -31,16 +32,27 @@ function countdown(iso, now) {
   return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+// Every date is over: the page is about how it went and what's next, not clues.
+const allBehind = (v) => v.dates.length > 0 && v.dates.every((d) => d.over);
+
 export default function SeasonClient({ token, initial, preview = false, backHref, pushKey, plannerToken, shareUrl, mailOn }) {
   const [revealed, setRevealed] = useState([]);
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
-  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; const ready = initial.dates.find((d) => d.open && !d.solved && !d.unlocked && !d.over); if (ready) return `${fmtDate(ready.date).split(',')[0]}’s clue is ready. Go on, have a guess.`; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
+  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; if (allBehind(initial)) return 'That’s a wrap. How was it?'; const ready = initial.dates.find((d) => d.open && !d.solved && !d.unlocked && !d.over); if (ready) return `${fmtDate(ready.date).split(',')[0]}’s clue is ready. Go on, have a guess.`; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
   const [burst, setBurst] = useState(0);
   const [shake, setShake] = useState('');
   const [now, setNow] = useState(() => new Date());
   const moodTimer = useRef();
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  // A page left open keeps the promise that things open by themselves: when a release time passes, fetch the page again.
+  const checked = useRef(Date.now());
+  useEffect(() => {
+    const since = checked.current; checked.current = now.getTime();
+    if (preview || !token) return;
+    const due = v.dates.flatMap((d) => [...Object.values(d.times ?? {}), d.placeAt, d.autoAt]).some((t) => { const at = Date.parse(t); return at > since && at <= now.getTime(); });
+    if (due) fetch(`/api/s/${token}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((nv) => { if (nv) { setV(nv); react('wow', 'Something new just opened. Have a look.'); } }).catch(() => { checked.current = since; });
+  }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
   const palette = v.theme.palette;
 
   const react = (m, line, ms = 1900) => {
@@ -50,8 +62,8 @@ export default function SeasonClient({ token, initial, preview = false, backHref
 
   async function call(path, payload) {
     if (preview) { react('oops', 'This is a preview. Only the real link can unlock.'); return null; }
-    const r = await fetch(`/api/s/${token}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (!r.ok) { react('oops', 'Hmm, the line went quiet. Try again?'); return null; }
+    const r = await fetch(`/api/s/${token}/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).catch(() => null);
+    if (!r?.ok) { react('oops', 'Hmm, the line went quiet. Try again?'); return null; }
     const j = await r.json(); setV(j.view); return j;
   }
 
@@ -130,6 +142,10 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="eyebrow">A sealed letter</p>
             <p className="serif rich" style={{ fontSize: '1.25rem', lineHeight: 1.45 }}>{v.opener.teaser}</p>
             <GuessForm onGuess={(w) => guess('opener', w)} label="Your answer" />
+            <div className="stuck small">
+              <button type="button" className="linkish small" onClick={async () => { const j = await call('unlock', { which: 'opener', stuck: true }); if (j?.ok) react('love', 'No shame. You’re in!', 2600); }}>We’re stuck. Just open the letter</button>
+              <p className="muted" style={{ margin: '4px 0 0' }}>This one isn’t worth points, so skipping it costs nothing.</p>
+            </div>
           </section>
         );
         return v.gift ? <GiftNote g={v.gift} token={token}>{letter}</GiftNote> : letter;
@@ -161,6 +177,10 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             </>}
             </div>
           ))}
+          {!preview && allBehind(v) && <section className="card stack" aria-labelledby="nx-h">
+            <h2 id="nx-h" style={{ margin: 0 }}>Ready for another?</h2>
+            <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.town)}>Plan our next date <span className="arrow" aria-hidden="true">→</span></a>
+          </section>}
           <section className="card" aria-label="Your points"><ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} /></section>
           {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
             const j = await call('favor', payload); if (!j) return false;
@@ -298,6 +318,15 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
       {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {releases(d).filter((r) => r.key !== 'place').map((r) => `${r.label}: ${when(r.at, tz)}`).join(' · ')}.</p>}
 
       {d.unlocked && <>
+        {d.over && (
+          <div className="verdict">
+            <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : `Shall Mallow plan more ${n.many} like this one?`}</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" className="chip" aria-pressed={d.verdict === 'more'} onClick={() => onVerdict(d.verdict === 'more' ? null : 'more')}>More of this</button>
+              <button type="button" className="chip" aria-pressed={d.verdict === 'less'} onClick={() => onVerdict(d.verdict === 'less' ? null : 'less')}>Less of this</button>
+            </div>
+          </div>
+        )}
         <div className="stack">{d.stops.map((s, i) => (
           <div className="stop" key={i}>
             <strong>{t12(s.arrive)} · {s.name}</strong>
@@ -325,15 +354,6 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
             onClose={me != null ? () => onGuessOff(g.id, { close: true }) : null} />)}</div></div>}
           </div>
         </details>}
-        {d.over && (
-          <div className="verdict">
-            <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : `Shall Mallow plan more ${n.many} like this one?`}</p>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="chip" aria-pressed={d.verdict === 'more'} onClick={() => onVerdict(d.verdict === 'more' ? null : 'more')}>More of this</button>
-              <button type="button" className="chip" aria-pressed={d.verdict === 'less'} onClick={() => onVerdict(d.verdict === 'less' ? null : 'less')}>Less of this</button>
-            </div>
-          </div>
-        )}
       </>}
     </section>
   );

@@ -675,3 +675,46 @@ test('keep it to myself: refused once they are part of it, for groups, gifts and
   const kept = editable(); await updateSettings(kept, { keep: true });
   assert.equal((await updateSettings(kept, { gift: { to: 'Sam' } })).ok, false);
 });
+
+// ---------- nobody gets stuck ----------
+const { giveUp, isStalled } = await import('../lib/seasons.js');
+
+test('the sealed letter can be skipped any time, for no points and without naming the place', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: before }).opened, false);
+  assert.equal((await giveUp(s, 'opener', before)).ok, true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opened, true); assert.equal(v.points, 0);
+  assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
+  const waiting = season(); waiting.status = 'ready';
+  assert.equal((await giveUp(waiting, 'opener', before)).reason, 'not-live');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal((await giveUp(gift, 'opener', new Date('2027-01-01T12:00:00Z'))).reason, 'gift-sealed');
+  assert.equal(gift.progress.opened, false);
+});
+
+test('the sealed letter opens by itself when the first place does, 90 minutes before', () => {
+  for (const mode of ['A', 'B']) {
+    const s = season(mode); // 6pm Chicago is midnight UTC
+    assert.equal(coupleView(s, { now: new Date('2027-01-02T22:29:00Z') }).opened, false);
+    const v = coupleView(s, { now: new Date('2027-01-02T22:30:00Z') });
+    assert.equal(v.opened, true);
+    assert.equal(v.dates[0].stops[0].name, 'Secret Bistro');
+  }
+});
+
+test('a planning job cut off part-way can be started again, a running one cannot', () => {
+  const t = Date.parse('2027-01-01T12:00:00Z');
+  const s = { ...season(), status: 'drafting', createdAt: '2026-12-01T00:00:00Z', jobAt: new Date(t).toISOString() };
+  assert.equal(isStalled(s, t + 5 * 6e4), false);
+  assert.equal(isStalled(s, t + 6 * 6e4 + 1), true);
+  assert.equal(plannerView(s).stalled, false, 'jobAt is in the future of the real clock');
+  assert.equal(isStalled({ ...s, status: 'new', jobAt: undefined, createdAt: new Date(t).toISOString() }, t + 61e3), true, 'signed up, but planning never started');
+  for (const status of ['ready', 'live', 'failed']) assert.equal(isStalled({ ...s, status }, t + 864e5), false);
+});
+
+test('once every date is over, the couple page offers the town for the next one, not before', () => {
+  const s = season();
+  assert.equal(coupleView(s, { now: after }).town, undefined);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T06:00:00Z') }).town, 'Town');
+});

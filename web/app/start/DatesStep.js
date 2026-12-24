@@ -85,8 +85,8 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
       </div>
 
       <div className="cal">
-        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan} to {max} days you’re both free</p>
-        {max > plan && <p className="small muted" style={{ margin: '0 0 6px' }}>Offer a spare day or two and we’ll plan the best {plan}.</p>}
+        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan === 1 ? 'a day' : `${plan} to ${max} days`} you’re both free</p>
+        {max > plan && <p className="small muted" style={{ margin: '0 0 6px' }}>Offer a spare day or two and we’ll plan the best {plan === 1 ? 'one' : plan}.</p>}
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>
           <button type="button" className="cal-nav" onClick={() => shift(1)} aria-label="Later months">›</button>
@@ -128,9 +128,9 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
       </div>
 
       <div>
-        <p className="field-label" role="status">{dates.length === 0 ? `No days yet. Pick at least ${plan}.`
-          : dates.length < plan ? `${dates.length} day picked. Pick ${plan - dates.length} more: your plan has ${plan} dates.`
-          : `${dates.length} days picked · we’ll plan ${planned} date${planned === 1 ? '' : 's'}${dates.length > plan ? ` and keep ${dates.length - plan} spare` : ''}.`}</p>
+        <p className="field-label" role="status">{dates.length === 0 ? plan === 1 ? 'No day yet. Pick one.' : `No days yet. Pick at least ${plan}.`
+          : dates.length < plan ? `${dates.length} day${dates.length === 1 ? '' : 's'} picked. Pick ${plan - dates.length} more: your plan has ${plan} dates.`
+          : `${dates.length} day${dates.length === 1 ? '' : 's'} picked · we’ll plan ${planned} date${planned === 1 ? '' : 's'}${dates.length > plan ? ` and keep ${dates.length - plan} spare` : ''}.`}</p>
         {flagged.length > 0 && <p className="small holiday-note">{flagged.map((d) => `${fmt(d.date, { month: 'short', day: 'numeric' })} is ${holidayOn(d.date)}: ${holidayNote(holidayOn(d.date))}.`).join(' ')}</p>}
         <ul className="picked">
           {sorted.map((d) => {

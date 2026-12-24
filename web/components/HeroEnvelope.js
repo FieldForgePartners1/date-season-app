@@ -84,7 +84,7 @@ export default function HeroEnvelope() {
           ))}</div>
           <p className="small muted" style={{ margin: '10px 0 0' }}>Prep at home: two candles and a cloth for the table. Spend for two: up to $50.</p>
           <div className="row" style={{ gap: 14, marginTop: 12, alignItems: 'center' }}>
-            <a className="btn small" href="/start" data-track="sample" tabIndex={flipped ? 0 : -1}>Plan our date <span aria-hidden="true">→</span></a>
+            <a className="btn small" href="/start?dates=1" data-track="sample" tabIndex={flipped ? 0 : -1}>Plan our date <span aria-hidden="true">→</span></a>
             <button type="button" className="linkish small" onClick={reseal} tabIndex={flipped ? 0 : -1}>Try it again</button>
           </div>
         </div>

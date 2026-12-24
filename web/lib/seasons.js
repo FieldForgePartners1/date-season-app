@@ -115,6 +115,12 @@ export async function acceptDraft(season, raw) {
   return finish(season, draft, validateSeason(season.profile, season.shortlist, draft));
 }
 
+// The server stops a planning job after 5 minutes (maxDuration in the generate route). A job still marked as
+// running after that was cut off, so it may be started again. 'new' only lasts the moment between signup and start.
+const STALLED_MS = { new: 6e4, shortlisting: 6 * 6e4, drafting: 6 * 6e4 };
+const jobStart = (season) => season.jobAt ?? season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt;
+export const isStalled = (season, now = Date.now()) => season.status in STALLED_MS && now - Date.parse(jobStart(season)) > STALLED_MS[season.status];
+
 export async function approve(season) {
   if (season.status !== 'ready') throw new Error('Only a ready season can be approved.');
   season.status = 'live';
@@ -239,6 +245,14 @@ export function shiftSeason(season, weeks) {
   return { next, broke };
 }
 
+// Nobody misses a date over the first riddle: the letter opens by itself when the first date's place does.
+function letterOpensItself(season, now) {
+  const first = liveDates(season)[0];
+  if (!first) return false;
+  const { start } = scheduleFor(first.date, windowFor(season, first.date).start, season.profile.timezone);
+  return now.getTime() >= start.getTime() - AUTO_REVEAL_MIN * 6e4;
+}
+
 export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
@@ -251,7 +265,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     mode: season.profile.mode,
     names: season.names,
     live: season.status === 'live' || preview,
-    opened: p.opened || preview,
+    opened: p.opened || preview || letterOpensItself(season, now),
     opener: { teaser: season.draft?.opener?.teaser ?? '' },
     points: points(season),
     maxPoints: maxPoints(season),
@@ -328,6 +342,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     }
     return view;
   });
+  // Once every date is behind them the places are known, so the town can fill in the next signup.
+  if (!preview && dates.length > 0 && dates.every((d) => d.over)) base.town = season.profile.label ?? null;
   const allDone = dates.length > 0 && dates.every((d) => d.unlocked);
   base.sequence = isSequence(season);
   base.timezone = season.profile.timezone ?? null;
@@ -352,11 +368,13 @@ export function plannerView(season) {
     status: season.status,
     error: season.error ?? null,
     log: season.log.slice(-12),
-    startedAt: season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt,
+    startedAt: jobStart(season),
+    stalled: isStalled(season),
     profile: season.profile,
     names: season.names,
     kept: !!season.kept,
     canKeep: canKeep(season),
+    allOver: season.status === 'live' && liveDates(season).length > 0 && liveDates(season).every((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
     anyOver: season.status === 'live' && liveDates(season).some((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
     coupleToken: season.status === 'live' && !season.kept ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
@@ -421,6 +439,12 @@ const AUTO_REVEAL_MIN = 90;
 const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
 export async function giveUp(season, date, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };
+  if (date === 'opener') { // the letter is worth no points and names no place, so it can be skipped any time
+    if (giftSealed(season, now)) return { ok: false, reason: 'gift-sealed' };
+    season.progress.opened = true;
+    await store.put(season);
+    return { ok: true, reason: null, revealed: true };
+  }
   const d = liveDates(season).find((x) => x.date === date);
   if (!d) return { ok: false, reason: 'no-such-date' };
   if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
