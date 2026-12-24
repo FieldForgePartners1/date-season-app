@@ -453,6 +453,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .save-place { margin: 0 0 16px; }
 .save-place .email-link { background: var(--card); padding: 14px; border-radius: var(--radius-sm); box-shadow: var(--lift-1); }
 .grid2.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Two or three choices: equal boxes in one row, stacked on a phone where a third of the width is too narrow to read. */
+.across { display: grid; gap: 10px; }
+@media (min-width: 640px) { .across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; } }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) {
   .grid2.tight .choice, .grid3 .choice { padding: 12px; border-radius: 14px; }
@@ -660,7 +663,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 560px) { .preview-bar { padding: 8px 10px; gap: 6px 10px; } .preview-bar .small { font-size: .78rem; line-height: 1.35; } }
 
 .release-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
-.release-list span { display: inline-block; min-width: 9.5em; color: var(--muted); }
+.release-list li { display: flex; }
+.release-list span { flex: none; width: 9.5em; color: var(--muted); }
+.release-list b { font-weight: inherit; }
+.release-list small { display: block; }
 
 .todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
 .todo li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; }

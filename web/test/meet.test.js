@@ -252,6 +252,42 @@ test('solo: works without their town, and says so when a town is not found or pl
   assert.equal(stage(down.meet), 'pick');
 });
 
+test('another spot never loses the one they had: go back, with fresh yeses', async () => {
+  const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 25, likes: [], timeOk: true }, deps);
+  const first = m.pick.venue.id;
+  assert.equal(meetView(m, 'a').prev, null);
+  await meetAction(m, 'a', { action: 'another', round: 1 }, deps);
+  const second = m.pick.venue.id;
+  assert.equal(meetView(m, 'b').prev.name, first);
+  await meetAction(m, 'b', { action: 'yes', round: 2 }, deps);
+  await meetAction(m, 'a', { action: 'back', round: 2 }, deps);
+  assert.equal(m.pick.venue.id, first); assert.equal(meetView(m, 'a').prev.name, second);
+  assert.deepEqual(m.accept, { a: false, b: false });
+  assert.equal(meetView(m, 'b').pick.back, true); assert.equal(meetView(m, 'b').pick.askedBy, 'them');
+  assert.equal((await meetAction(m, 'b', { action: 'yes', round: 2 }, deps)).stale, true, 'a yes to the spot they left does not count');
+  // Run out of spots: the last one is still there.
+  await meetAction(m, 'a', { action: 'another' }, deps);
+  assert.equal(stage(m), 'none');
+  assert.equal(m.none, 'seen');
+  await meetAction(m, 'a', { action: 'back' }, deps);
+  assert.equal(stage(m), 'pick'); assert.equal(m.pick.venue.id, first);
+  // New preferences start afresh.
+  await meetAction(m, 'a', { action: 'prefs', area: 'The Woodlands, TX', travel: 20, budget: 25, likes: ['coffee'] }, deps);
+  assert.equal(m.prev, null);
+  assert.match((await meetAction(m, 'a', { action: 'back' }, deps)).error, /no earlier spot/);
+});
+
+test('every budget on offer can match a place', async () => {
+  const { BUDGETS, estimate } = await import('../lib/meet.js');
+  for (const b of BUDGETS) assert.ok(estimate('coffee', null)[1] <= b, `$${b}`);
+});
+
+test('plan our next date: carries their own town, one date', async () => {
+  const { meet: m } = await createMeet({ solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  assert.equal((await meetAction(m, 'a', { action: 'next' }, deps)).go, '/start?dates=1&area=The%20Woodlands%2C%20TX');
+});
+
 test('picks suit a date: a place to sit beats a better-rated drive-through or snow cone stand', () => {
   const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
   const b = { ...a, area: PLACES['Spring, TX'] };

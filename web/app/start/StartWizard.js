@@ -9,6 +9,8 @@ import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
 import { BUDGETS, BUDGET_NOTE, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, PUZZLE } from '../../lib/labels';
 import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
+import { DRAFT, ANSWERS, readDraft, readAnswers, worthKeeping } from '../../lib/draft';
+import { forget } from '../../components/Remember';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
 // [id, label, examples]. Examples answer "where would Topgolf go?" without a separate help page.
@@ -98,37 +100,48 @@ export default function StartWizard({ themes }) {
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   // Answers are saved on this phone as they go, so leaving halfway isn't starting over.
-  const [resumed, setResumed] = useState(false);
-  const loaded = useRef(false);
+  const [resumed, setResumed] = useState(''); // '', 'draft' or 'again'
+  const [loaded, setLoaded] = useState(false);
+  const replaces = useRef(null); // the failed plan these answers came from
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('mallow:signup') || 'null');
-      if (saved?.f && Date.now() - (saved.at ?? 0) < 30 * 864e5) {
+      const params = new URLSearchParams(window.location.search);
+      // /start?again=1 comes from a plan that failed: same answers, ready to change.
+      const again = params.get('again') === '1' ? readAnswers(localStorage.getItem(ANSWERS)) : null;
+      if (again) replaces.current = again.token;
+      const saved = again ? { f: again.f, step: 0, v: 2 } : readDraft(localStorage.getItem(DRAFT));
+      if (saved) {
         const today = localIso(new Date());
         const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
         setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
         setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
-        setResumed(true);
+        setResumed(again ? 'again' : 'draft');
       }
       // /start?dates=1 comes from "Plan one date"; /start?dates=month from "Plan a month".
-      const want = new URLSearchParams(window.location.search).get('dates');
+      const want = params.get('dates');
       if (want === '1' || want === '4' || want === 'month') setF((x) => ({ ...x, planCount: want === 'month' ? PLAN_DATES : Number(want) }));
       // /start?gift=1: a present. The planner page opens the gift card (note, opening day, printable card).
-      if (new URLSearchParams(window.location.search).get('gift') === '1') setF((x) => ({ ...x, mode: 'A', keep: false, buyer: 'gift' }));
-      const why = FOR[new URLSearchParams(window.location.search).get('for')];
+      if (params.get('gift') === '1') setF((x) => ({ ...x, mode: 'A', keep: false, buyer: 'gift' }));
+      // /start?area=... comes from "Plan our next date": the town they already gave.
+      const town = params.get('area')?.trim().slice(0, 80);
+      if (town) { setF((x) => ({ ...x, area: town })); setStep(0); }
+      const why = FOR[params.get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
         setF((x) => ({ ...x, vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }));
         setStep(0);
       }
     } catch { /* nothing saved */ }
-    loaded.current = true;
+    setLoaded(true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!loaded.current) return;
-    try { localStorage.setItem('mallow:signup', JSON.stringify({ f, step, v: 2, at: Date.now() })); } catch { /* private mode */ }
-  }, [f, step]);
-  const startFresh = () => { try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ } window.location.reload(); };
+    if (!loaded) return;
+    try {
+      if (worthKeeping({ f, step })) localStorage.setItem(DRAFT, JSON.stringify({ f, step, v: 2, at: Date.now() }));
+      else localStorage.removeItem(DRAFT);
+    } catch { /* private mode */ }
+  }, [loaded, f, step]);
+  const startFresh = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } window.location.reload(); };
   const theme = useMemo(() => themes.find((t) => t.id === f.theme), [themes, f.theme]);
 
   // Look the town up as they type (debounced), so they see which one we found.
@@ -171,7 +184,11 @@ export default function StartWizard({ themes }) {
       if (!res.ok) { setErrors(j.error ?? ['Something went wrong.']); setBusy(false); return; }
       await fetch(`/api/p/${j.plannerToken}/generate`, { method: 'POST' });
       count('planned');
-      try { localStorage.removeItem('mallow:signup'); } catch { /* ignore */ }
+      if (replaces.current) forget(replaces.current); // the failed plan these answers replace
+      try {
+        localStorage.setItem(ANSWERS, JSON.stringify({ token: j.plannerToken, f, at: Date.now() }));
+        localStorage.removeItem(DRAFT);
+      } catch { /* ignore */ }
       router.push(`/p/${j.plannerToken}`);
     } catch (e) { setErrors([e.message]); setBusy(false); }
   }
@@ -191,7 +208,7 @@ export default function StartWizard({ themes }) {
         <span className="muted small">{step + 1}/{STEPS.length} · {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
-      {resumed && <p className="note small" role="status" style={{ marginTop: -12, marginBottom: 20 }}>Picked up where you left off. <button type="button" className="linkish" onClick={startFresh}>Start fresh</button></p>}
+      {resumed && <p className="note small" role="status" style={{ marginTop: -12, marginBottom: 20 }}>{resumed === 'again' ? 'Your answers are all here. Change what you need, then plan again.' : <>Picked up where you left off. <button type="button" className="linkish" onClick={startFresh}>Start fresh</button></>}</p>}
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 24, flexWrap: 'nowrap' }}>
         <Mascot theme={f.theme} palette={theme.palette} interactive
           mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 0 && placeState === 'looking' ? 'think' : step === 0 && placeState === 'found' ? 'wow' : step === 0 && placeState === 'missing' ? 'oops' : 'idle'} />
@@ -201,7 +218,7 @@ export default function StartWizard({ themes }) {
       <div className="card stack wizard-card">
         {S === 'Review' && <>
           <h2 id="sees-l">Who sees the plan?</h2>
-          <div className="stack" role="group" aria-labelledby="sees-l" style={{ gap: 10 }}>
+          <div className="across" role="group" aria-labelledby="sees-l">
             <Choice on={f.mode === 'A' && !keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: false }))} title={f.group ? 'Send everyone a link' : 'Send them a link'}>You see the plan. {f.group ? 'They each get a link with' : 'They get'} clues to solve.</Choice>
             {!f.group && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
             <Choice on={f.mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={f.group ? 'Surprise us all' : 'Surprise us both'}>{f.group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>

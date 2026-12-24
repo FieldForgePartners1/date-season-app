@@ -49,7 +49,7 @@ export default async function Home({ searchParams }) {
         <div className="topbar-right">
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <Link className="btn small ghost top-cta" href="/start" data-track="top">Plan a date</Link>
+          <Link className="btn small ghost top-cta" href="/start?dates=1" data-track="top">Plan a date</Link>
           <span className="pill pilot-pill">Private pilot</span>
         </div>
       </header>
@@ -88,7 +88,7 @@ export default async function Home({ searchParams }) {
           {STEPS.map(([t, d]) => <li key={t}><div><h3>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div></li>)}
         </ol>
         <div className="how-cta">
-          <Link className="btn" href="/start" data-track="how">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+          <Link className="btn" href="/start?dates=1" data-track="how">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
           <span className="small muted">Free during the pilot · No card required · <Link href="/pricing">Prices after the pilot</Link></span>
         </div>
       </section>
@@ -135,7 +135,7 @@ export default async function Home({ searchParams }) {
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
           <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, $29 for one date or $39 a month for two: <Link href="/pricing">see pricing</Link>.</p>
         </div>
-        <Link className="btn" href="/start" data-track="closer">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+        <Link className="btn" href="/start?dates=1" data-track="closer">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
 
       <SiteFooter />

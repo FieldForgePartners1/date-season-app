@@ -10,10 +10,12 @@
 // Morning dates (starting before noon) would put the easy clue at or before the riddle (a 10am date's
 // "3 hours before" is 7am), or the start before the place unlocks. So for them: the riddle arrives at 7pm the evening before, the easy clue one hour
 // before the start, and the place unlocks at 7am or one hour before the start, whichever is earlier.
-// Solving early banks points but never reveals the place before its unlock time.
+// Solving early banks points but never reveals the place before its unlock time. Unsolved, the place opens
+// by itself 90 minutes before the start (never before its unlock time).
 import { offsetFor } from '@date-season/engine/tz';
 
 export const MORNING_BEFORE = 12 * 60; // minutes after midnight
+const AUTO_REVEAL_MIN = 90;
 export const STAGE_POINTS = { cipher: 20, cryptic: 10, easy: 5 };
 
 export const localAt = (isoDate, hhmm, tz) => {
@@ -33,13 +35,15 @@ export function scheduleFor(isoDate, start, tz) {
   const morning = s < MORNING_BEFORE;
   const sevenAm = localAt(isoDate, '07:00', tz);
   const easy = localAt(isoDate, hhmm(Math.max(0, s - (morning ? 60 : 180))), tz);
+  const place = morning && easy < sevenAm ? easy : sevenAm, startAt = localAt(isoDate, start, tz);
   return {
     morning,
     code: localAt(shiftDays(isoDate, -2), '07:00', tz),
     riddle: morning ? localAt(shiftDays(isoDate, -1), '19:00', tz) : sevenAm,
     easy,
-    place: morning && easy < sevenAm ? easy : sevenAm,
-    start: localAt(isoDate, start, tz),
+    place,
+    auto: new Date(Math.max(place, startAt - AUTO_REVEAL_MIN * 6e4)),
+    start: startAt,
   };
 }
 

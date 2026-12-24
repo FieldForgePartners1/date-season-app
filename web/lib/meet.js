@@ -15,6 +15,7 @@ import { localAt, shiftDays } from './schedule.js';
 import { notifyDeveloper } from './mail.js';
 import { meetStore } from './meetStore.js';
 import { store } from './store.js';
+import { nextDateHref } from './draft.js';
 
 export const KINDS = {
   coffee: { label: 'Coffee or tea', ids: ['coffee_shop', 'tea_house', 'cafe'], spend: [5, 12], noun: 'coffee spot' },
@@ -28,7 +29,8 @@ const OPEN_TO_ANYTHING = ['coffee', 'sweet', 'food'];
 // Google's price level, per person. Coffee and dessert at "inexpensive" or unlisted use their own range.
 const PRICE = { inexpensive: [8, 15], moderate: [15, 25], expensive: [30, 50], very_expensive: [50, 100] };
 export const TRAVEL = [10, 15, 20, 30, 45];
-export const BUDGETS = [10, 15, 25, 40, 60, 100];
+// The cheapest spend estimate tops out at $12, so anything under $15 could never match a place.
+export const BUDGETS = [15, 25, 40, 60, 100];
 export const MEET_MINUTES = 60; // the $10 first try: one spot, about an hour
 // The $19 "make it longer" add-on: up to two more stops after the first, each a short hop away.
 export const STOP_MINUTES = 60, HOP_MINUTES = 10, MAX_EXTRA = 2, HOP_KM = 2.5;
@@ -303,7 +305,7 @@ async function poolFor(m, deps, { wide = false } = {}) {
 }
 
 async function runPick(m, deps, { after = null } = {}) {
-  m.pick = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
+  m.pick = null; m.prev = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
   const res = await poolFor(m, deps);
   if (res.busy) { m.none = 'busy'; return; }
   if (res.none) { m.none = res.none; return; }
@@ -411,12 +413,13 @@ export function meetView(m, role, now = new Date()) {
     pick: p && {
       round: p.round, venue: p.venue, sayName: sayName(p.venue), kind: p.kind, kindLabel: KINDS[p.kind].label, est: p.est,
       minutes: round5(p.minutes[role]), why: p.why, checks: p.checks, theirMinutes: m.solo && m.people.b.townKnown ? round5(p.minutes.b) : null,
-      askedBy: p.askedBy ? (p.askedBy === role ? 'me' : 'them') : null,
+      back: !!p.back, askedBy: p.askedBy ? (p.askedBy === role ? 'me' : 'them') : null,
       directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${p.venue.name}, ${p.venue.address ?? ''}`)}`,
     },
     accept: { me: m.accept[role], them: m.accept[them] },
     longer: m.extend && { stops: m.extend.stops, agreed: m.extend.agreed, askedBy: m.extend.by === role ? 'me' : 'them' },
     canLonger: canLonger(m, now), starts: fmtMin(parseHHMM(m.time.time)), ends: fmtMin((parseHHMM(m.time.time) + endMinutes(m)) % 1440), prices: PRICES, meetMinutes: MEET_MINUTES,
+    prev: m.prev ? { name: m.prev.venue.name } : null,
     none: m.none, picksLeft: MAX_PICKS - m.round,
     met: { me: m.met[role], them: m.met[them] },
     remind: m.remind?.[role] ? { to: mask(m.remind[role].email), sent: !!m.remind[role].sentAt } : null,
@@ -437,7 +440,7 @@ export async function meetAction(m, role, input, deps = {}) {
     const t = readTime(input, m.tz);
     if (t.error) return { error: t.error };
     m.time = { ...t, by: 'a', agreed: true };
-    m.extend = null;
+    m.extend = null; m.prev = null;
     const same = m.pick && choose((m.pool?.venues ?? []).filter((v) => v.id === m.pick.venue.id), m.people.a, m.people.b, m.time);
     if (same?.pick) { m.pick = { ...m.pick, ...same.pick }; return save(); }
     await runPick(m, deps);
@@ -478,7 +481,7 @@ export async function meetAction(m, role, input, deps = {}) {
       const t = readTime(input, m.tz);
       if (t.error) return { error: t.error };
       m.time = { ...t, by: me, agreed: false };
-      m.pick = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
+      m.pick = null; m.prev = null; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
       return save();
     }
     if (ready(m)) await runPick(m, deps);
@@ -497,15 +500,29 @@ export async function meetAction(m, role, input, deps = {}) {
     if (stale()) return { error: 'There’s already a newer pick. Take a look first.', stale: true };
     if (m.round >= MAX_PICKS) return { error: `That’s all ${MAX_PICKS} picks for this link. Changing your preferences opens up new places.` };
     await track(m, 'replaced');
+    const prev = m.pick ?? m.prev; // asking for another never loses the one they had
     // They passed on this one, so try a different kind of place first.
     await runPick(m, deps, { after: m.pick && { kind: m.pick.kind, category: m.pick.venue.category } });
-    if (m.pick) m.pick.askedBy = me;
+    m.prev = prev;
+    if (m.pick) { m.pick.askedBy = me; m.pick.back = false; }
+    else if (m.none !== 'busy') m.none = 'seen'; // the last one fit, so everything that fits has been shown
+    return save();
+  }
+  if (act === 'back') {
+    if (!m.prev || !['pick', 'none'].includes(stage(m))) return { error: 'There’s no earlier spot to go back to.' };
+    if (stale()) return { error: 'There’s already a newer pick. Take a look first.', stale: true };
+    // It keeps its own round number, so a yes to the spot they just left doesn't count for this one.
+    const from = m.pick;
+    m.pick = { ...m.prev, askedBy: me, back: true };
+    m.prev = from; m.none = null; m.accept = { a: false, b: false }; m.extend = null;
     return save();
   }
   if (act === 'retry') {
     if (!ready(m) || m.pick) return { error: 'Nothing to retry.' };
     m.seen = m.none === 'seen' ? [] : m.seen;
+    const prev = m.prev;
     await runPick(m, deps);
+    if (prev && prev.venue.id !== m.pick?.venue.id) m.prev = prev;
     return save();
   }
   if (act === 'longer') {
@@ -567,7 +584,8 @@ export async function meetAction(m, role, input, deps = {}) {
   }
   if (act === 'next') {
     await track(m, 'next');
-    return save({ go: '/start' });
+    const town = m.people[me]?.area.typed; // their own answer, so they don't type it twice
+    return save({ go: nextDateHref(town) });
   }
   return { error: 'Unknown action.' };
 }

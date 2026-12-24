@@ -115,6 +115,12 @@ export async function acceptDraft(season, raw) {
   return finish(season, draft, validateSeason(season.profile, season.shortlist, draft));
 }
 
+// The server stops a planning job after 5 minutes (maxDuration in the generate route). A job still marked as
+// running after that was cut off, so it may be started again. 'new' only lasts the moment between signup and start.
+const STALLED_MS = { new: 6e4, shortlisting: 6 * 6e4, drafting: 6 * 6e4 };
+const jobStart = (season) => season.jobAt ?? season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt;
+export const isStalled = (season, now = Date.now()) => season.status in STALLED_MS && now - Date.parse(jobStart(season)) > STALLED_MS[season.status];
+
 export async function approve(season) {
   if (season.status !== 'ready') throw new Error('Only a ready season can be approved.');
   season.status = 'live';
@@ -239,6 +245,12 @@ export function shiftSeason(season, weeks) {
   return { next, broke };
 }
 
+// The sealed letter's clue. Made from the answer itself, so letters already sent have one too.
+function letterClue(season) {
+  const w = String(season.draft?.opener?.keyword ?? '').trim().toUpperCase();
+  return w ? `It has ${w.length} letters, starts with ${w[0]} and ends with ${w.at(-1)}.` : null;
+}
+
 export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const p = season.progress;
   const theme = THEMES[season.profile.theme];
@@ -252,7 +264,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     names: season.names,
     live: season.status === 'live' || preview,
     opened: p.opened || preview,
-    opener: { teaser: season.draft?.opener?.teaser ?? '' },
+    opener: { teaser: season.draft?.opener?.teaser ?? '', clue: p.openerClue ? letterClue(season) : null },
     points: points(season),
     maxPoints: maxPoints(season),
     breakdown: pointsBreakdown(season),
@@ -280,7 +292,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     const dayOpen = preview || now >= sched.place;
     const solved = !!p.unlocked[d.date];
     // Safety net: a couple who never cracks it still gets the place in time to leave.
-    const autoAt = new Date(sched.start.getTime() - AUTO_REVEAL_MIN * 6e4);
+    const autoAt = sched.auto;
     const auto = !preview && now >= autoAt;
     const unlocked = (solved || auto) && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
@@ -328,6 +340,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     }
     return view;
   });
+  // Once every date is behind them the places are known, so the town can fill in the next signup.
+  if (!preview && dates.length > 0 && dates.every((d) => d.over)) base.town = season.profile.label ?? null;
   const allDone = dates.length > 0 && dates.every((d) => d.unlocked);
   base.sequence = isSequence(season);
   base.timezone = season.profile.timezone ?? null;
@@ -340,7 +354,7 @@ function releaseFields(season, date, win) {
   if (!win?.start) return {};
   const t = scheduleFor(date, win.start, season.profile.timezone);
   const seq = isSequence(season);
-  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(),
+  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(), autoAt: t.auto.toISOString(),
     times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.riddle.toISOString() } };
 }
 
@@ -352,11 +366,13 @@ export function plannerView(season) {
     status: season.status,
     error: season.error ?? null,
     log: season.log.slice(-12),
-    startedAt: season.log.findLast((l) => /Finding open/.test(l.msg))?.at ?? season.createdAt,
+    startedAt: jobStart(season),
+    stalled: isStalled(season),
     profile: season.profile,
     names: season.names,
     kept: !!season.kept,
     canKeep: canKeep(season),
+    allOver: season.status === 'live' && liveDates(season).length > 0 && liveDates(season).every((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
     anyOver: season.status === 'live' && liveDates(season).some((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
     coupleToken: season.status === 'live' && !season.kept ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
@@ -417,10 +433,15 @@ function allowGuess(season, now = Date.now()) {
 }
 
 // "We're stuck": open the place for no points, but only on the day once the last clue is out.
-const AUTO_REVEAL_MIN = 90;
 const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
 export async function giveUp(season, date, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };
+  if (date === 'opener') { // the letter is worth no points and names no place, so it can be revealed any time
+    if (giftSealed(season, now)) return { ok: false, reason: 'gift-sealed' };
+    season.progress.opened = true;
+    await store.put(season);
+    return { ok: true, reason: null, revealed: true, answer: season.draft?.opener?.keyword ?? null };
+  }
   const d = liveDates(season).find((x) => x.date === date);
   if (!d) return { ok: false, reason: 'no-such-date' };
   if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
@@ -477,6 +498,12 @@ export function previewGuess(season, date, guess, { reveal = false, revealed = [
 }
 
 export async function useHint(season, date, now = new Date()) {
+  if (date === 'opener') { // free: the letter is worth no points
+    if (season.status !== 'live' || giftSealed(season, now) || !letterClue(season)) return false;
+    season.progress.openerClue = true;
+    await store.put(season);
+    return true;
+  }
   const d = liveDates(season).find((x) => x.date === date);
   if (!d || season.status !== 'live') return false;
   const st = stageOf(season, d, now);

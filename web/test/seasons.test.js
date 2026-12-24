@@ -675,3 +675,65 @@ test('keep it to myself: refused once they are part of it, for groups, gifts and
   const kept = editable(); await updateSettings(kept, { keep: true });
   assert.equal((await updateSettings(kept, { gift: { to: 'Sam' } })).ok, false);
 });
+
+// ---------- nobody gets stuck ----------
+const { giveUp, isStalled } = await import('../lib/seasons.js');
+
+test('the sealed letter can be revealed any time, for no points and without naming the place', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: before }).opened, false);
+  assert.equal((await giveUp(s, 'opener', before)).ok, true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opened, true); assert.equal(v.points, 0);
+  assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
+  const waiting = season(); waiting.status = 'ready';
+  assert.equal((await giveUp(waiting, 'opener', before)).reason, 'not-live');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal((await giveUp(gift, 'opener', new Date('2027-01-01T12:00:00Z'))).reason, 'gift-sealed');
+  assert.equal(gift.progress.opened, false);
+});
+
+test('the sealed letter never opens by itself: a free clue on request, then reveal', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T00:30:00Z') }).opened, false, 'still sealed after the date starts');
+  assert.equal(coupleView(s, { now: before }).opener.clue, null, 'no clue until they ask');
+  assert.equal(await useHint(s, 'opener', before), true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opener.clue, 'It has 7 letters, starts with M and ends with S.');
+  assert.equal(v.opened, false); assert.equal(v.points, 0); assert.ok(!JSON.stringify(v).includes('MITTENS'));
+  assert.equal((await giveUp(s, 'opener', before)).answer, 'MITTENS');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal(await useHint(gift, 'opener', new Date('2027-01-01T12:00:00Z')), false);
+});
+
+test('a planning job cut off part-way can be started again, a running one cannot', () => {
+  const t = Date.parse('2027-01-01T12:00:00Z');
+  const s = { ...season(), status: 'drafting', createdAt: '2026-12-01T00:00:00Z', jobAt: new Date(t).toISOString() };
+  assert.equal(isStalled(s, t + 5 * 6e4), false);
+  assert.equal(isStalled(s, t + 6 * 6e4 + 1), true);
+  assert.equal(plannerView(s).stalled, false, 'jobAt is in the future of the real clock');
+  assert.equal(isStalled({ ...s, status: 'new', jobAt: undefined, createdAt: new Date(t).toISOString() }, t + 61e3), true, 'signed up, but planning never started');
+  for (const status of ['ready', 'live', 'failed']) assert.equal(isStalled({ ...s, status }, t + 864e5), false);
+});
+
+test('once every date is over, the couple page offers the town for the next one, not before', () => {
+  const s = season();
+  assert.equal(coupleView(s, { now: after }).town, undefined);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T06:00:00Z') }).town, 'Town');
+});
+
+test('the planner list says when the place really opens, and matches the couple page', async () => {
+  const { releases } = await import('../lib/scheduleText.js');
+  for (const s of [season(), seq()]) { // 6pm Chicago
+    const r = releases(plannerView(s).dates[0]).find((x) => x.key === 'place');
+    assert.equal(r.at, '2027-01-02T22:30:00.000Z', '4:30pm'); assert.equal(r.from, '2027-01-02T13:00:00.000Z', '7am if solved');
+    const at = (iso, ms) => coupleView(s, { now: new Date(Date.parse(iso) + ms) }).dates[0];
+    assert.equal(at(r.from, 1000).unlocked, false, 'not at 7am when unsolved');
+    assert.equal(at(r.at, -1000).unlocked, false); assert.equal(at(r.at, 0).unlocked, true);
+    s.progress.unlocked['2027-01-02'] = '2027-01-01T13:00:00Z';
+    assert.equal(at(r.from, -1000).unlocked, false); assert.equal(at(r.from, 0).unlocked, true);
+  }
+  // An 8am start: 90 minutes before is 6:30am, but nothing opens before 7am, so it says 7am.
+  const early = scheduleFor('2027-01-02', '08:00', 'America/Chicago');
+  assert.equal(early.auto.toISOString(), early.place.toISOString());
+});
