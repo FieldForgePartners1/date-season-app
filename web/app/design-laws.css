@@ -46,7 +46,7 @@
 .prose.stack > :is(h2, h3) { margin-top: 18px; }
 .prose.stack > p { margin: 0; }
 .prose.stack > p + p { margin-top: 6px; }
-/* Prägnanz: the film fills its row instead of leaving half of it empty. */
+/* Prägnanz: the picture fills its row instead of leaving half of it empty. */
 @media (min-width: 860px) {
   .wide .legend { margin-top: 72px; grid-template-columns: .8fr 1.2fr; column-gap: 64px; align-items: start; }
   .wide .legend > div:first-child { grid-column: 1; }
@@ -57,3 +57,5 @@
 .meet-fun .linkish { white-space: nowrap; }
 .meet-fun form > input { flex: 1 1 0; min-width: 0; }
 @media (min-width: 561px) { .meet-window { grid-template-columns: 1.2fr 1fr 1fr; } }
+/* The header link to the story. A phone has no room beside "Plan a date", so there it takes its own line. */
+@media (max-width: 759px) { .topbar:has(.legend-link) { padding-bottom: 34px; } .legend-link { position: absolute; left: 0; bottom: 0; line-height: 34px; } }
