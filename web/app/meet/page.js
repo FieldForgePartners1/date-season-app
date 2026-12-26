@@ -1,7 +1,7 @@
 import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
 import MeetStart from './MeetStart';
-import LegendVideo from '../../components/LegendVideo';
+import LegendTeaser from '../../components/LegendTeaser';
 import { PullQuote } from '../../components/QuoteCarousel';
 import { quoteBy } from '../../data/testimonials';
 
@@ -25,18 +25,7 @@ export default function MeetPage() {
       <MeetStart />
       <PullQuote q={quoteBy('Emily S.')} />
       {/* Below the form, so it never pushes the form down. */}
-      <section className="legend" aria-labelledby="lg-h" style={{ marginTop: 28 }}>
-        <div>
-          <p className="eyebrow" style={{ margin: 0 }}>Where Mallow comes from</p>
-          <h2 id="lg-h">The legend of <em>Mallow.</em></h2>
-          <p className="muted" style={{ margin: 0 }}>Twenty seconds, sound optional.</p>
-        </div>
-        <LegendVideo />
-        <details className="small legend-words">
-          <summary>Read it instead</summary>
-          <p>One Christmas Eve, the last marshmallow grew two small feet. Mallow drew his first map. It was terrible. But he remembered their favorite café. Two coffees. One slice of cake. Just like their first date.</p>
-        </details>
-      </section>
+      <LegendTeaser style={{ marginTop: 28 }} />
       <SiteFooter />
     </main>
   );

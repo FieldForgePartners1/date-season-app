@@ -908,15 +908,11 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 /* Pick a spot: the longer-date add-on */
 .meet-longer { border-top: 1px dashed var(--line); padding-top: 12px; }
 .meet-stops { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
-/* Homepage: the legend of Mallow (video) */
+/* The Legend of Mallow teaser (LegendTeaser) */
 .legend { margin-top: 72px; display: grid; gap: 14px; justify-items: start; }
 .legend h2 { margin: 4px 0 6px; }
-.legend-video { width: 100%; max-width: 760px; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius); background: #2B1A22; box-shadow: 0 24px 50px -30px color-mix(in srgb, var(--ink) 70%, transparent); }
-.legend-words { max-width: 760px; }
 .legend-cta { font-weight: 600; }
-.legend-frame { position: relative; width: 100%; max-width: 760px; }
-.legend-play { position: absolute; right: 14px; top: 14px; transform: none; width: 60px; height: 60px; border-radius: 50%; border: 0; background: color-mix(in srgb, #fff 88%, transparent); color: var(--accent); font-size: 1.6rem; padding-left: 6px; box-shadow: 0 12px 30px -10px #0008; cursor: pointer; transition: transform .2s var(--ease); }
-.legend-play:hover { transform: scale(1.06); }
+.legend-pic { display: block; width: 100%; max-width: 760px; height: auto; border-radius: var(--radius); }
 /* Signup: Back / Next live inside the card, and the steps are tighter */
 .wizard-card { gap: 12px; }
 .wizard-card h2 { font-size: clamp(1.3rem, 3.4vw, 1.55rem); margin: 6px 0 0; }
@@ -967,10 +963,6 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .plan-picks { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .pick-group { display: grid; gap: 4px; }
 /* The whole cover is the play button; the round icon stays in the corner */
-.legend-cover { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: inherit; }
-.legend-cover .legend-play { display: grid; place-items: center; pointer-events: none; }
-.legend-cover:hover .legend-play { transform: scale(1.06); }
-.legend-cover:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 /* Big headlines: tight lines, but letters with tails (p, g, y) never run into the text below */
 h1 { line-height: 1.06; }
 /* Pick a spot: same width as the rest of the site */

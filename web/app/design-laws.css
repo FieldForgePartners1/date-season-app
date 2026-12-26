@@ -46,7 +46,7 @@
 .prose.stack > :is(h2, h3) { margin-top: 18px; }
 .prose.stack > p { margin: 0; }
 .prose.stack > p + p { margin-top: 6px; }
-/* Prägnanz: the film fills its row instead of leaving half of it empty. */
+/* Prägnanz: the picture fills its row instead of leaving half of it empty. */
 @media (min-width: 860px) {
   .wide .legend { margin-top: 72px; grid-template-columns: .8fr 1.2fr; column-gap: 64px; align-items: start; }
   .wide .legend > div:first-child { grid-column: 1; }
