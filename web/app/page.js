@@ -53,6 +53,7 @@ export default async function Home({ searchParams }) {
       <header className="topbar">
         <Brand />
         <div className="topbar-right">
+          <Link className="signin-link legend-link" href="/the-legend">The Legend of Mallow</Link>
           {!deleted && <WelcomeBack />}
           {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
           <Link className="btn small ghost top-cta" href="/start" data-track="top">Plan a date</Link>
