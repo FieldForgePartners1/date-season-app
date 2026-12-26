@@ -11,13 +11,11 @@ import WelcomeBack from '../components/Remember';
 import EmailLink from '../components/EmailLink';
 import { THEMES } from '@date-season/engine/themes';
 import Moments from '../components/Moments';
-import Carousel from '../components/Carousel';
 import { approvedQuotes } from '../lib/quotes';
 import { TESTIMONIALS } from '../data/testimonials';
 import HeroDates from '../components/HeroDates';
 import QuoteCarousel from '../components/QuoteCarousel';
 import SiteFooter from '../components/SiteFooter';
-import { PHOTOS } from '../data/photos';
 
 // Mallow's chat on the home page: each line connects a worry to what Mallow does about it.
 const SAYS = [
@@ -114,12 +112,6 @@ export default async function Home({ searchParams }) {
           <p>One Christmas Eve, the last marshmallow grew two small feet. Mallow drew his first map. It was terrible. But he remembered their favorite café. Two coffees. One slice of cake. Just like their first date.</p>
         </details>
         <Link className="legend-cta" href="/meet" data-track="legend">Let Mallow pick a spot for us <span className="arrow" aria-hidden="true">→</span></Link>
-      </section>
-
-      <section className="dates-like" aria-labelledby="dl-h">
-        <p className="eyebrow" style={{ margin: 0 }}>A month of this</p>
-        <h2 id="dl-h">Dates you’d <em>never plan yourselves.</em></h2>
-        <Carousel items={PHOTOS} label="Date ideas" />
       </section>
 
 
