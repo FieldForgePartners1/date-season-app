@@ -51,11 +51,12 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
 
   const start = (key, initial = {}) => { setEditing(key); setForm(initial); setErrors([]); };
   const cancel = () => { setEditing(null); setErrors([]); };
-  async function run(edit, label) {
+  // keepOpen: one of several saves in the same editor, which closes it once they have all gone through.
+  async function run(edit, label, keepOpen = false) {
     setBusy(label); setErrors([]);
     const r = await onEdit({ date: d.date, ...edit });
     setBusy('');
-    if (r.ok) setEditing(null); else setErrors(r.errors ?? ['Something went wrong.']);
+    if (!r.ok) setErrors(r.errors ?? ['Something went wrong.']); else if (!keepOpen) setEditing(null);
     return r;
   }
 
@@ -66,8 +67,11 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
   const tasks = todo.reserve.length + todo.prep.length;
 
   const Actions = ({ children }) => <div className="row" style={{ gap: 8, marginTop: 10 }}>{children}</div>;
+  const errorBox = errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>;
+  // The error sits with the button that caused it, and what they typed stays in the box.
   const SaveCancel = ({ onSave, label = 'Save', disabled }) => (
     <Actions>
+      {errorBox && <div style={{ flex: '1 0 100%' }}>{errorBox}</div>}
       <button type="button" className="btn small" onClick={onSave} disabled={!!busy || disabled}>{busy || label}</button>
       <button type="button" className="btn ghost small" onClick={cancel} disabled={!!busy}>Cancel</button>
     </Actions>
@@ -110,14 +114,14 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
           )}
           {!d.ok && d.errors.length > 0 && <div className="error small"><strong>{kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' · ')}</div>}
           {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
-          {errors.length > 0 && <div className="error small" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
+          {!editing && errorBox}
 
           {/* When */}
           <section className="psec box when">
             <div className="psec-head"><h4>When</h4><span className="row" style={{ gap: 14 }}><Edit k="time" init={{ start: d.start }}>Change time</Edit><Edit k="move" init={{ newDate: '' }}>Move day</Edit></span></div>
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
             {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Your budget: <strong>{budgetLabel(budget)}</strong> for two, at the places.</p>}
-            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> {when(r.at, tz)}</li>)}
+            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> <b>{when(r.at, tz)}{r.from && <small className="muted">or from {when(r.from, tz).split(' · ')[1]}, once the clue is solved</small>}</b></li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (
               <div className="peditor">
@@ -158,7 +162,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                   <SaveCancel onSave={async () => {
                     for (const f of ['teaser', 'clue', 'hint', 'keyword']) {
                       if ((form[f] ?? '') === (d[f] ?? '')) continue;
-                      const r = await run({ kind: 'text', field: f, value: form[f] }, 'Saving…');
+                      const r = await run({ kind: 'text', field: f, value: form[f] }, 'Saving…', true);
                       if (!r.ok) return;
                     }
                     setEditing(null);
@@ -239,7 +243,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                     <textarea id={`rv-${d.date}`} rows={3} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} />
                     <label htmlFor={`pp-${d.date}`}>Prep at home (one per line)</label>
                     <textarea id={`pp-${d.date}`} rows={2} value={form.prep ?? ''} onChange={(e) => setForm({ ...form, prep: e.target.value })} />
-                    <SaveCancel onSave={async () => { const r = await run({ kind: 'text', field: 'bookingTasks', value: form.value.split('\n') }, 'Saving…'); if (r.ok) await run({ kind: 'text', field: 'prepTasks', value: (form.prep ?? '').split('\n') }, 'Saving…'); }} />
+                    <SaveCancel onSave={async () => { const r = await run({ kind: 'text', field: 'bookingTasks', value: form.value.split('\n') }, 'Saving…', true); if (r.ok) await run({ kind: 'text', field: 'prepTasks', value: (form.prep ?? '').split('\n') }, 'Saving…'); }} />
                   </div>
                 ) : <>
                   {todo.reserve.length > 0 && <ul className="todo">{todo.reserve.map((b) => (

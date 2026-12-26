@@ -3,7 +3,7 @@
 //             always solvable and never leaks the place.
 //   cryptic - the written clue.
 //   easy    - the plain hint.
-// Solving earlier scores more. Solving early never reveals the place early: stops still unlock at the schedule's place time.
+// Answers are taken only at the last stage. Solving never reveals the place early: stops still unlock at the schedule's place time.
 import { scheduleFor } from './schedule.js';
 
 export { STAGE_POINTS } from './schedule.js';
@@ -57,10 +57,10 @@ export function stageTimes(isoDate, start, tz) {
   return { cipher: t.code, cryptic: t.riddle, easy: t.easy };
 }
 
-// The stage showing right now (hint bought early counts as easy).
-export function stageNow(times, now = new Date(), hintUsed = false) {
+// The stage showing right now.
+export function stageNow(times, now = new Date()) {
   if (now < times.cipher) return 'sealed';
   if (now < times.cryptic) return 'cipher';
-  if (hintUsed || now >= times.easy) return 'easy';
+  if (now >= times.easy) return 'easy';
   return 'cryptic';
 }

@@ -34,7 +34,7 @@ function WordSearch({ p, onTry }) {
         ))}
       </div>
       <ul className="ws-words">{p.words.map((w) => <li key={w} data-found={!!found[w] || undefined}>{w}</li>)}</ul>
-      <p className="small" role="status" style={{ margin: 0 }}>{done ? <>Leftover letters: <strong>{left}</strong> <button type="button" className="linkish small" onClick={() => onTry?.(left)}>Try it as the answer</button></> : msg}</p>
+      <p className="small" role="status" style={{ margin: 0 }}>{done ? <>Leftover letters: <strong>{left}</strong> {onTry && <button type="button" className="linkish small" onClick={() => onTry(left)}>Try it as the answer</button>}</> : msg}</p>
     </div>
   );
 }
@@ -68,7 +68,7 @@ function Crossword({ p, onTry }) {
       </div>
       <ol className="xw-clues small">{p.rows.map((r, i) => <li key={i} data-ok={ok[i] || undefined}>{r.clue} ({r.length}){ok[i] ? ' ✓' : ''}</li>)}</ol>
       <p className="small" role="status" style={{ margin: 0 }}>Shaded letters: <strong>{shaded}</strong>
-        {ok.every(Boolean) && <> <button type="button" className="linkish small" onClick={() => onTry?.(shaded)}>Try it as the answer</button></>}</p>
+        {onTry && ok.every(Boolean) && <> <button type="button" className="linkish small" onClick={() => onTry(shaded)}>Try it as the answer</button></>}</p>
     </div>
   );
 }
@@ -76,7 +76,7 @@ function Crossword({ p, onTry }) {
 export default function Puzzle({ p, onTry }) {
   const [res, setRes] = useState(null);
   if (!p) return null;
-  const tryIt = async (w) => { const r = await onTry?.(w); if (r?.text) setRes(r); };
+  const tryIt = onTry && (async (w) => { const r = await onTry(w); if (r?.text) setRes(r); }); // none until answers open
   return <>
     {p.kind === 'crossword' ? <Crossword p={p} onTry={tryIt} /> : <WordSearch p={p} onTry={tryIt} />}
     {res && <p className={`guess-res ${res.kind}`} role="status" style={{ margin: '6px 0 0' }}>{res.text}</p>}

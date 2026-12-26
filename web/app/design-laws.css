@@ -35,6 +35,7 @@
 .how-works > p { margin: 8px 0 0; max-width: 62ch; }
 .approve-bar:has(> .error) { flex-wrap: wrap; }
 .approve-bar > .error { flex: 1 0 100%; }
+@media (max-width: 420px) { .approve-bar .btn { padding-inline: 14px; } }
 .btn { text-align: center; }
 /* On a phone the help button is short, so it covers less of the clue behind it. */
 @media (max-width: 560px) { .ask-fab span { display: none; } }
