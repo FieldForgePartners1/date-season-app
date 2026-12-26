@@ -287,3 +287,68 @@ test('a place needs its state (or a ZIP), and never lands in another state', asy
   assert.equal(await at('Foley, WA'), null, 'not Minnesota');
   assert.equal((await at('Hilton Head, SC')).label, 'Hilton Head Island, South Carolina');
 });
+
+// ---- family plans
+const FAMILY_BASE = { mode: 'A', budget: 'high', travelMinutes: 25, vibe: 'romantic', spice: 'flirty', interests: ['food'], spendOn: ['restaurants', 'coffee-dessert', 'drinks', 'wellness', 'activities', 'active', 'classes', 'shows', 'movies', 'museums', 'attractions'],
+  dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }] };
+const TOWN = { lat: 30, lng: -95, label: 'X', timezone: 'America/Chicago' };
+
+test('family: platonic whatever was asked, and no drinks or spa with anyone under 18', async () => {
+  const { profileFromSignup } = await import('../src/pipeline.js');
+  const p = (youngest, extra = {}) => profileFromSignup({ ...FAMILY_BASE, family: { youngest }, familySize: 3, ...extra }, TOWN);
+  for (const y of ['adults', 'teens', 'kids', 'little']) { assert.equal(p(y).vibe, 'friends'); assert.equal(p(y).spice, 'sweet'); assert.deepEqual(p(y).family, { youngest: y, size: 3 }); }
+  assert.ok(p('adults').spendOn.includes('drinks'));
+  for (const y of ['teens', 'kids', 'little']) assert.ok(!p(y).spendOn.some((s) => ['drinks', 'wellness'].includes(s)), y);
+  assert.throws(() => p('toString'), /youngest/);
+  assert.throws(() => p(undefined), /youngest/);
+  assert.throws(() => p('kids', { mode: 'B' }), /adult sees the plan first/);
+  assert.equal(p('adults', { mode: 'B' }).mode, 'B');
+  assert.equal(profileFromSignup(FAMILY_BASE, TOWN).family, undefined);
+});
+
+test('family: plans end in time for the youngest', async () => {
+  const { profileFromSignup } = await import('../src/pipeline.js');
+  const p = (youngest, end) => () => profileFromSignup({ ...FAMILY_BASE, family: { youngest }, dates: [{ date: '2099-05-02', start: '17:00', end }] }, TOWN);
+  assert.throws(p('little', '19:45'), /7:30pm/); assert.doesNotThrow(p('little', '19:30'));
+  assert.throws(p('kids', '22:00'), /9pm/); assert.doesNotThrow(p('kids', '21:00'));
+  assert.throws(p('teens', '23:00'), /10:30pm/); assert.doesNotThrow(p('adults', '23:00'));
+});
+
+test('family: recipes suit the youngest, and family recipes stay with families', () => {
+  const all = { mode: 'A', budget: 'high', interests: [], vibe: 'friends', spendOn: FAMILY_BASE.spendOn };
+  const of = (youngest, size = 3, extra = {}) => templatesFor({ ...all, ...extra, ...(youngest ? { family: { youngest, size } } : {}) });
+  const cats = (ts) => ts.flatMap((t) => t.slots.flatMap((s) => s.categories ?? []));
+  const ids = (ts) => ts.map((t) => t.id);
+  assert.ok(!ids(of(null)).includes('animals-and-ice-cream'));
+  for (const y of ['teens', 'kids', 'little']) {
+    const c = cats(of(y, 3, { spendOn: null }));
+    for (const bad of ['cocktail_bar', 'brewery', 'pool_hall', 'comedy_club', 'jazz_club', 'live_music_venue', 'day_spa', 'winery']) assert.ok(!c.includes(bad), `${y}: ${bad}`);
+    assert.ok(ids(of(y)).includes('animals-and-ice-cream'));
+    assert.ok(!of(y).some((t) => t.slots.some((s) => /loser/.test(s.role))), 'nobody makes a child buy dinner');
+  }
+  assert.ok(of('teens').some((t) => t.slots.some((s) => s.events)));
+  assert.ok(!of('kids').some((t) => t.slots.some((s) => s.events)));
+  for (const bad of ['escape-then-dinner', 'movie-and-dessert', 'make-something', 'whole-day-together']) assert.ok(!ids(of('little')).includes(bad), bad);
+  // Five people on $50 to $120: no recipe written for that much per couple.
+  assert.ok(!ids(of('kids', 5, { budget: 'mid' })).includes('animals-and-ice-cream'));
+  assert.ok(ids(of('kids', 5, { budget: 'mid' })).includes('play-and-pizza'));
+  // Every budget still has something to do.
+  for (const y of ['adults', 'teens', 'kids', 'little']) for (const budget of ['free', 'low', 'mid', 'high']) assert.ok(of(y, 6, { budget, spendOn: budget === 'free' ? [] : all.spendOn }).length >= 3, `${y} ${budget}`);
+});
+
+test('family: copy that sends kids to strangers, or runs late, fails the checks', () => {
+  const p = { ...profile, vibe: 'friends', family: { youngest: 'kids', size: 3 } };
+  const run = (prof, change, end) => { const d = structuredClone(good); change?.(d); const sl = structuredClone(shortlist); if (end) sl.dates[0].end = end; return validateSeason(prof, sl, { dates: [d] })[0].errors.join(); };
+  assert.equal(run(p, null, '21:00'), '');
+  assert.match(run(p, (d) => { d.stops[1].whatToDo = 'Ask a stranger for a joke'; }), /stranger/);
+  assert.equal(run({ ...p, family: { youngest: 'adults', size: 3 } }, (d) => { d.stops[1].whatToDo = 'Ask a stranger for a joke'; }), '');
+  assert.match(run(p, null, '22:00'), /too late for the youngest/);
+  assert.match(run(p, (d) => { d.stops[1].whatToDo = 'A romantic toast'; }), /romantic/);
+});
+
+test('family: the clue writer is told who is coming, and that the budget covers everyone', async () => {
+  const { userMessage } = await import('../src/prompt.js');
+  const msg = userMessage({ theme: 'snow', mode: 'A', vibe: 'friends', budget: 'mid', interests: [], limits: [], home: { label: 'X' }, party: { kind: 'group', size: 4 }, family: { youngest: 'little', size: 4 } }, { dates: [] });
+  assert.match(msg, /"family":\{"size":4,"youngest":"little","budgetIs":"total for the whole family"\}/);
+  assert.ok(!msg.includes('per person'));
+});

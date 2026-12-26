@@ -16,7 +16,11 @@ const shuffle = (a, r) => { const x = [...a]; for (let i = x.length - 1; i > 0; 
 const SEARCH_WORDS = ['KISS', 'HUG', 'WINK', 'DANCE', 'SMILE', 'CANDLE', 'PICNIC', 'SUNSET', 'ROSES', 'COCOA', 'TOAST', 'CHEERS', 'GIGGLE', 'SNUG', 'DATE', 'LOVE', 'STARS', 'MOON', 'TEA', 'PIE', 'JAM', 'SWEET', 'HONEY', 'COZY', 'WALTZ', 'CLUE', 'MAP', 'TRAIL', 'BENCH', 'MUSIC', 'POPCORN', 'BLANKET', 'SKETCH', 'RIDDLE', 'PARK', 'LAKE', 'JOKE', 'CAFE', 'TICKET', 'GAME'];
 const DIRS = [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, 1]];
 
-export function wordSearch(answer, seed) {
+// Family puzzles skip these: a grandparent, a sibling or a six-year-old may be solving.
+const NOT_FAMILY = new Set(['KISS', 'DATE', 'LOVE', 'WINE', 'MOUTH']);
+const forFamily = (word, family) => !family || !NOT_FAMILY.has(word);
+
+export function wordSearch(answer, seed, family = false) {
   const ans = norm(answer);
   for (let attempt = 0; attempt < 400; attempt++) {
     const r = rng(`${seed}:${ans}:${attempt}`);
@@ -24,7 +28,7 @@ export function wordSearch(answer, seed) {
     const grid = Array.from({ length: n }, () => Array(n).fill(''));
     let empty = n * n;
     const placed = [];
-    for (const w of shuffle(SEARCH_WORDS, r)) {
+    for (const w of shuffle(SEARCH_WORDS.filter((x) => forFamily(x, family)), r)) {
       if (empty === ans.length) break;
       if (w.length > n || ans.includes(w) || placed.some((p) => p.word.includes(w) || w.includes(p.word))) continue;
       const tries = shuffle(DIRS.flatMap((d) => Array.from({ length: n * n }, (_, k) => [d, Math.floor(k / n), k % n])), r).slice(0, 120);
@@ -76,14 +80,14 @@ const XW = [
   ['DAISY', 'White flower with a yellow center'], ['DESSERT', 'Last course'], ['RADIO', 'Play it in the car'], ['SALAD', 'Bowl of greens'], ['CANOE', 'Paddled boat'],
 ];
 
-function buildCrossword(answer, seed) {
+function buildCrossword(answer, seed, family = false) {
   const ans = norm(answer);
   if (ans.length < 3 || ans.length > 10) return null;
   const r = rng(`${seed}:${ans}:x`);
   const used = new Set();
   const rows = [];
   for (const ch of ans) {
-    const options = shuffle(XW.filter(([w]) => w.includes(ch) && !used.has(w) && w !== ans), r);
+    const options = shuffle(XW.filter(([w]) => w.includes(ch) && !used.has(w) && w !== ans && forFamily(w, family)), r);
     if (!options.length) return null;
     const [word, clue] = options[0];
     used.add(word);
@@ -96,13 +100,13 @@ function buildCrossword(answer, seed) {
 }
 // The couple gets the shape, the clues and a checksum per word (so a row can say "that's right"
 // without the words themselves being sent).
-export function miniCrossword(answer, seed) {
-  const b = buildCrossword(answer, seed);
+export function miniCrossword(answer, seed, family = false) {
+  const b = buildCrossword(answer, seed, family);
   if (!b) return null;
   return { kind: 'crossword', col: b.col, width: b.width, seed: String(seed), answerLength: b.rows.length,
     rows: b.rows.map((x) => ({ start: b.col - x.at, length: x.word.length, clue: x.clue, check: wordCheck(seed, x.word) })) };
 }
-export const crosswordSolution = (answer, seed) => buildCrossword(answer, seed)?.rows.map((x) => x.word) ?? null;
+export const crosswordSolution = (answer, seed, family = false) => buildCrossword(answer, seed, family)?.rows.map((x) => x.word) ?? null;
 
 export const PUZZLE_STYLES = { riddle: 'Riddles', wordsearch: 'Word searches', crossword: 'Mini crosswords', mix: 'A mix' };
 // Which shape one date's riddle takes.
@@ -111,10 +115,10 @@ export function formatFor(style, index) {
   if (style === 'mix') return ['wordsearch', 'riddle', 'crossword'][index % 3];
   return 'riddle';
 }
-export function puzzleFor(style, index, answer, seed) {
+export function puzzleFor(style, index, answer, seed, family = false) {
   const f = formatFor(style, index);
-  if (f === 'crossword') return miniCrossword(answer, seed) ?? wordSearch(answer, seed);
-  if (f === 'wordsearch') return wordSearch(answer, seed);
+  if (f === 'crossword') return miniCrossword(answer, seed, family) ?? wordSearch(answer, seed, family);
+  if (f === 'wordsearch') return wordSearch(answer, seed, family);
   return null;
 }
 export const _XW = XW;

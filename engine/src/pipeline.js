@@ -10,6 +10,7 @@ import { geocode, needsState, forecastFor } from './places.js';
 import { THEMES } from './themes.js';
 import { costSoFar } from './dfs.js';
 import { firecrawlCredits } from './firecrawl.js';
+import { familyFrom, hasMinors, latestEnd, endsTooLate } from './family.js';
 
 export { geocode, needsState, THEMES, seasonIcs, validateSeason };
 
@@ -19,6 +20,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 // Check and normalise what the buyer typed. Throws a list of plain-English problems.
 export const AGE_RANGES = ['18–24', '25–34', '35–44', '45–54', '55–64', '65+'];
+
+const clock = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 
 export function profileFromSignup(input, place) {
   const p = [];
@@ -31,6 +34,13 @@ export function profileFromSignup(input, place) {
     else if (d.end <= d.start) p.push(`Date ${d.date}: the end time must be after the start.`);
     else if (Date.parse(d.date) < Date.now() - 864e5) p.push(`Date ${d.date} is in the past.`);
   }
+  // Family: input.family = { youngest }, input.familySize counts the planner.
+  const family = familyFrom(input.family, Number(input.familySize) || 2);
+  if (input.family && !family) p.push('Tell us how old the youngest person is.');
+  const withMinors = hasMinors({ family });
+  if (withMinors && input.mode === 'B') p.push('With anyone under 18, an adult sees the plan first.');
+  const late = dates.filter((d) => HHMM.test(d.end ?? '') && endsTooLate({ family }, d.end));
+  if (late.length) p.push(`With the youngest you picked, plans end by ${clock(latestEnd({ family }))}. Change the time on ${late.map((d) => d.date).join(', ')}.`);
   const minutes = Number(input.travelMinutes);
   if (!(minutes >= 5 && minutes <= 60)) p.push('Everyday travel must be between 5 and 60 minutes.');
   const farMinutes = input.farMinutes ? Number(input.farMinutes) : minutes;
@@ -50,7 +60,7 @@ export function profileFromSignup(input, place) {
     travel: { minutes, mode: input.travelMode === 'transit' ? 'transit' : 'car', farMinutes, farTripsPerMonth: Math.min(Number(input.farTripsPerMonth ?? 1), 4) },
     mode: input.mode,
     budget: ['free', 'low', 'mid', 'high'].includes(input.budget) ? input.budget : 'mid',
-    spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s)),
+    spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s) && !(withMinors && ['drinks', 'wellness'].includes(s))),
     interests: (input.interests ?? []).slice(0, 8),
     keywords,
     bonusSpots,
@@ -58,14 +68,15 @@ export function profileFromSignup(input, place) {
     limits: (input.limits ?? []).slice(0, 8),
     about: String(input.about ?? '').trim().slice(0, 600),
     theme: THEMES[input.theme] ? input.theme : 'valentines',
-    vibe: ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
-    buyer: ['me-for-partner', 'together', 'friends', 'gift'].includes(input.buyer) ? input.buyer : null,
+    vibe: family ? 'friends' : ['friends', 'playful', 'romantic'].includes(input.vibe) ? input.vibe : 'romantic',
+    ...(family ? { family } : {}),
+    buyer: ['me-for-partner', 'together', 'friends', 'family', 'gift'].includes(input.buyer) ? input.buyer : null,
     ages: (() => {
       const ok = (v) => (AGE_RANGES.includes(v) ? v : null);
       const a = { planner: ok(input.ages?.planner), partner: ok(input.ages?.partner) };
       return a.planner || a.partner ? a : null;
     })(),
-    spice: input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
+    spice: family || input.vibe === 'friends' ? 'sweet' : input.spice === 'sweet' ? 'sweet' : 'flirty',
     dates: dates.map((d) => ({ date: d.date, start: d.start, end: d.end, ...(d.farOk ? { farOk: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

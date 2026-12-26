@@ -21,17 +21,18 @@ export default function AboutUs({ v, token, onView }) {
   const setAge = (who, val) => save({ ages: { ...ages, [who]: ages[who] === val ? null : val } }, 'Saved. New clues and re-planned dates will use it.');
   const style = v.profile.clueStyle ?? 'single';
   const vibe = v.profile.vibe ?? 'romantic';
-  const who = [['planner', v.names.planner || 'You'], ['partner', v.names.partner || 'Your partner']];
+  const who = [['planner', v.names.planner || 'You'], ['partner', v.names.partner || (vibe === 'friends' ? 'Your friend' : 'Your partner')]];
 
+  if (v.kept && v.profile.family && v.profile.family.youngest !== 'adults') return null; // nothing left to set
   return (
     <details className="card settings-card" style={{ marginBottom: 16 }}>
       <summary className="row" style={{ justifyContent: 'space-between' }}>
-        <span><strong>{v.kept ? 'Settings for new plans' : 'Settings for new clues'}</strong><br /><span className="small muted">{v.kept ? 'Vibe, ages' : `Vibe, how clues arrive, puzzles${v.group ? '' : ', ages'}`}</span></span>
+        <span><strong>{v.kept ? 'Settings for new plans' : 'Settings for new clues'}</strong><br /><span className="small muted">{v.profile.family ? (v.kept ? 'Ages' : 'How clues arrive, puzzles') : v.kept ? 'Vibe, ages' : `Vibe, how clues arrive, puzzles${v.group ? '' : ', ages'}`}</span></span>
         <span className="small muted" role="status">{msg}</span>
       </summary>
       <div className="stack" style={{ marginTop: 14 }}>
-      <p className="small muted" style={{ margin: 0 }}>Changes apply to {v.kept ? '' : 'clues written from now on and to '}any {v.group ? 'adventure' : 'date'} you re-plan.</p>
-      {!v.group && <>
+      <p className="small muted" style={{ margin: 0 }}>Changes apply to {v.kept ? '' : 'clues written from now on and to '}any {v.group || v.profile.family ? 'adventure' : 'date'} you re-plan.</p>
+      {!v.group && !v.profile.family && <>
       <div>
         <p className="small" style={{ margin: '0 0 8px' }}><strong>What kind of plans</strong></p>
         <div className="chips" role="radiogroup" aria-label="What kind of plans">
@@ -62,7 +63,7 @@ export default function AboutUs({ v, token, onView }) {
         </div>
       </div>
       </>}
-      {!v.group && <div>
+      {!v.group && (!v.profile.family || v.profile.family.youngest === 'adults') && <div>
         <p className="small" style={{ margin: '0 0 8px' }}><strong>Ages</strong> <span className="muted">(optional, helps pick places that fit)</span></p>
         <div className="stack" style={{ gap: 10 }}>
           {who.map(([k, name]) => (

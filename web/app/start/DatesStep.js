@@ -15,6 +15,10 @@ export const PRESETS = [
   { id: 'evening', label: 'Evening', hint: '6–10pm', start: '18:00', end: '22:00' },
   { id: 'day', label: 'All day', hint: '10am–6pm', start: '10:00', end: '18:00' },
 ];
+const KID_EVENING = {
+  kids: { hint: '5–9pm', start: '17:00', end: '21:00' },
+  little: { hint: '5–7:30pm', start: '17:00', end: '19:30' },
+};
 const presetOf = (d) => PRESETS.find((p) => p.start === d.start && p.end === d.end)?.id ?? 'custom';
 
 // Local calendar dates (toISOString would shift the day for anyone west of UTC in the evening).
@@ -41,12 +45,14 @@ export function slotOf(d) {
 }
 const t12 = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 
-export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, plan = PLAN_DATES }) {
+export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, plan = PLAN_DATES, youngest = '' }) {
+  // With kids coming, evenings start and end earlier (the limits are in engine/src/family.js).
+  const presets = PRESETS.map((p) => (p.id === 'evening' && KID_EVENING[youngest] ? { ...p, ...KID_EVENING[youngest] } : p));
   const today = localIso(new Date());
   const [month, setMonth] = useState(() => firstOfMonth(today));
-  const [usual, setUsual] = useState(() => (dates[0] ? slotOf(dates[0]) : 'evening'));
+  const [usual, setUsual] = useState(() => (dates[0] ? slotOf(dates[0]) : youngest === 'kids' || youngest === 'little' ? 'afternoon' : 'evening'));
   const [editing, setEditing] = useState(null);
-  const usualP = PRESETS.find((p) => p.id === usual);
+  const usualP = presets.find((p) => p.id === usual);
   const picked = new Map(dates.map((d) => [d.date, d]));
   const sorted = [...dates].sort((a, b) => a.date.localeCompare(b.date));
   const full = dates.length >= max;
@@ -76,7 +82,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
       <div>
         <p className="field-label" style={{ marginBottom: 6 }}>1. Pick a time</p>
         <div className="seg four slots" role="radiogroup" aria-label="Time of day for the days you tap">
-          {PRESETS.map((p) => (
+          {presets.map((p) => (
             <button key={p.id} type="button" role="radio" data-slot={p.id} aria-checked={usual === p.id} onClick={() => setUsual(p.id)}>
               <i className="slot-dot" aria-hidden="true" />{p.label}<span>{p.hint}</span>
             </button>
@@ -85,7 +91,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
       </div>
 
       <div className="cal">
-        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan} to {max} days you’re both free</p>
+        <p className="field-label" style={{ margin: '0 0 4px' }}>2. Tap {plan} to {max} days that suit everyone</p>
         {max > plan && <p className="small muted" style={{ margin: '0 0 6px' }}>Offer a spare day or two and we’ll plan the best {plan}.</p>}
         <div className="cal-head">
           <button type="button" className="cal-nav" onClick={() => shift(-1)} disabled={!canBack} aria-label="Earlier months">‹</button>

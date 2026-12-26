@@ -101,7 +101,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       const j = await r.json();
       if (j.view) setV({ ...j.view, edits: (v.edits ?? 0) + (j.ok ? 1 : 0) });
       if (j.ok) {
-        setToast(`${j.message}${v.status === 'live' && !v.kept ? ` ${them} ${v.group ? 'see' : 'sees'} it straight away.` : ''}`);
+        setToast(`${j.message}${v.status === 'live' && !v.kept ? ` ${them} sees it straight away.` : ''}`);
         clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000);
       }
       return j;
@@ -116,7 +116,9 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
   const n = words(v.profile);
-  const them = v.group ? 'The group' : 'Your partner';
+  const other = v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
+  const crew = v.profile.family ? 'the family' : 'the group';
+  const them = v.group ? crew.replace('the', 'The') : other.replace(/^your/, 'Your');
   const busy = BUSY.includes(v.status);
 
   return (
@@ -143,7 +145,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <h1>{v.title ?? `Your ${n.many}`}</h1>
       <p className="muted">
         <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' ? 'bad' : ''}`}>{v.kept && v.status === 'live' ? 'Yours' : v.kept && v.status === 'drafting' ? 'Writing it up' : STATUS[v.status] ?? v.status}</span>{' '}
-        {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? (v.group ? 'You plan, the group is surprised.' : 'You plan, your partner is surprised.') : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
+        {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? `You plan, ${v.group ? crew : other} is surprised.` : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
       </p>
 
       {busy && (
@@ -175,7 +177,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           {v.status === 'live' && v.kept ? (
             <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
               <h2>This one’s your idea</h2>
-              <p style={{ margin: 0 }}>{v.names.partner || 'Your partner'} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
+              <p style={{ margin: 0 }}>{them} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
               <p className="small muted" style={{ margin: 0 }}>The calendar entries say “Our {n.one}” and list your stops, so skip this if they can see your calendar.</p>
               <div className="row"><a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a></div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
@@ -189,7 +191,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
                 <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} next={v.guestLinks.find((x) => !sentTo.includes(x.path))?.path === g.path} onCopied={() => setSentTo((s) => [...s, g.path])} />)}</div>
                 <p className="small muted" style={{ margin: 0 }}>Your own puzzle link: <a href={coupleUrl}>open it</a> (it doesn’t show answers).</p>
               </> : <>
-              <h2>Send this to {v.names.partner || (v.surprised ? 'both of you' : 'your partner')}</h2>
+              <h2>Send this to {v.surprised && !v.names.partner ? 'both of you' : other}</h2>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input ref={linkRef} readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => copy(coupleUrl, linkRef.current)}>{copied ? 'Copied' : 'Copy'}</button>
@@ -207,7 +209,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           ) : (<>
 
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? crew : v.surprised ? 'you both' : other}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <button className="linkish small" onClick={() => setConfirming('start-over')}>Start over</button>
               </div>
@@ -250,7 +252,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           <div style={{ marginTop: 24 }} />
           {v.opener && !v.kept && <div className="card" style={{ margin: '0 0 16px' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {v.toast && <section className="card stack" style={{ marginBottom: 16 }}>
-            <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
+            <h2 style={{ margin: 0 }}>How {v.group ? `${crew} is` : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
           {!v.group && !v.kept && <GiftCard v={v} token={token} onView={setV} />}
