@@ -39,7 +39,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   const [revealed, setRevealed] = useState([]);
   const [v, setV] = useState(initial);
   const [mood, setMood] = useState('idle');
-  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; if (allBehind(initial)) return 'That’s a wrap. How was it?'; const ready = initial.dates.find((d) => d.open && !d.solved && !d.unlocked && !d.over); if (ready) return `${fmtDate(ready.date).split(',')[0]}’s clue is ready. Go on, have a guess.`; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
+  const [say, setSay] = useState(() => { if (!initial.opened) return 'Someone left you a riddle...'; if (allBehind(initial)) return 'That’s a wrap. How was it?'; const ready = initial.dates.find((d) => d.canAnswer && !d.unlocked && !d.over); if (ready) return `${fmtDate(ready.date).split(',')[0]}’s clue is ready. Go on, have a guess.`; const n = nextRelease(initial.dates); return n ? `Next up: ${fmtDate(n.date).split(',')[0]}’s ${n.label.toLowerCase()}, ${when(n.at, initial.timezone)}.` : 'Every clue is out. Go get them!'; });
   const [burst, setBurst] = useState(0);
   const [shake, setShake] = useState('');
   const [now, setNow] = useState(() => new Date());
@@ -216,15 +216,15 @@ const whenLabel = (iso, now, tz) => {
   return days === 0 ? `today ${time}` : days === 1 ? `tomorrow ${time}` : `${t.toLocaleDateString('en-US', { ...o, weekday: 'short' })} ${time}`;
 };
 
-// Hard to easy: the three steps of a date's puzzle, with what each is worth.
+// Hint after hint: the three steps of a date's puzzle, in order.
 function Ladder({ d, now, tz }) {
   const steps = ['cipher', 'cryptic', 'easy'];
   const at = steps.indexOf(d.solved && d.solvedStage !== 'revealed' ? d.solvedStage : d.stage);
   return (
-    <ol className="ladder" aria-label="Clue steps, hardest first">
+    <ol className="ladder" aria-label="Clue steps, in order">
       {steps.map((k, i) => (
         <li key={k} className={i === at ? 'now' : i < at ? 'past' : ''} aria-current={i === at ? 'step' : undefined}>
-          <b>{d.stagePoints[k]}</b>
+          <b>{i + 1}</b>
           <span>{STAGE_NAMES[k]}</span>
           <small>{i < at || (i === at && d.stage !== 'sealed') ? (i === at ? (d.solved ? 'solved' : 'now') : 'passed') : whenLabel(d.times[k], now, tz)}</small>
         </li>
@@ -278,7 +278,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <p className="eyebrow" style={{ margin: 0 }}>{fmtDate(d.date)} · {t12(d.start)}</p>
-        {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">Ready to solve</span> : <span className="pill">First clue in {wait ?? 'a moment'}</span>}
+        {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">{d.canAnswer ? 'Ready to solve' : `Clue ${d.stage === 'cipher' ? 1 : 2} of 3`}</span> : <span className="pill">First clue in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
       {d.weather && (d.weather.text || d.weather.range) && !d.over && (
@@ -301,7 +301,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
             <p className="cipher-text mono" aria-label="Coded answer">{d.cipher.text}</p>
           </div>
         )}
-        {d.puzzle && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.puzzle.kind === 'crossword' ? 'Mini crossword' : 'Word search'}</p><Puzzle p={d.puzzle} onTry={onGuess} /></div>}
+        {d.puzzle && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.puzzle.kind === 'crossword' ? 'Mini crossword' : 'Word search'}</p><Puzzle p={d.puzzle} onTry={d.canAnswer ? onGuess : null} /></div>}
         {d.clue && (d.puzzle
           ? <details><summary className="small">Prefer a riddle? Read it instead</summary><p className="rich" style={{ margin: '6px 0 0' }}>{d.clue}</p></details>
           : <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>)}
@@ -311,10 +311,11 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
           : d.sequence ? null
           : <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onHint}>Need a hint? (−2 points)</button>}
-        <GuessForm quiet={!isNext} onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
+        {d.canAnswer ? <><GuessForm quiet={!isNext} onGuess={onGuess} onFocus={onThink} label={`Answer for ${d.date}`} length={d.answerLength} onReveal={onReveal}
           onHint={d.hint || d.sequence ? null : onHint}
-          hintLabel={d.sequence ? 'Show the easy clue (worth 5 instead of 10)' : 'Get a hint (−2 points)'} />
-        <Stuck d={d} tz={tz} onStuck={onStuck} />
+          hintLabel="Get a hint (−2 points)" />
+        <Stuck d={d} tz={tz} onStuck={onStuck} /></>
+          : <p className="note" style={{ margin: 0 }}>Talk it over for now. The answer box opens with the last clue: <strong>{when(d.times.easy, tz)}</strong>.</p>}
       </>}
       {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {releases(d).filter((r) => r.key !== 'place').map((r) => `${r.label}: ${when(r.at, tz)}`).join(' · ')}.</p>}
 

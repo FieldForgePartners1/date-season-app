@@ -5,6 +5,7 @@
 // Subscriptions live on the season (season.push.subs); sent reminders are recorded in season.push.sent,
 // so a reminder goes out once even if the cron job runs late or twice.
 import { scheduleFor } from './schedule.js';
+import { t12, when } from './scheduleText.js';
 import { planTasks } from './tasks.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { words } from './labels.js';
@@ -14,7 +15,6 @@ export const GRACE_MS = 6 * 36e5; // a reminder more than 6h late is skipped, no
 export const MAX_SUBS = 10;
 
 const weekday = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
-const t12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 const dayBefore = (iso) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 
 export function eveAt(isoDate, timezone) {
@@ -35,17 +35,15 @@ export function dueReminders(season, dates, now = new Date()) {
     const day = weekday(d.date);
     const t = scheduleFor(d.date, d.start, tz);
     const seq = season.profile.clueStyle === 'sequence';
-    const riddleWhen = t.morning ? 'at 7pm tonight' : 'at 7am';
+    const lastWhen = when(seq ? t.easy : t.clue, tz).split(' · ')[1];
     const items = [
-      { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: seq ? `${day}'s riddle arrives ${riddleWhen}. Cracked the code yet?` : `${day}'s clue arrives ${riddleWhen}. No peeking until then.` },
-      { kind: 'open', at: t.riddle, title: `${day}'s ${seq ? 'riddle' : 'clue'} is open`, body: 'Solve it to find out where you are going.' },
+      { kind: 'eve', at: eveAt(d.date, tz), title: `Tomorrow: keep ${t12(d.start)} to ${t12(d.end)} free`, body: t.morning ? `${day}'s ${seq ? 'last clue' : 'clue'} arrives at 7pm tonight.${seq ? ' Then you can answer.' : ' No peeking until then.'}` : seq ? `${day}'s riddle arrives at 7am, and the last clue at ${lastWhen}. Then you can answer.` : `${day}'s clue arrives at 7am. No peeking until then.` },
+      { kind: 'open', at: seq ? t.riddle : t.clue, title: `${day}'s ${seq ? 'riddle' : 'clue'} is open`, body: seq ? `Talk it over. You can answer when the last clue lands at ${lastWhen}.` : 'Solve it to find out where you are going.' },
     ];
     if (seq) items.push(
-      { kind: 'cipher', at: t.code, title: 'A coded message just arrived', body: `Crack it before ${day} for 20 points. It only gets easier from here.` },
-      { kind: 'easy', at: t.easy, title: `${day}'s easy clue is out`, body: 'Last chance. Still worth 5 points.' },
+      { kind: 'cipher', at: t.code, title: 'A coded message just arrived', body: `Your first hint for ${day}. Two more are coming, then you can answer.` },
+      { kind: 'easy', at: t.easy, title: `${day}'s last clue is out`, body: 'Time to answer and find out where you are going.' },
     );
-    // Morning dates: the riddle goes out the evening before, so the eve note would land after it.
-    if (t.morning) items[0].at = new Date(t.riddle.getTime() - 60 * 60e3);
     if (d.wear) items[0].body += ` ${d.wear}`;
     for (const it of items) {
       const key = `${d.date}:${it.kind}`;

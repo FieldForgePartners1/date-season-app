@@ -164,13 +164,16 @@ export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
 // Stage of a date right now, for both clue styles. 'sealed' = nothing to see yet.
 export function stageOf(season, d, now = new Date()) {
   const w = windowFor(season, d.date);
-  if (!isSequence(season)) return now >= scheduleFor(d.date, w.start, season.profile.timezone).riddle ? 'cryptic' : 'sealed';
-  return stageNow(stageTimes(d.date, w.start, season.profile.timezone), now, !!season.progress.hints[d.date]);
+  if (!isSequence(season)) return now >= scheduleFor(d.date, w.start, season.profile.timezone).clue ? 'cryptic' : 'sealed';
+  return stageNow(stageTimes(d.date, w.start, season.profile.timezone), now);
 }
 
-// Most points this month could earn: the best clue stage plus every challenge.
+// Answers are taken once the last clue is out: the easy one of three, or the only one.
+const canAnswerAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
+
+// Most points this month could earn: every clue solved plus every challenge.
 export function maxPoints(season) {
-  return liveDates(season).reduce((n, d) => n + (isSequence(season) ? STAGE_POINTS.cipher : UNLOCK_POINTS) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0) + guessOffs(season, d).length * GUESS_POINTS, 0);
+  return liveDates(season).reduce((n, d) => n + Math.max(UNLOCK_POINTS, (isSequence(season) && season.progress.unlocked[d.date] && STAGE_POINTS[season.progress.stage?.[d.date]]) || 0) + (d.challenges ?? []).reduce((m, c) => m + (c.points ?? 0), 0) + guessOffs(season, d).length * GUESS_POINTS, 0);
 }
 
 // Where the points came from, per date: the clue (by stage, minus hints), challenges, guess-offs.
@@ -207,7 +210,7 @@ export function giftLatest(season) {
   const tz = season.profile.timezone;
   const firsts = liveDates(season).map((d) => {
     const w = windowFor(season, d.date);
-    return isSequence(season) ? stageTimes(d.date, w.start, tz).cipher : scheduleFor(d.date, w.start, tz).riddle;
+    return isSequence(season) ? stageTimes(d.date, w.start, tz).cipher : scheduleFor(d.date, w.start, tz).clue;
   }).sort((a, b) => a - b);
   if (!firsts.length) return null;
   const off = tz ? offsetFor(tz, firsts[0].toISOString().slice(0, 10)) : 0;
@@ -297,10 +300,11 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     const unlocked = (solved || auto) && dayOpen; // solving early banks points; the place still waits for the day
     const view = {
       date: d.date, start: win.start, end: win.end, sequence: seq, stage,
-      opensAt: sched.riddle.toISOString(), placeAt: sched.place.toISOString(), morning: sched.morning,
-      ...(seq ? {} : { times: { cryptic: sched.riddle.toISOString() } }),
+      opensAt: (seq ? sched.riddle : sched.clue).toISOString(), placeAt: sched.place.toISOString(), morning: sched.morning,
+      ...(seq ? {} : { times: { cryptic: sched.clue.toISOString() } }),
+      canAnswer: !solved && canAnswerAt(seq, stage),
       teaser: d.teaser, open, solved, unlocked, hintUsed: !!p.hints[d.date],
-      autoAt: autoAt.toISOString(), canGiveUp: !preview && !solved && !auto && dayOpen && canGiveUpAt(seq, stage),
+      autoAt: autoAt.toISOString(), canGiveUp: !preview && !solved && !auto && dayOpen && canAnswerAt(seq, stage),
       solvedStage: solved ? (p.stage?.[d.date] ?? 'cryptic') : null,
       solvedBy: solved ? p.solvedBy?.[d.date] ?? null : null,
       ...(wear ? { weather: wear } : {}),
@@ -354,8 +358,8 @@ function releaseFields(season, date, win) {
   if (!win?.start) return {};
   const t = scheduleFor(date, win.start, season.profile.timezone);
   const seq = isSequence(season);
-  return { sequence: seq, morning: t.morning, opensAt: t.riddle.toISOString(), placeAt: t.place.toISOString(), autoAt: t.auto.toISOString(),
-    times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.riddle.toISOString() } };
+  return { sequence: seq, morning: t.morning, opensAt: (seq ? t.riddle : t.clue).toISOString(), placeAt: t.place.toISOString(), autoAt: t.auto.toISOString(),
+    times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.clue.toISOString() } };
 }
 
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
@@ -433,7 +437,6 @@ function allowGuess(season, now = Date.now()) {
 }
 
 // "We're stuck": open the place for no points, but only on the day once the last clue is out.
-const canGiveUpAt = (seq, stage) => (seq ? stage === 'easy' : stage !== 'sealed');
 export async function giveUp(season, date, now = new Date()) {
   if (season.status !== 'live') return { ok: false, reason: 'not-live' };
   if (date === 'opener') { // the letter is worth no points and names no place, so it can be revealed any time
@@ -446,7 +449,7 @@ export async function giveUp(season, date, now = new Date()) {
   if (!d) return { ok: false, reason: 'no-such-date' };
   if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
   const sched = scheduleFor(d.date, windowFor(season, d.date).start, season.profile.timezone);
-  if (now < sched.place || !canGiveUpAt(isSequence(season), stageOf(season, d, now))) return { ok: false, reason: 'not-yet' };
+  if (now < sched.place || !canAnswerAt(isSequence(season), stageOf(season, d, now))) return { ok: false, reason: 'not-yet' };
   season.progress.unlocked[d.date] = now.toISOString();
   (season.progress.stage ??= {})[d.date] = 'revealed';
   await store.put(season);
@@ -465,8 +468,8 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
     const d = liveDates(season).find((x) => x.date === which);
     if (!d) return { ok: false, reason: 'no-such-date' };
     const stage = stageOf(season, d, now);
-    if (stage === 'sealed') return { ok: false, reason: 'not-open' };
     if (season.progress.unlocked[d.date]) return { ok: true, reason: null };
+    if (!canAnswerAt(isSequence(season), stage)) return { ok: false, reason: 'not-open' };
     right = norm(guess) === norm(d.keyword);
     if (right) {
       season.progress.unlocked[d.date] = now.toISOString();
@@ -507,7 +510,7 @@ export async function useHint(season, date, now = new Date()) {
   const d = liveDates(season).find((x) => x.date === date);
   if (!d || season.status !== 'live') return false;
   const st = stageOf(season, d, now);
-  if (isSequence(season) ? st !== 'cryptic' : st === 'sealed') return false;
+  if (isSequence(season) || st === 'sealed') return false; // three clues are the hints, each at its own time
   season.progress.hints[date] = true;
   await store.put(season);
   return true;
