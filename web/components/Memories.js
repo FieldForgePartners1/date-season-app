@@ -2,6 +2,7 @@
 // The couple's memories: photos and videos from their dates, private to the two of them.
 // Uploads go straight to the private store when it is set up (big videos are fine), or through the server locally.
 import ConfirmDialog from './ConfirmDialog';
+import MallowPin, { costumeFor } from './MallowPin';
 import { useEffect, useRef, useState } from 'react';
 
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -72,7 +73,7 @@ export function PickFile({ accept = 'image/*,video/*', onFile, children, classNa
   );
 }
 
-export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' } }) {
+export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' }, theme }) {
   const [open, setOpen] = useState(null);
   const [tag, setTag] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -87,10 +88,11 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
       {mem.memories.length === 0 && <p className="small muted" style={{ margin: 0 }}>Photos and videos from your {n.many} live here. The challenge ones count as proof.</p>}
       {mem.memories.length > 0 && (
         <div className="mem-grid">
-          {mem.memories.map((m) => (
+          {mem.memories.map((m, i) => (
             <button key={m.id} type="button" className="mem" onClick={() => setOpen(m.id)} aria-label={`Open ${m.kind}${m.caption ? `: ${m.caption}` : ''}`}>
               {m.kind === 'photo' ? <img src={m.src} alt="" loading="lazy" /> : <video src={`${m.src}#t=0.1`} preload="metadata" muted playsInline />}
               {m.kind === 'video' && <span className="mem-badge">Video</span>}
+              <MallowPin costume={costumeFor(i, theme)} />
             </button>
           ))}
         </div>

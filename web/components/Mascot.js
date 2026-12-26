@@ -4,45 +4,7 @@
 //   idle | cheer | five | oops | wow | think | love   (plus a random reaction when tapped, if interactive)
 // Movement is CSS, so prefers-reduced-motion (globals.css) stills it; faces still change.
 import { useEffect, useRef, useState } from 'react';
-
-const COSTUMES = {
-  valentines: (c) => (
-    <g>
-      <path className="wing wing-l" d="M14 58c-12-10-12-26 2-26 6 0 10 6 12 12-6 2-10 8-14 14z" fill="#fff" stroke={c.ink} strokeWidth="2" opacity=".95" />
-      <path className="wing wing-r" d="M82 58c12-10 12-26-2-26-6 0-10 6-12 12 6 2 10 8 14 14z" fill="#fff" stroke={c.ink} strokeWidth="2" opacity=".95" />
-      <g className="bow">
-        <line x1="72" y1="92" x2="94" y2="62" stroke={c.ink} strokeWidth="2.5" />
-        <path d="M94 56c-3-4-9-1-6 4l6 6 6-6c3-5-3-8-6-4z" fill={c.accent} />
-      </g>
-    </g>
-  ),
-  snow: (c) => (
-    <g>
-      <path d="M22 30a8 8 0 1 1 0 .1M74 30a8 8 0 1 1 0 .1" fill={c.accent} />
-      <path d="M22 26c4-18 48-18 52 0" fill="none" stroke={c.ink} strokeWidth="3" />
-      <path d="M24 74c14 8 34 8 48 0v8c-14 8-34 8-48 0z" fill={c.accent} />
-      <path className="scarf-tail" d="M62 80l6 30 10-2-6-30z" fill={c.accent} stroke={c.ink} strokeWidth="1.5" />
-    </g>
-  ),
-  leprechaun: (c) => (
-    <g>
-      <g className="hat">
-        <ellipse cx="48" cy="24" rx="30" ry="6" fill={c.accent} stroke={c.ink} strokeWidth="2" />
-        <path d="M30 24l4-22h28l4 22z" fill={c.accent} stroke={c.ink} strokeWidth="2" />
-        <rect x="31" y="15" width="34" height="6" fill={c.ink} />
-        <rect x="43" y="14" width="10" height="8" fill="none" stroke={c.soft} strokeWidth="2.5" />
-      </g>
-      <circle className="coin" cx="84" cy="96" r="7" fill={c.soft} stroke={c.ink} strokeWidth="1.5" />
-    </g>
-  ),
-  jester: (c) => (
-    <g>
-      <path d="M26 30c-6-18-20-20-24-12 10 0 14 6 18 16zM70 30c6-18 20-20 24-12-10 0-14 6-18 16zM38 26c0-20 20-20 20 0z" fill={c.accent} stroke={c.ink} strokeWidth="2" />
-      <g className="bells"><circle cx="4" cy="18" r="4" fill={c.soft} /><circle cx="92" cy="18" r="4" fill={c.soft} /><circle cx="48" cy="8" r="4" fill={c.soft} /></g>
-      <path d="M28 46c6-6 14-6 20 0 6-6 14-6 20 0-6 10-14 10-20 4-6 6-14 6-20-4z" fill={c.ink} opacity=".9" />
-    </g>
-  ),
-};
+import { COSTUMES } from './costumes';
 
 // Moods with their own gaze (pointer tracking is ignored then).
 const GAZE = { think: { x: 2, y: -2.6 }, oops: { x: -2.2, y: 1.8 } };

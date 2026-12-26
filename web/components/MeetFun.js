@@ -9,7 +9,7 @@ const PROMPTS = [
   'Two truths and a lie. Guess theirs.',
   'Show the last photo on your phone you’re happy to share.',
   'Rate this place out of 10. Compare notes at the end.',
-  'Favourite meal from when you were a kid.',
+  'Favorite meal from when you were a kid.',
   'One thing you’re looking forward to this month.',
   'Guess each other’s go-to coffee order.',
 ];
