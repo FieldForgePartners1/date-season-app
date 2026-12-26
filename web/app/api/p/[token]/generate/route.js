@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { byPlannerToken, generate } from '../../../../../lib/seasons.js';
+import { byPlannerToken, generate, isStalled } from '../../../../../lib/seasons.js';
 import { store } from '../../../../../lib/store.js';
 import { json, body, notFound } from '../../../../../lib/http.js';
 
@@ -10,10 +10,10 @@ const BUSY = new Set(['shortlisting', 'drafting']);
 export async function POST(req, { params }) {
   const s = await byPlannerToken((await params).token);
   if (!s) return notFound();
-  if (BUSY.has(s.status)) return json({ status: s.status });
+  if (BUSY.has(s.status) && !isStalled(s)) return json({ status: s.status });
   if (s.status === 'live') return json({ error: 'These dates are already shared.' }, 409);
   if (s.status === 'ready' && (await body(req, 200))?.confirm !== 'start-over') return json({ error: 'This replaces your whole plan. Confirm with "start-over".' }, 400);
-  s.status = 'shortlisting'; s.error = null;
+  s.status = 'shortlisting'; s.error = null; s.jobAt = new Date().toISOString();
   await store.put(s);
   after(() => generate(s.id)); // runs after the response is sent; the page polls for progress
   return json({ status: 'shortlisting' });

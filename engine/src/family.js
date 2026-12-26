@@ -27,6 +27,8 @@ const NO_MINORS = new Set(['pool_hall', 'comedy_club', 'live_music_venue', 'jazz
   'cocktail_bar', 'brewery', 'wine_bar', 'sports_bar', 'winery', 'distillery']);
 const NO_LITTLE = new Set(['escape_room_center', 'rock_climbing_centre', 'go_kart_track', 'laser_tag_center', 'movie_theater', 'hiking_area', 'pottery_classes', 'cooking_class', 'art_studio', 'dance_school']);
 const TEEN_SHOWS = ['theater', 'classical', 'dance'];
+// Kinds of spending that lead nowhere with this family, so signup doesn't offer them.
+export const NO_SPEND = { adults: [], teens: ['drinks', 'wellness'], kids: ['drinks', 'wellness', 'shows'], little: ['drinks', 'wellness', 'shows', 'movies', 'classes'] };
 // Not caught by category: axe throwing is listed as an amusement center.
 export const NOT_FOR_MINORS = /\b(axe|axes|hatchet|rage room|smash room|vape|smoke shop|tattoo|adults? only|18\+|21\+)/i;
 const PLAIN_ROLES = { 'loser buys dinner': 'dinner together' };

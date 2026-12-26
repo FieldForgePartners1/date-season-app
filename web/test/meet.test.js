@@ -252,6 +252,42 @@ test('solo: works without their town, and says so when a town is not found or pl
   assert.equal(stage(down.meet), 'pick');
 });
 
+test('another spot never loses the one they had: go back, with fresh yeses', async () => {
+  const { meet: m } = await createMeet({ name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', area: 'Spring, TX', travel: 20, budget: 25, likes: [], timeOk: true }, deps);
+  const first = m.pick.venue.id;
+  assert.equal(meetView(m, 'a').prev, null);
+  await meetAction(m, 'a', { action: 'another', round: 1 }, deps);
+  const second = m.pick.venue.id;
+  assert.equal(meetView(m, 'b').prev.name, first);
+  await meetAction(m, 'b', { action: 'yes', round: 2 }, deps);
+  await meetAction(m, 'a', { action: 'back', round: 2 }, deps);
+  assert.equal(m.pick.venue.id, first); assert.equal(meetView(m, 'a').prev.name, second);
+  assert.deepEqual(m.accept, { a: false, b: false });
+  assert.equal(meetView(m, 'b').pick.back, true); assert.equal(meetView(m, 'b').pick.askedBy, 'them');
+  assert.equal((await meetAction(m, 'b', { action: 'yes', round: 2 }, deps)).stale, true, 'a yes to the spot they left does not count');
+  // Run out of spots: the last one is still there.
+  await meetAction(m, 'a', { action: 'another' }, deps);
+  assert.equal(stage(m), 'none');
+  assert.equal(m.none, 'seen');
+  await meetAction(m, 'a', { action: 'back' }, deps);
+  assert.equal(stage(m), 'pick'); assert.equal(m.pick.venue.id, first);
+  // New preferences start afresh.
+  await meetAction(m, 'a', { action: 'prefs', area: 'The Woodlands, TX', travel: 20, budget: 25, likes: ['coffee'] }, deps);
+  assert.equal(m.prev, null);
+  assert.match((await meetAction(m, 'a', { action: 'back' }, deps)).error, /no earlier spot/);
+});
+
+test('every budget on offer can match a place', async () => {
+  const { BUDGETS, estimate } = await import('../lib/meet.js');
+  for (const b of BUDGETS) assert.ok(estimate('coffee', null)[1] <= b, `$${b}`);
+});
+
+test('plan our next date: carries their own town, one date', async () => {
+  const { meet: m } = await createMeet({ solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' }, deps);
+  assert.equal((await meetAction(m, 'a', { action: 'next' }, deps)).go, '/start?dates=1&area=The%20Woodlands%2C%20TX');
+});
+
 test('picks suit a date: a place to sit beats a better-rated drive-through or snow cone stand', () => {
   const a = { area: PLACES['The Woodlands, TX'], travel: 20, budget: 25, likes: [], areaType: 'suburb' };
   const b = { ...a, area: PLACES['Spring, TX'] };
@@ -329,4 +365,36 @@ test('a city without its state is asked for the state, for both people', async (
   const base = { solo: true, area: 'The Woodlands, TX', travel: 20, budget: 40, likes: [], date: day, time: '18:00' };
   assert.match((await createMeet({ ...base, area: 'Spring' }, deps)).error, /Which state is “Spring” in/);
   assert.match((await createMeet({ ...base, theirArea: 'Spring' }, deps)).error, /leave it empty/);
+});
+
+test('one meeting place: the invited person is never asked for a location or budget, and sees both', async () => {
+  const asked = [];
+  const near = { ...deps, maps: async (q) => { asked.push(q); return maps(q); } };
+  const { meet: m } = await createMeet({ oneArea: true, name: 'Wes', area: 'The Woodlands, TX', travel: 20, budget: 25, likes: ['food'], date: day, time: '18:00' }, near);
+  assert.deepEqual(meetView(m, 'b').plan, { area: 'The Woodlands, Texas', travel: 20, budget: 25 });
+  // Anything they send about a place or budget is ignored.
+  assert.equal((await meetAction(m, 'b', { action: 'prefs', name: 'Jo', likes: ['food'], timeOk: true, area: 'Austin, TX', travel: 45, budget: 100 }, near)).ok, true);
+  assert.equal(stage(m), 'pick');
+  const { lat, lng } = PLACES['The Woodlands, TX'];
+  assert.ok(asked.length && asked.every((q) => q.lat === lat && q.lng === lng), 'searches around the place person 1 chose');
+  assert.ok(m.pick.est[1] <= 25);
+  assert.match(m.pick.why, /it fits the budget/); assert.doesNotMatch(m.pick.why, /both budgets|same trip/);
+  // The invited person can still change their mood; the place and budget stay.
+  await meetAction(m, 'b', { action: 'prefs', name: 'Jo', likes: ['coffee', 'food'], noBars: true }, near);
+  assert.deepEqual([m.people.b.name, m.people.b.noBars, m.people.b.area.label, m.people.b.budget], ['Jo', true, 'The Woodlands, Texas', 25]);
+  // When person 1 moves the place or budget, it moves for both, and person 2 keeps their own answers.
+  await meetAction(m, 'a', { action: 'prefs', name: 'Wes', area: 'Spring, TX', travel: 30, budget: 40, likes: [] }, near);
+  assert.deepEqual(meetView(m, 'b').plan, { area: 'Spring, Texas', travel: 30, budget: 40 });
+  assert.deepEqual([m.people.b.name, m.people.b.noBars, m.people.b.likes, m.people.b.budget], ['Jo', true, ['coffee', 'food'], 40]);
+  assert.deepEqual(m.accept, { a: false, b: false });
+  // A new place with nothing in it says so, not "you’ve seen every place".
+  await meetAction(m, 'a', { action: 'prefs', area: 'Austin, TX', travel: 20, budget: 40 }, { ...near, maps: async () => [], search: async () => [] });
+  assert.equal(m.none, 'empty');
+});
+
+test('links made before one meeting place still ask the invited person, and still keep both sides private', async () => {
+  const { meet: m } = await createMeet({ area: 'The Woodlands, TX', travel: 20, budget: 40, date: day, time: '18:00' }, deps);
+  assert.equal(meetView(m, 'b').oneArea, false); assert.equal(meetView(m, 'b').plan, null);
+  assert.doesNotMatch(JSON.stringify(meetView(m, 'b')), /Woodlands/);
+  assert.match((await meetAction(m, 'b', { action: 'prefs', timeOk: true }, deps)).error, /city and state/);
 });

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { CONTACT_EMAIL } from '../lib/site.js';
 
 // One footer for every public page: where to read how data is handled, and how to reach a person.
 export default function SiteFooter() {
@@ -10,7 +11,7 @@ export default function SiteFooter() {
         <Link href="/pricing">Pricing</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Pilot terms</Link>
-        <a href="mailto:toast@mallowdates.com">Contact &amp; feedback</a>
+        <a href={`mailto:${CONTACT_EMAIL}`}>Contact &amp; feedback</a>
       </nav>
     </footer>
   );

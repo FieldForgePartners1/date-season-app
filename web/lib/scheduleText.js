@@ -1,6 +1,6 @@
 // Words for the clue schedule (lib/schedule.js). No imports, so pages and the server share it.
 export const RULES = {
-  sequence: 'Code at 7am two days before (20 pts), riddle at 7am on the day (10), easy clue 3 hours before the start (5). If it starts before noon: riddle at 7pm the evening before, easy clue 1 hour before.',
+  sequence: 'Coded message at 7am two days before, riddle at 7am on the day, easy clue 3 hours before the start. The answer box opens with the easy clue. If it starts before noon: riddle at 7am the day before, easy clue at 7pm.',
   single: 'One riddle at 7am on the day. If it starts before noon: at 7pm the evening before.',
 };
 export const STAGE_NAMES = { cipher: 'Coded message', cryptic: 'Riddle', easy: 'Easy clue', place: 'Where you’re going' };
@@ -17,12 +17,15 @@ export function when(iso, tz) {
   return `${day} · ${time}`;
 }
 
-// The release list for one date, in order: [{ key, label, at }].
+// The release list for one date: [{ key, label, at, from }]. The place opens by itself at `at`,
+// or as soon as the clue is solved, once it's past `from`.
 export function releases(d) {
   const out = d.sequence && d.times
     ? ['cipher', 'cryptic', 'easy'].map((k) => ({ key: k, label: STAGE_NAMES[k], at: d.times[k] }))
     : [{ key: 'cryptic', label: 'Clue', at: d.opensAt }];
-  if (d.placeAt) out.push({ key: 'place', label: STAGE_NAMES.place, at: d.placeAt });
+  // Solving opens the place, and with three clues nobody can answer before the last one.
+  const solvable = d.sequence && d.times?.easy > d.placeAt ? d.times.easy : d.placeAt;
+  if (d.placeAt) out.push({ key: 'place', label: STAGE_NAMES.place, at: d.autoAt ?? d.placeAt, from: d.autoAt && d.autoAt > solvable ? solvable : null });
   return out;
 }
 

@@ -10,7 +10,7 @@ import { geocode, needsState, forecastFor } from './places.js';
 import { THEMES } from './themes.js';
 import { costSoFar } from './dfs.js';
 import { firecrawlCredits } from './firecrawl.js';
-import { familyFrom, hasMinors, latestEnd, endsTooLate } from './family.js';
+import { NO_SPEND, familyFrom, hasMinors, latestEnd, endsTooLate } from './family.js';
 
 export { geocode, needsState, THEMES, seasonIcs, validateSeason };
 
@@ -60,7 +60,7 @@ export function profileFromSignup(input, place) {
     travel: { minutes, mode: input.travelMode === 'transit' ? 'transit' : 'car', farMinutes, farTripsPerMonth: Math.min(Number(input.farTripsPerMonth ?? 1), 4) },
     mode: input.mode,
     budget: ['free', 'low', 'mid', 'high'].includes(input.budget) ? input.budget : 'mid',
-    spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s) && !(withMinors && ['drinks', 'wellness'].includes(s))),
+    spendOn: input.budget === 'free' ? [] : (input.spendOn ?? SPEND).filter((s) => SPEND.includes(s) && !(family && NO_SPEND[family.youngest].includes(s))),
     interests: (input.interests ?? []).slice(0, 8),
     keywords,
     bonusSpots,

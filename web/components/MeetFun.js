@@ -1,6 +1,6 @@
 'use client';
 // "While you're there": something light to do at the spot. A wheel of easy prompts (spin again or skip it),
-// and one short riddle so they get a taste of what Mallow dates are like. Nothing is saved but "not for us".
+// and one short riddle so they get a taste of what a date from Mallow is like. Nothing is saved but "not for us".
 import { useEffect, useState } from 'react';
 
 const PROMPTS = [
@@ -61,7 +61,7 @@ export default function MeetFun({ seed }) {
       <div className="stack" style={{ gap: 6 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>A riddle from Mallow</p>
         <p className="serif" style={{ margin: 0, fontSize: '1.15rem' }}>{riddle.q}</p>
-        {res === 'right' ? <p className="pill ok" style={{ alignSelf: 'flex-start' }}>That’s it. Mallow dates hide every place behind one of these.</p>
+        {res === 'right' ? <p className="pill ok" style={{ alignSelf: 'flex-start' }}>That’s it. Mallow hides every place behind one of these.</p>
           : res === 'reveal' ? <p className="small" style={{ margin: 0 }}>It’s <strong>{riddle.a[0]}</strong>. On a Mallow date, the answer is where you’re going next.</p>
           : (
             <form className="row" onSubmit={check} style={{ gap: 8, flexWrap: 'nowrap' }}>

@@ -6,6 +6,9 @@ export default function manifest() {
     display: 'standalone',
     background_color: '#FFF8F3',
     theme_color: '#D9466F',
-    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    icons: [
+      { src: '/icon-192.png?v=4', sizes: '192x192', type: 'image/png' },
+      { src: '/icon-512.png?v=4', sizes: '512x512', type: 'image/png' },
+    ],
   };
 }

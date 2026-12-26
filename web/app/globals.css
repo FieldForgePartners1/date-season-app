@@ -458,6 +458,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .save-place { margin: 0 0 16px; }
 .save-place .email-link { background: var(--card); padding: 14px; border-radius: var(--radius-sm); box-shadow: var(--lift-1); }
 .grid2.tight { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Two or three choices: equal boxes in one row, stacked on a phone where a third of the width is too narrow to read. */
+.across { display: grid; gap: 10px; }
+@media (min-width: 640px) { .across { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; } }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 560px) {
   .grid2.tight .choice, .grid3 .choice { padding: 12px; border-radius: 14px; }
@@ -594,8 +597,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .me-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .me-list a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-decoration: none; }
 .signin-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.brand-logo { height: 62px; width: auto; display: block; }
-@media (max-width: 520px) { .brand-logo { height: 48px; } }
+.brand-logo { height: 44px; width: auto; display: block; }
+@media (max-width: 520px) { .brand-logo { height: 34px; } }
 /* Mallow roaming the "With Mallow" card */
 .with-mallow { position: relative; } /* not a stacking context: Mallow can duck behind it to peek over the top */
 .roam { position: relative; height: 104px; margin: 8px 0 0; }
@@ -635,7 +638,10 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @media (max-width: 560px) { .preview-bar { padding: 8px 10px; gap: 6px 10px; } .preview-bar .small { font-size: .78rem; line-height: 1.35; } }
 
 .release-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
-.release-list span { display: inline-block; min-width: 9.5em; color: var(--muted); }
+.release-list li { display: flex; }
+.release-list span { flex: none; width: 9.5em; color: var(--muted); }
+.release-list b { font-weight: inherit; }
+.release-list small { display: block; }
 
 .todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .9rem; }
 .todo li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; }
@@ -839,8 +845,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .gift-folded .gift-msg { margin-top: 8px; font-size: 1rem; }
 .gift-print { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 36px; display: grid; gap: 12px; text-align: center; justify-items: center; }
 .gift-print .gift-msg { text-align: left; max-width: 46ch; }
-.gift-print-brand { margin: 0; font: 700 1.4rem/1 var(--serif); color: #2B1A22; }
-.gift-print-brand span { font-style: italic; font-weight: 500; }
+.gift-print-brand { height: 44px; width: auto; }
 .gift-qr { width: 170px; }
 .gift-qr svg { width: 100%; height: auto; display: block; }
 @media print { .no-print, .site-foot, .ask-fab { display: none !important; } body { background: #fff !important; } body::before { display: none; } .gift-print { border: 0; } }
@@ -1043,7 +1048,8 @@ h1 { line-height: 1.06; }
 .reasons { margin-top: 56px; display: grid; gap: 6px; justify-items: start; }
 .reasons h2 { margin: 0; }
 .reasons ul { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; }
-@media (min-width: 1000px) { .reasons ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 999px) { .reasons li:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .reasons ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .reason { height: 100%; display: grid; grid-template-rows: 1fr auto auto; gap: 8px; padding: 18px; border-radius: var(--radius); text-decoration: none; color: inherit; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .2s var(--ease), box-shadow .2s; }
 .reason:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px var(--accent), var(--lift-1); }
 .reason:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

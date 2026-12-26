@@ -219,16 +219,16 @@ test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () =>
   assert.equal(t.cipher.toISOString(), '2026-12-31T13:00:00.000Z');
   assert.equal(t.cryptic.toISOString(), '2027-01-02T13:00:00.000Z');
   assert.equal(t.easy.toISOString(), '2027-01-02T21:00:00.000Z'); // 3pm Chicago
-  // Morning date (before noon): riddle at 7pm the evening before, easy clue 1 hour before the start,
-  // so the order is always code < riddle < easy < start.
+  // Morning date (before noon): riddle at 7am and easy clue at 7pm the day before.
   const m = stageTimes('2027-01-02', '10:00', 'America/Chicago');
-  assert.equal(m.cryptic.toISOString(), '2027-01-02T01:00:00.000Z'); // 7pm Jan 1 Chicago
-  assert.equal(m.easy.toISOString(), '2027-01-02T15:00:00.000Z');    // 9am
+  assert.equal(m.cryptic.toISOString(), '2027-01-01T13:00:00.000Z');
+  assert.equal(m.easy.toISOString(), '2027-01-02T01:00:00.000Z'); // 7pm Jan 1 Chicago
   for (const start of ['07:00', '08:30', '09:00', '10:00', '11:30', '12:00', '13:00', '18:00', '21:30']) {
     const t = stageTimes('2027-01-02', start, 'America/Chicago');
     assert.ok(t.cipher < t.cryptic && t.cryptic < t.easy, `order holds for ${start}`);
     const s2 = scheduleFor('2027-01-02', start, 'America/Chicago');
-    assert.ok(s2.place <= s2.easy && s2.easy < s2.start, `place opens by the easy clue, before ${start}`);
+    assert.ok(s2.place < s2.start && s2.auto < s2.start, `place opens before ${start}`);
+    assert.ok(s2.auto - s2.easy >= 90 * 6e4, `at least 90 minutes to answer before the place opens by itself, ${start}`);
   }
   const s = seq();
   const stage = (now) => coupleView(s, { now }).dates[0].stage;
@@ -246,25 +246,42 @@ test('sequence: the cipher stage shows only the code, never the clue, hint or an
   assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
 });
 
-test('sequence: cracking the code early scores 20 but keeps the place secret until 7am', async () => {
-  const s = seq();
-  const early = new Date('2027-01-01T15:00:00Z');
-  const r = await tryUnlock(s, '2027-01-02', 'polaroid', early);
-  assert.equal(r.ok, true); assert.equal(r.points, 20); assert.equal(r.early, true);
-  const v = coupleView(s, { now: early }).dates[0];
-  assert.equal(v.solved, true); assert.equal(v.unlocked, false); assert.equal(v.stops, undefined);
-  assert.equal(points(s), 20);
-  const later = coupleView(s, { now: after }).dates[0];
-  assert.equal(later.unlocked, true); assert.equal(later.stops[0].name, 'Secret Bistro');
+test('sequence: hint after hint, and no answer counts until the last clue is out', async () => {
+  const s = seq(), D = '2027-01-02';
+  const code = new Date('2027-01-01T15:00:00Z'), almost = new Date('2027-01-02T20:59:00Z'), easy = new Date('2027-01-02T21:00:00Z');
+  for (const t of [code, after, almost]) {
+    assert.equal(coupleView(s, { now: t }).dates[0].canAnswer, false);
+    const r = await tryUnlock(s, D, 'polaroid', t);
+    assert.equal(r.ok, false); assert.equal(r.reason, 'not-open', 'the same answer for right and wrong guesses');
+    assert.equal(await useHint(s, D, t), false, 'the last clue cannot be pulled forward');
+  }
+  assert.equal(points(s), 0);
+  const v = coupleView(s, { now: easy }).dates[0];
+  assert.equal(v.canAnswer, true); assert.equal(v.hint, 'camera'); assert.equal(v.unlocked, false);
+  const r = await tryUnlock(s, D, 'polaroid', easy);
+  assert.equal(r.ok, true); assert.equal(r.points, 10); assert.equal(points(s), 10);
+  const done = coupleView(s, { now: easy }).dates[0];
+  assert.equal(done.canAnswer, false); assert.equal(done.stops[0].name, 'Secret Bistro');
 });
 
-test('sequence: buying the easy clue early in the cryptic stage drops the score to 5', async () => {
+test('sequence: a date solved early under the old rule keeps its points and opens at 7am', () => {
   const s = seq();
-  assert.equal(await useHint(s, '2027-01-02', new Date('2027-01-01T15:00:00Z')), false); // not during the code stage
-  assert.equal(await useHint(s, '2027-01-02', after), true);
-  assert.equal(coupleView(s, { now: after }).dates[0].hint, 'camera');
-  await tryUnlock(s, '2027-01-02', 'POLAROID', after);
-  assert.equal(points(s), 5);
+  s.progress.unlocked['2027-01-02'] = '2027-01-01T15:00:00Z'; s.progress.stage = { '2027-01-02': 'cipher' };
+  assert.equal(points(s), 20); assert.ok(coupleView(s, { now: after }).maxPoints >= 20);
+  assert.equal(coupleView(s, { now: before }).dates[0].unlocked, false);
+  assert.equal(coupleView(s, { now: after }).dates[0].unlocked, true);
+});
+
+test('one clue: the answer box comes with it', () => {
+  assert.equal(coupleView(season(), { now: before }).dates[0].canAnswer, false);
+  assert.equal(coupleView(season(), { now: after }).dates[0].canAnswer, true);
+});
+
+test('sequence reminders say when they can answer, never sooner', () => {
+  const s = seq(); const dates = reminderDates(s);
+  const at = (iso) => dueReminders(s, dates, new Date(iso)).map((r) => `${r.title} ${r.body}`).join(' ');
+  assert.match(at('2026-12-31T13:05:00Z'), /first hint/); assert.match(at('2027-01-02T00:05:00Z'), /last clue at 3pm/);
+  assert.match(at('2027-01-02T13:05:00Z'), /can answer when the last clue lands at 3pm/); assert.match(at('2027-01-02T21:05:00Z'), /Time to answer/);
 });
 
 test('sequence: a date whose code has gone out is locked for editing', async () => {
@@ -716,4 +733,66 @@ test('family puzzles leave out kisses, dates and wine', async () => {
     assert.ok(words.length);
     for (const w of ['KISS', 'DATE', 'LOVE', 'WINE', 'MOUTH']) assert.ok(!words.includes(w), w);
   }
+});
+
+// ---------- nobody gets stuck ----------
+const { giveUp, isStalled } = await import('../lib/seasons.js');
+
+test('the sealed letter can be revealed any time, for no points and without naming the place', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: before }).opened, false);
+  assert.equal((await giveUp(s, 'opener', before)).ok, true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opened, true); assert.equal(v.points, 0);
+  assert.ok(!JSON.stringify(v).includes('Secret Bistro'));
+  const waiting = season(); waiting.status = 'ready';
+  assert.equal((await giveUp(waiting, 'opener', before)).reason, 'not-live');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal((await giveUp(gift, 'opener', new Date('2027-01-01T12:00:00Z'))).reason, 'gift-sealed');
+  assert.equal(gift.progress.opened, false);
+});
+
+test('the sealed letter never opens by itself: a free clue on request, then reveal', async () => {
+  const s = season(); await store.put(s);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T00:30:00Z') }).opened, false, 'still sealed after the date starts');
+  assert.equal(coupleView(s, { now: before }).opener.clue, null, 'no clue until they ask');
+  assert.equal(await useHint(s, 'opener', before), true);
+  const v = coupleView(s, { now: before });
+  assert.equal(v.opener.clue, 'It has 7 letters, starts with M and ends with S.');
+  assert.equal(v.opened, false); assert.equal(v.points, 0); assert.ok(!JSON.stringify(v).includes('MITTENS'));
+  assert.equal((await giveUp(s, 'opener', before)).answer, 'MITTENS');
+  const gift = season(); gift.gift = { opensOn: '2027-01-02' };
+  assert.equal(await useHint(gift, 'opener', new Date('2027-01-01T12:00:00Z')), false);
+});
+
+test('a planning job cut off part-way can be started again, a running one cannot', () => {
+  const t = Date.parse('2027-01-01T12:00:00Z');
+  const s = { ...season(), status: 'drafting', createdAt: '2026-12-01T00:00:00Z', jobAt: new Date(t).toISOString() };
+  assert.equal(isStalled(s, t + 5 * 6e4), false);
+  assert.equal(isStalled(s, t + 6 * 6e4 + 1), true);
+  assert.equal(plannerView(s).stalled, false, 'jobAt is in the future of the real clock');
+  assert.equal(isStalled({ ...s, status: 'new', jobAt: undefined, createdAt: new Date(t).toISOString() }, t + 61e3), true, 'signed up, but planning never started');
+  for (const status of ['ready', 'live', 'failed']) assert.equal(isStalled({ ...s, status }, t + 864e5), false);
+});
+
+test('once every date is over, the couple page offers the town for the next one, not before', () => {
+  const s = season();
+  assert.equal(coupleView(s, { now: after }).town, undefined);
+  assert.equal(coupleView(s, { now: new Date('2027-01-03T06:00:00Z') }).town, 'Town');
+});
+
+test('the planner list says when the place really opens, and matches the couple page', async () => {
+  const { releases } = await import('../lib/scheduleText.js');
+  for (const s of [season(), seq()]) { // 6pm Chicago
+    const r = releases(plannerView(s).dates[0]).find((x) => x.key === 'place');
+    assert.equal(r.at, '2027-01-02T22:30:00.000Z', '4:30pm'); assert.equal(r.from, s.profile.clueStyle === 'sequence' ? '2027-01-02T21:00:00.000Z' : '2027-01-02T13:00:00.000Z', 'once they can solve it');
+    const at = (iso, ms) => coupleView(s, { now: new Date(Date.parse(iso) + ms) }).dates[0];
+    assert.equal(at(r.from, 1000).unlocked, false, 'not until solved');
+    assert.equal(at(r.at, -1000).unlocked, false); assert.equal(at(r.at, 0).unlocked, true);
+    s.progress.unlocked['2027-01-02'] = '2027-01-01T13:00:00Z';
+    assert.equal(at(r.from, 0).unlocked, true);
+  }
+  // An 8am start: 90 minutes before is 6:30am, but nothing opens before 7am, so it says 7am.
+  const early = scheduleFor('2027-01-02', '08:00', 'America/Chicago');
+  assert.equal(early.auto.toISOString(), early.place.toISOString());
 });

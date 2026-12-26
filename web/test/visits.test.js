@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordVisit, visitStats } from '../lib/visits.js';
+import { moveRedirects } from '../lib/site.js';
 
 const memory = () => {
   const m = new Map();
@@ -27,4 +28,18 @@ test('visits count once each, and finishing is credited to the route that visit 
   const r = Object.fromEntries(s.routes.map((x) => [x.id, [x.clicks, x.finished]]));
   assert.deepEqual(r['card-friends'], [2, 1]);
   assert.deepEqual(r.hero, [1, 0]);
+});
+
+// Moving to a new address (docs/DOMAIN-MOVE.md)
+test('nothing forwards while the site is still on its first address', () => {
+  assert.deepEqual(moveRedirects('https://mallowdates.com'), []);
+});
+
+test('after a move, public pages forward and private links never do', () => {
+  const r = moveRedirects('https://example.com');
+  assert.equal(r.find((x) => x.source === '/pricing').destination, 'https://example.com/pricing');
+  for (const x of r) {
+    assert.equal(x.has[0].value, 'mallowdates\\.com', 'only the old address forwards, so the new one cannot loop');
+    assert.doesNotMatch(x.source, /^\/(p|s|m|me|auth|cal|api|login)(\/|$)|:path|\*/);
+  }
 });

@@ -11,7 +11,7 @@ const day = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { week
 // The best next move, in plain words, from what's still open.
 function tip(breakdown, n) {
   const open = breakdown.find((b) => b.stage == null);
-  if (open) return `Crack ${day(open.date)}’s clue early: the coded message is worth the most.`;
+  if (open) return `Solve ${day(open.date)}’s clue when the answer box opens.`;
   const ch = breakdown.find((b) => b.challengesDone < b.challengesTotal);
   if (ch) return `Finish the challenges from ${day(ch.date)} (${ch.challengesTotal - ch.challengesDone} left).`;
   return `Every ${n.one} is done. Mallow is proud.`;

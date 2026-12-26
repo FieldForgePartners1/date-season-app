@@ -63,7 +63,7 @@ export function lockedReason(season, date, now = new Date()) {
   const win = season.shortlist?.dates?.find((x) => x.date === date);
   if (!win) return null;
   const t = scheduleFor(date, win.start, season.profile.timezone);
-  if (now >= t.riddle) return 'Its clue is already open, so it is locked.';
+  if (now >= (season.profile.clueStyle === 'sequence' ? t.riddle : t.clue)) return 'Its clue is already open, so it is locked.';
   if (season.profile.clueStyle === 'sequence' && now >= t.code) return 'Its coded message has already gone out, so it is locked.';
   return null;
 }

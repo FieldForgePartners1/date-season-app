@@ -1,20 +1,23 @@
 // The one clue-release schedule. Every time a couple sees, every reminder, every label and Mallow's
 // own answers come from here, so they can never disagree. All times are local to the date's town.
 //
-// Three clues (sequence):
-//   code    7am, two days before                      20 pts
-//   riddle  7am on the day                            10 pts
-//   easy    3 hours before the start                   5 pts
-// One clue (single): the riddle at 7am on the day.
+// Three clues (sequence), hint after hint. The answer box opens with the last one, never before:
+//   code    7am, two days before
+//   riddle  7am on the day
+//   easy    3 hours before the start: now they can answer
+// One clue (single): the riddle at 7am on the day, with the answer box.
 //
-// Morning dates (starting before noon) would put the easy clue at or before the riddle (a 10am date's
-// "3 hours before" is 7am), or the start before the place unlocks. So for them: the riddle arrives at 7pm the evening before, the easy clue one hour
-// before the start, and the place unlocks at 7am or one hour before the start, whichever is earlier.
-// Solving early banks points but never reveals the place before its unlock time.
+// Dates that start before noon have no room for that on the day, so everything moves to the day before:
+// the riddle at 7am, the easy clue (or the one clue) at 7pm.
+// The place opens once the clue is solved, from 7am on the day or one hour before the start, whichever is
+// earlier. Unsolved, it opens by itself 90 minutes before the start (never before that unlock time).
 import { offsetFor } from '@date-season/engine/tz';
 
 export const MORNING_BEFORE = 12 * 60; // minutes after midnight
-export const STAGE_POINTS = { cipher: 20, cryptic: 10, easy: 5 };
+const AUTO_REVEAL_MIN = 90;
+// Every solve is worth the same now that answers wait for the last clue. The first two are for dates solved
+// before that rule, which keep what they earned.
+export const STAGE_POINTS = { cipher: 20, cryptic: 10, easy: 10 };
 
 export const localAt = (isoDate, hhmm, tz) => {
   const off = tz ? offsetFor(tz, isoDate) : 0;
@@ -32,14 +35,17 @@ export function scheduleFor(isoDate, start, tz) {
   const s = mins(start);
   const morning = s < MORNING_BEFORE;
   const sevenAm = localAt(isoDate, '07:00', tz);
-  const easy = localAt(isoDate, hhmm(Math.max(0, s - (morning ? 60 : 180))), tz);
+  const eve = shiftDays(isoDate, -1), hourBefore = localAt(isoDate, hhmm(Math.max(0, s - 60)), tz);
+  const place = hourBefore < sevenAm ? hourBefore : sevenAm, startAt = localAt(isoDate, start, tz);
   return {
     morning,
     code: localAt(shiftDays(isoDate, -2), '07:00', tz),
-    riddle: morning ? localAt(shiftDays(isoDate, -1), '19:00', tz) : sevenAm,
-    easy,
-    place: morning && easy < sevenAm ? easy : sevenAm,
-    start: localAt(isoDate, start, tz),
+    riddle: morning ? localAt(eve, '07:00', tz) : sevenAm,
+    easy: morning ? localAt(eve, '19:00', tz) : localAt(isoDate, hhmm(s - 180), tz),
+    clue: morning ? localAt(eve, '19:00', tz) : sevenAm, // the only clue, when there is one
+    place,
+    auto: new Date(Math.max(place, startAt - AUTO_REVEAL_MIN * 6e4)),
+    start: startAt,
   };
 }
 
