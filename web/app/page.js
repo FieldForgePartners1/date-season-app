@@ -14,7 +14,7 @@ import Moments from '../components/Moments';
 import Carousel from '../components/Carousel';
 import { approvedQuotes } from '../lib/quotes';
 import { TESTIMONIALS } from '../data/testimonials';
-import HeroEnvelope from '../components/HeroEnvelope';
+import HeroDates from '../components/HeroDates';
 import QuoteCarousel from '../components/QuoteCarousel';
 import SiteFooter from '../components/SiteFooter';
 import { PHOTOS } from '../data/photos';
@@ -25,7 +25,7 @@ const SAYS = [
   'Tired of “what do you want to do?” Give me your free days.',
   'I find real places near you, open when you’ll be there.',
   'Each date hides behind a clue. Solve it on the day.',
-  'Try the sealed date on this page. Go on.',
+  'One of the dates on this page is sealed. Have a guess.',
 ];
 
 const STEPS = [
@@ -33,6 +33,14 @@ const STEPS = [
   ['Mallow plans the best 2', 'Real places, open and close by.'],
   ['Solve the clue on the day', 'Each date stays a surprise.'],
   ['It gets better', 'Say “more of this” and next month leans your way.'],
+];
+
+// The strip under the hero. Each line is an approved claim in docs/BUYER-INTELLIGENCE.md or a step above.
+const PERKS = [
+  ['Real places near you', 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
+  ['On both your calendars', 'M5 6h14v14H5zM5 10.5h14M9 3.5V8M15 3.5V8'],
+  ['You choose how romantic', 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z'],
+  ['A clue for every date', 'M12 3.5l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'],
 ];
 
 export const metadata = { robots: { index: true, follow: true } };
@@ -55,24 +63,24 @@ export default async function Home({ searchParams }) {
       </header>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 
-      <section className="hero">
+      <section className="hero-dates">
+        <div className="row hero-chat">
+          <Mascot interactive theme="valentines" />
+          <ChatSpeech lines={SAYS} />
+        </div>
         <div>
-          <div className="row" style={{ alignItems: 'flex-end', gap: 14, marginBottom: 28, flexWrap: 'nowrap' }}>
-            <Mascot interactive theme="valentines" />
-            <ChatSpeech lines={SAYS} />
-          </div>
           <h1>Dates, <em>planned for you.</em></h1>
           <p className="lede">One night or a whole month. Mallow plans it from real places near you, and hides where you’re going behind a clue.</p>
-          <div className="hero-cta">
-            <Link className="btn" href="/start?dates=1" data-track="hero">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
-            <Link className="btn ghost" href="/meet" data-track="hero-spot">Let Mallow pick a spot for us</Link>
-            <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
-          </div>
         </div>
-
-        <div className="stage">
-          <HeroEnvelope />
+        <HeroDates />
+        <div className="hero-cta">
+          <Link className="btn" href="/start?dates=1" data-track="hero">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
+          <Link className="btn ghost" href="/meet" data-track="hero-spot">Let Mallow pick a spot for us</Link>
+          <span className="small"><span className="pilot-offer">Free during the pilot · No card required</span><br /><span className="muted">About 3 minutes. No account needed.</span></span>
         </div>
+        <ul className="perks">
+          {PERKS.map(([t, d]) => <li key={t}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{t}</li>)}
+        </ul>
       </section>
 
       <Reasons />

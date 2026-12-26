@@ -1101,3 +1101,69 @@ h1 { line-height: 1.06; }
 .visits { border-collapse: collapse; width: 100%; }
 .visits th, .visits td { text-align: left; font-weight: 400; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
 .visits thead th { font-weight: 600; }
+
+/* Home hero: example dates. One wide open card and three narrow ones; on a phone, equal cards you swipe. */
+.hero-dates { display: grid; gap: 22px; padding: 8px 0 24px; }
+.hero-dates > * { min-width: 0; }
+.hero-dates .lede { margin-bottom: 0; max-width: 62ch; }
+.hero-dates .hero-cta { margin-top: 0; }
+.hero-chat { flex-wrap: nowrap; align-items: flex-end; gap: 14px; }
+/* Wide screens: Mallow talks beside the headline, and short laptops get shorter cards, so the button stays in view. */
+@media (min-width: 960px) {
+  .hero-dates { grid-template-columns: minmax(0, 1fr) 400px; column-gap: 40px; align-items: center; }
+  .hero-dates > * { grid-column: 1 / -1; }
+  .hero-dates > .hero-chat { grid-area: 1 / 2; }
+  .hero-dates > .hero-chat + div { grid-area: 1 / 1; }
+}
+@media (min-width: 960px) and (max-height: 820px) { .hero-dates { gap: 14px 40px; } .hero-dates .hd-card { height: 230px; } }
+.hd-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.hd-top .eyebrow { margin: 0; }
+.hd-nav { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.hd-nav button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.hd-nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.hd-row { --gap: 14px; list-style: none; margin: 0 -6px; padding: 6px; display: flex; gap: var(--gap); overflow-x: auto; scrollbar-width: none; }
+.hd-row::-webkit-scrollbar { display: none; }
+.hd-card { position: relative; flex: 0 0 calc((60% - 3 * var(--gap)) / 3); height: 280px; border-radius: 20px; overflow: hidden; background: #2B1A22; color: #fff; transition: flex-basis .45s var(--ease), box-shadow .3s; }
+.hd-card[data-on] { flex-basis: 40%; box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--accent); }
+.hd-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hd-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(20,8,14,.88), rgba(20,8,14,.5) 48%, rgba(20,8,14,.08) 80%); pointer-events: none; }
+.hd-card[data-sealed] { background: radial-gradient(circle at 70% 20%, #8A2C4D, #3A1020 70%); }
+.hd-card[data-sealed]::after { display: none; }
+.hd-q { position: absolute; right: 18px; top: -6px; font-size: 8.5rem; line-height: 1; opacity: .22; }
+.hd-open { position: absolute; inset: 0; z-index: 2; width: 100%; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.hd-open:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.hd-card[data-on] .hd-open { pointer-events: none; }
+.hd-body { position: absolute; inset: auto 0 0 0; z-index: 1; display: grid; justify-items: start; gap: 6px; padding: 16px; }
+.hd-card[data-on] .hd-body { z-index: 3; padding: 20px 20px 34px; }
+.hd-when { position: absolute; left: 14px; top: 14px; z-index: 1; padding: 4px 11px; border-radius: 99px; background: #fff; color: #2B1A22; font-size: .8rem; font-weight: 700; }
+.hd-card[data-on] .hd-when { background: #B3305A; color: #fff; }
+.hd-title { font-size: 1.15rem; font-weight: 600; line-height: 1.2; }
+.hd-card[data-on] .hd-title { font-size: 1.6rem; }
+.hd-more { display: none; font-size: .95rem; line-height: 1.4; }
+.hd-card[data-on] .hd-more { display: block; }
+.hd-more p { margin: 0; }
+.hd-where { margin-top: 4px !important; color: rgba(255,255,255,.85); font-size: .85rem; }
+.hd-tell { margin-top: 2px; padding: 4px 0; border: 0; background: none; color: #fff; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hd-tell:focus-visible, .hd-credit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hd-credit { display: none; position: absolute; right: 14px; bottom: 8px; z-index: 3; color: rgba(255,255,255,.8); font-size: .7rem; text-decoration: none; }
+.hd-card[data-on] .hd-credit { display: block; }
+.perks { list-style: none; margin: 6px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px 20px; font-size: .92rem; font-weight: 600; }
+.perks li { display: flex; align-items: center; gap: 9px; }
+.perks svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 759px) {
+  .hero-dates { gap: 16px; }
+  /* The main button sits above the cards here, so it is on the first screen; the rest stays under them. */
+  .hero-dates .hero-cta { display: contents; }
+  .hero-dates .hero-cta > .btn:first-child { order: 1; }
+  .hd { order: 2; }
+  .hero-dates .hero-cta > :not(:first-child), .perks { order: 3; }
+  .hd-row { --gap: 12px; scroll-snap-type: x mandatory; scroll-padding-left: 6px; }
+  .hd-card, .hd-card[data-on] { flex-basis: 86%; height: 232px; scroll-snap-align: start; box-shadow: none; }
+  .hd-open { display: none; }
+  .hd-body, .hd-card[data-on] .hd-body { z-index: 3; padding: 16px 16px 30px; }
+  .hd-when { background: #B3305A; color: #fff; }
+  .hd-title, .hd-card[data-on] .hd-title { font-size: 1.4rem; }
+  .hd-more, .hd-credit { display: block; }
+  .perks { grid-template-columns: 1fr 1fr; font-size: .85rem; }
+}
+@media (prefers-reduced-motion: reduce) { .hd-card { transition: none; } }
