@@ -1,12 +1,15 @@
 'use client';
-// The few preferences each person shares for "Pick a spot for us". Same fields for both people;
-// what one person enters is never shown to the other.
+// The preferences for "Pick a spot for us". The person who starts says where to meet, how far from there
+// and the budget; `guest` (the person they invite) isn't asked those again. `twoAreas` is for links made
+// before that, where each person gave their own town and budget in private.
 import { useEffect, useState } from 'react';
 import { holidayOn, holidayNote } from '../lib/holidays';
 
 export const LIKES = [['coffee', 'Coffee or tea'], ['sweet', 'Something sweet'], ['food', 'Casual food'], ['drinks', 'Drinks']];
 export const TRAVEL = [10, 15, 20, 30, 45];
 export const BUDGETS = [15, 25, 40, 60, 100];
+
+export const dollars = (n) => `$${n}${n === 100 ? '+' : ''}`;
 
 export const whenText = (date, time) => {
   if (!date || !time) return '';
@@ -82,15 +85,14 @@ function AreaField({ id, label, value, onChange, hint, ...input }) {
   );
 }
 
-export function PrefsFields({ v, set, askName = true, solo = false }) {
+export function PrefsFields({ v, set, askName = true, solo = false, guest = false, twoAreas = false }) {
   const toggle = (k) => set({ likes: v.likes.includes(k) ? v.likes.filter((x) => x !== k) : [...v.likes, k] });
   return (
     <>
       {solo && askName && (
-        <div className="grid2">
-          <div><label htmlFor="m-their">Their first name <span className="muted small">(optional)</span></label>
-            <input id="m-their" value={v.theirName ?? ''} maxLength={30} autoComplete="off" onChange={(e) => set({ theirName: e.target.value })} /></div>
-          <AreaField id="m-theirarea" label={<>Where they’re coming from <span className="muted small">(optional)</span></>} value={v.theirArea} onChange={(theirArea) => set({ theirArea })} hint="Keeps the trip fair." autoComplete="off" />
+        <div className="field">
+          <label htmlFor="m-their">Their first name <span className="muted small">(optional)</span></label>
+          <input id="m-their" value={v.theirName ?? ''} maxLength={30} autoComplete="off" onChange={(e) => set({ theirName: e.target.value })} />
         </div>
       )}
       {askName && !solo && (
@@ -99,10 +101,14 @@ export function PrefsFields({ v, set, askName = true, solo = false }) {
           <input id="m-name" value={v.name} maxLength={30} autoComplete="given-name" onChange={(e) => set({ name: e.target.value })} placeholder="So they know it’s you" />
         </div>
       )}
-      <AreaField id="m-area" label="Where you’ll be coming from" value={v.area} onChange={(area) => set({ area })} hint={solo ? 'No street address needed.' : 'No street address needed. They never see it.'} required autoComplete="postal-code" />
-      <Chips label="Most I’ll travel" options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
-      <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={(n) => `$${n}${n === 100 ? '+' : ''}`} />
-      {!solo && <p className="small muted" style={{ margin: '4px 0 0' }}>Private too. Mallow only tells you both a place fits.</p>}
+      {!guest && (
+        <>
+          <AreaField id="m-area" label={twoAreas ? 'Where you’ll be coming from' : 'Where you want to meet'} value={v.area} onChange={(area) => set({ area })} hint={solo ? 'No street address needed.' : twoAreas ? 'No street address needed. They never see it.' : 'No street address needed.'} required autoComplete={twoAreas ? 'postal-code' : 'off'} />
+          <Chips label={twoAreas ? 'Most I’ll travel' : 'How far from there is fine'} options={TRAVEL} value={v.travel} onChange={(travel) => set({ travel })} fmt={(n) => `${n} min`} />
+          <Chips label="Comfortable spend, per person" options={BUDGETS} value={v.budget} onChange={(budget) => set({ budget })} fmt={dollars} />
+          {!solo && <p className="small muted" style={{ margin: '4px 0 0' }}>{twoAreas ? 'Private too. Mallow only tells you both a place fits.' : 'They’ll see this area and budget, so they won’t be asked again.'}</p>}
+        </>
+      )}
       <div className="field">
         <span className="lbl" id="l-likes">In the mood for <span className="muted small">(optional)</span></span>
         <div className="chips" aria-labelledby="l-likes">

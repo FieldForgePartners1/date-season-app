@@ -1,9 +1,11 @@
 // "Pick a spot for us": two people who already plan to meet each share a few preferences on a
 // private link, then Mallow picks one public place that fits both. Person "a" started the link,
-// "b" was invited. Each person's area, travel limit and budget stay private: views only ever
-// carry the viewer's own inputs, and the pick card says "fits both budgets", never a number.
+// "b" was invited. Person a says where to meet, how far from there is fine, and the budget. b sees those
+// and is never asked again (`oneArea`): b only adds a time and what they're in the mood for.
+// Links made before that (no `oneArea`) have two home areas and two budgets, which were promised to stay
+// private: b is still asked, and views only ever carry the viewer's own inputs.
 // Solo ("keep it to myself"): person "a" gets the pick straight away and suggests it as their own idea.
-// There is no second link; person "b" is a stand-in with a's preferences (and b's town, if a knows it).
+// There is no second link; person "b" is a stand-in with a's preferences (and b's town, on older links).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { geocode, needsState } from '@date-season/engine';
 import { searchListings, searchMaps } from '@date-season/engine/dfs';
@@ -62,7 +64,7 @@ const round5 = (m) => Math.max(5, Math.round(m / 5) * 5);
 async function readPrefs(input, { geocodeImpl = geocode } = {}) {
   const area = clip(input.area, 60);
   if (!area || /\d+\s+\w+\s+(st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|ct|way)\b/i.test(area)) {
-    return { error: area ? 'Just a city and state, or a ZIP code. No street address needed.' : 'Where are you coming from? A city and state, or a ZIP code.' };
+    return { error: area ? 'Just a city and state, or a ZIP code. No street address needed.' : 'Add a city and state, or a ZIP code.' };
   }
   if (needsState(area)) return { error: `Which state is “${area}” in? Add it, like “Spring, TX”, or use a ZIP code.` };
   const place = await geocodeImpl(area).catch(() => null);
@@ -71,16 +73,23 @@ async function readPrefs(input, { geocodeImpl = geocode } = {}) {
   const budget = Number(input.budget);
   if (!TRAVEL.includes(travel)) return { error: 'Pick how far you’re happy to travel.' };
   if (!BUDGETS.includes(budget)) return { error: 'Pick what you’re comfortable spending.' };
-  const likes = [...new Set((input.likes ?? []).filter((k) => KINDS[k]))];
   return {
     prefs: {
-      name: clip(input.name, 30) || null,
       area: { label: place.label, lat: place.lat, lng: place.lng, typed: area },
       tz: place.timezone, areaType: place.areaType,
-      travel, budget, likes, noBars: !!input.noBars, at: new Date().toISOString(),
+      travel, budget, ...readTaste(input),
     },
   };
 }
+
+// The part that is each person's own on every link.
+const readTaste = (input) => ({
+  name: clip(input.name, 30) || null,
+  likes: [...new Set((input.likes ?? []).filter((k) => KINDS[k]))],
+  noBars: !!input.noBars, at: new Date().toISOString(),
+});
+// On a one-area link the invited person takes the place, distance and budget from the person who asked.
+const joinArea = (a, taste) => ({ ...a, name: taste.name, likes: taste.likes, noBars: taste.noBars, at: taste.at, shared: true });
 
 function readTime(t, tz, now = new Date()) {
   if (!ISO_DAY.test(t?.date ?? '') || !HHMM.test(t?.time ?? '')) return { error: 'Pick a day and a time.' };
@@ -173,8 +182,8 @@ export function choose(pool, a, b, time, { exclude = [], after = null, now = new
   const why = [
     `${v.rating.toFixed(1)}★ from ${v.votes.toLocaleString('en-US')} reviews`,
     close ? `open until ${fmtMin(close % 1440)} that ${start >= 17 * 60 ? 'night' : 'day'}` : 'open the whole time you’ll be there',
-    (!solo || b.townKnown) && Math.abs(ta - tb) <= 6 ? 'about the same trip for both of you' : null,
-    priced && (solo ? 'it fits your budget' : 'it fits both budgets'),
+    !b.shared && (!solo || b.townKnown) && Math.abs(ta - tb) <= 6 ? 'about the same trip for both of you' : null,
+    priced && (solo ? 'it fits your budget' : b.shared ? 'it fits the budget' : 'it fits both budgets'),
   ].filter(Boolean);
   if (why.length > 1) why.push(`and ${why.pop()}`);
   const checks = [];
@@ -314,7 +323,7 @@ async function runPick(m, deps, { after = null } = {}) {
     const more = await poolFor(m, deps, { wide: true }).catch((e) => { console.error('wide search failed', e?.message); return {}; });
     if (more.pool) got = choose(more.pool, m.people.a, m.people.b, m.time, { exclude: m.seen, after });
   }
-  if (got.none) { m.none = m.seen.length && got.none === 'empty' ? 'seen' : got.none; return; }
+  if (got.none) { m.none = got.none === 'empty' && m.pool.venues.some((v) => m.seen.includes(v.id)) ? 'seen' : got.none; return; }
   m.round += 1;
   m.pick = { ...got.pick, round: m.round, at: new Date().toISOString() };
   m.seen.push(got.pick.venue.id);
@@ -378,6 +387,7 @@ export async function createMeet(input, deps = {}) {
     id: randomUUID(), createdAt: new Date().toISOString(), tz: got.prefs.tz,
     tokens: { a: token(), b: token() },
     ...(solo ? { solo: true } : {}),
+    ...(input.oneArea === true ? { oneArea: true } : {}),
     people: { a: got.prefs, b: them.b },
     time: { ...t, by: 'a', agreed: solo },
     round: 0, seen: [], pick: null, none: null, accept: { a: false, b: false },
@@ -408,6 +418,8 @@ export function meetView(m, role, now = new Date()) {
   return {
     role, solo: !!m.solo, stage: stage(m, now), tz: m.tz,
     me: ownPrefs(m.people[role]),
+    oneArea: !!m.oneArea,
+    plan: m.oneArea ? { area: m.people.a.area.label, travel: m.people.a.travel, budget: m.people.a.budget } : null, // both see it
     them: { name: m.people[them]?.name ?? null, joined: !!m.people[them] },
     time: { date: m.time.date, time: m.time.time, agreed: m.time.agreed, mine: m.time.by === role, from: m.time.from ?? null, until: m.time.until ?? null, starts: m.time.until && !m.time.agreed ? startsIn(m.time) : null },
     pick: p && {
@@ -448,7 +460,8 @@ export async function meetAction(m, role, input, deps = {}) {
   }
   if (act === 'prefs') {
     if (stage(m) === 'confirmed' || stage(m) === 'after') return { error: 'You’re both set. To change it, ask for another spot first.' };
-    const got = await readPrefs(input, deps);
+    const guest = m.oneArea && me === 'b';
+    const got = guest ? { prefs: joinArea(m.people.a, readTaste(input)) } : await readPrefs(input, deps);
     if (got.error) return { error: got.error };
     const first = !m.people[me];
     // Check the time before saving anything, so a refused try can simply be sent again.
@@ -467,6 +480,7 @@ export async function meetAction(m, role, input, deps = {}) {
       } else nextTime = { ...m.time, agreed: true };
     }
     m.people[me] = got.prefs;
+    if (m.oneArea && !m.solo && me === 'a' && m.people.b) m.people.b = joinArea(got.prefs, m.people.b);
     if (m.solo) { const { name, area, townKnown } = m.people.b; m.people.b = { ...got.prefs, name, area: townKnown ? area : got.prefs.area, standIn: true, townKnown }; }
     if (nextTime) { await track(m, 'prefs'); m.time = nextTime; }
     if (ready(m)) await runPick(m, deps);

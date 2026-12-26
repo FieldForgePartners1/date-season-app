@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import useCopy from './useCopy';
 import MeetFun from './MeetFun';
-import { PrefsFields, usePrefs, whenText, windowText, clock, post, HolidayLine } from './MeetForm';
+import { PrefsFields, usePrefs, whenText, windowText, clock, dollars, post, HolidayLine } from './MeetForm';
 
 const money = ([lo, hi]) => `$${lo}–${hi}`;
 
@@ -115,7 +115,8 @@ function Invited({ v, act, busy, err }) {
       <div className="stack" style={{ gap: 4 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>{v.them.name ? `${v.them.name} wants` : 'They want'} to meet</p>
         <h1 style={{ margin: 0 }}>{win ? windowText(v.time.date, v.time.from, v.time.until) : whenText(v.time.date, v.time.time)}</h1>
-        <p className="muted" style={{ margin: 0 }}>{win ? 'Pick a start time in their window, add what works for you, and Mallow picks a place for you both.' : 'Add what works for you and Mallow picks a place for you both.'}</p>
+        <p className="muted" style={{ margin: 0 }}>{win ? 'Pick a start time, ' : ''}{v.oneArea ? (win ? 'say' : 'Say') + ' what you’re in the mood for' : (win ? 'add' : 'Add') + ' what works for you'}{win ? ',' : ''} and Mallow picks a place for you both.</p>
+        {v.plan && <p style={{ margin: 0 }}>Within {v.plan.travel} minutes of <strong>{v.plan.area}</strong>, up to {dollars(v.plan.budget)} each.</p>}
         <HolidayLine date={timeOk ? v.time.date : counter.date} />
       </div>
       <div className="field">
@@ -132,10 +133,10 @@ function Invited({ v, act, busy, err }) {
           </div>
         )}
       </div>
-      <PrefsFields v={p} set={set} />
+      <PrefsFields v={p} set={set} guest={v.oneArea} twoAreas={!v.oneArea} />
       {err && <p className="pill bad" role="alert" style={{ display: 'block' }}>{err}</p>}
       <button className="btn" disabled={busy || (timeOk && !start)}>{busy ? 'Finding a spot…' : timeOk ? (start ? `Meet at ${clock(start)}: pick our spot` : 'Pick a start time first') : 'Send my time'} <span className="arrow" aria-hidden="true">→</span></button>
-      <p className="small muted" style={{ margin: 0 }}>No account. Your area and budget stay private.</p>
+      <p className="small muted" style={{ margin: 0 }}>{v.oneArea ? 'No account needed.' : 'No account. Your area and budget stay private.'}</p>
     </form>
   );
 }
@@ -190,7 +191,8 @@ function Card({ v, children }) {
       <dl className="meet-facts">
         <dt>When</dt><dd>{whenText(v.time.date, v.time.time)} · until about {v.ends}</dd>
         <dt>Spend</dt><dd>About {money(p.est)} per person</dd>
-        <dt>Your trip</dt><dd>About {p.minutes} min by car{p.theirMinutes != null ? `. Theirs: about ${p.theirMinutes}` : ''}</dd>
+        {v.plan ? <><dt>Distance</dt><dd>About {p.minutes} min by car from {v.plan.area}</dd></>
+          : <><dt>Your trip</dt><dd>About {p.minutes} min by car{p.theirMinutes != null ? `. Theirs: about ${p.theirMinutes}` : ''}</dd></>}
         <dt>Hours</dt><dd>{p.venue.hoursThatDay}</dd>
       </dl>
       <p style={{ margin: 0 }}>{p.why}</p>
@@ -280,7 +282,7 @@ function Longer({ v, act, busy }) {
   if (!L) return (
     <div className="meet-longer stack">
       <p style={{ margin: 0 }}><strong>Going well? Make it a longer date.</strong> <span className="pill">+${v.prices.longer} · free in the pilot</span></p>
-      <p className="small muted" style={{ margin: 0 }}>Mallow adds up to two more stops near {v.pick.venue.name}, each open after you finish, {v.solo ? 'inside your budget. Handy to have in your pocket.' : <>inside both budgets. {v.them.name ? `${v.them.name} has` : 'They have'} to say yes too.</>}</p>
+      <p className="small muted" style={{ margin: 0 }}>Mallow adds up to two more stops near {v.pick.venue.name}, each open after you finish, {v.solo ? 'inside your budget. Handy to have in your pocket.' : <>inside {v.oneArea ? 'the budget' : 'both budgets'}. {v.them.name ? `${v.them.name} has` : 'They have'} to say yes too.</>}</p>
       <button type="button" className="btn small ghost" disabled={busy} onClick={() => act({ action: 'longer' })}>Plan more stops</button>
     </div>
   );
@@ -368,10 +370,19 @@ function NoneStep({ v, act, busy }) {
     kinds: 'Nothing matches what you’re in the mood for.',
     empty: 'Mallow couldn’t find places nearby.',
   }[v.none];
+  const oneWhy = v.plan && {
+    travel: `Nothing good is within ${v.plan.travel} minutes of ${v.plan.area}.`,
+    budget: `The good places near ${v.plan.area} cost more than ${dollars(v.plan.budget)} each.`,
+    empty: `Mallow couldn’t find places near ${v.plan.area}.`,
+  }[v.none];
+  const next = v.solo ? 'Loosen your preferences below, or start again with another time.'
+    : !v.oneArea ? 'Either of you can loosen your own preferences below. Neither of you sees the other’s.'
+      : v.role === 'a' ? 'Change the place, distance or budget below.'
+        : `Change what you’re in the mood for below, or ask ${v.them.name ?? 'them'} to change the place or budget.`;
   return (
     <section className="card stack">
       <h1 style={{ margin: 0 }}>{v.prev ? 'No other spot fits' : 'No spot fits yet'}</h1>
-      <p style={{ margin: 0 }}>{(v.solo && soloWhy) || why} {v.none === 'busy' ? 'Try again in a bit.' : v.prev ? 'Go back to the last one, or loosen your preferences below for more to choose from.' : v.solo ? 'Loosen your preferences below, or start again with another time.' : 'Either of you can loosen your own preferences below. Neither of you sees the other’s.'}</p>
+      <p style={{ margin: 0 }}>{oneWhy || (v.solo && soloWhy) || why} {v.none === 'busy' ? 'Try again in a bit.' : v.prev ? 'Go back to the last one, or loosen your preferences below for more to choose from.' : next}</p>
       {v.prev && <button className="btn" disabled={busy} onClick={() => act({ action: 'back' })}>Go back to {v.prev.name}</button>}
       {(v.none === 'seen' || v.none === 'busy') && <button className="btn ghost" disabled={busy} onClick={() => act({ action: 'retry' })}>{v.none === 'seen' ? 'Show the earlier picks again' : 'Try again'}</button>}
     </section>
@@ -382,9 +393,9 @@ function EditMine({ v, act, busy, open }) {
   const [p, set] = usePrefs({ ...v.me, name: v.me?.name ?? '' });
   return (
     <details className="card" open={open}>
-      <summary><strong>Change my preferences</strong> {!v.solo && <span className="small muted">only you see these</span>}</summary>
+      <summary><strong>Change my preferences</strong> {!v.solo && !v.oneArea && <span className="small muted">only you see these</span>}</summary>
       <form className="stack" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); act({ action: 'prefs', ...p }); }}>
-        <PrefsFields v={p} set={set} askName={false} solo={v.solo} />
+        <PrefsFields v={p} set={set} askName={false} solo={v.solo} guest={v.oneArea && v.role === 'b'} twoAreas={!v.oneArea} />
         <button className="btn" disabled={busy}>{busy ? 'Finding a spot…' : 'Save and pick again'}</button>
       </form>
     </details>
@@ -406,7 +417,7 @@ export default function MeetClient({ token, initial, origin, fresh, mailOn }) {
           <section className="stack" style={{ gap: 4 }}>
             <p className="eyebrow accent" style={{ margin: 0 }}>{fresh ? 'Your link is ready' : 'Pick a spot for us'}</p>
             <h1 style={{ margin: 0 }}>{fresh ? 'Send them your link' : 'Waiting for their preferences'}</h1>
-            <p className="muted" style={{ margin: 0 }}>For {v.time.starts ? windowText(v.time.date, v.time.from, v.time.until) : whenText(v.time.date, v.time.time)}. They pick a start time, add what works for them, and Mallow picks one spot for you both.</p>
+            <p className="muted" style={{ margin: 0 }}>For {v.time.starts ? windowText(v.time.date, v.time.from, v.time.until) : whenText(v.time.date, v.time.time)}. They pick a start time, say what they’re in the mood for, and Mallow picks one spot for you both.</p>
           </section>
           <Share v={v} origin={origin} fresh={fresh} />
         </>

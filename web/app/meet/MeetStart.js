@@ -27,7 +27,7 @@ export default function MeetStart() {
       return;
     }
     setBusy(true); setErr('');
-    const j = await post('/api/meet', solo ? { ...v, solo: true, until: undefined } : v);
+    const j = await post('/api/meet', { ...v, oneArea: true, ...(solo ? { solo: true, until: undefined } : {}) });
     if (j.token) {
       count('spot');
       try { localStorage.setItem('mallow-meet', j.token); } catch {}
@@ -42,7 +42,7 @@ export default function MeetStart() {
         <span className="lbl" id="l-solo">Who sees Mallow?</span>
         <div className="grid2" role="group" aria-labelledby="l-solo">
           <button type="button" className="choice" aria-pressed={solo === true} onClick={() => choose(true)}><strong>Just me</strong><span className="muted small">Get a spot now and suggest it yourself. They never see Mallow.</span></button>
-          <button type="button" className="choice" aria-pressed={solo === false} onClick={() => choose(false)}><strong>Both of us</strong><span className="muted small">Send a link. You each add what works, and Mallow picks for you both.</span></button>
+          <button type="button" className="choice" aria-pressed={solo === false} onClick={() => choose(false)}><strong>Both of us</strong><span className="muted small">Send a link. They pick a time and what they’re in the mood for.</span></button>
         </div>
         {unchosen && <p className="pill bad" role="alert" style={{ display: 'block', margin: '8px 0 0' }}>First, choose who sees Mallow.</p>}
       </div>
@@ -67,7 +67,7 @@ export default function MeetStart() {
       <PrefsFields v={v} set={set} solo={!!solo} />
       {err && <p className="pill bad" role="alert" style={{ display: 'block' }}>{err}</p>}
       <button className="btn" disabled={busy}>{solo ? (busy ? 'Finding a spot…' : 'Find a spot') : busy ? 'Making your link…' : solo === false ? 'Get our link' : 'Pick a spot'} <span className="arrow" aria-hidden="true">→</span></button>
-      {solo !== null && <p className="small muted" style={{ margin: 0 }}>{solo ? 'Next you’ll see one spot, and a message you can send as your own.' : 'Next you’ll send them a link. Mallow picks once they add what works for them.'}</p>}
+      {solo !== null && <p className="small muted" style={{ margin: 0 }}>{solo ? 'Next you’ll see one spot, and a message you can send as your own.' : 'Next you’ll send them a link. Mallow picks once they answer.'}</p>}
     </form>
   );
 }
