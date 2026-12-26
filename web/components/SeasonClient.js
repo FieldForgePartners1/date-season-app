@@ -173,7 +173,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="muted">{v.finale.nextSeasonTeaser}</p>
             <p className="score">{v.points} points · {rankFor(v.points, v.maxPoints).emoji} {rankFor(v.points, v.maxPoints).name}</p>
           </section>}
-          {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} n={words(v)} />}
+          {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} n={words(v)} theme={v.themeId} />}
           {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who={v.group ? "the crew" : "you two"} />}
           {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
           {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>📅 Add to my calendar</a></p>}
