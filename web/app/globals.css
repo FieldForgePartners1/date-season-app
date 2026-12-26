@@ -589,8 +589,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .me-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .me-list a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 6%, transparent); text-decoration: none; }
 .signin-link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.brand-logo { height: 62px; width: auto; display: block; }
-@media (max-width: 520px) { .brand-logo { height: 48px; } }
+.brand-logo { height: 44px; width: auto; display: block; }
+@media (max-width: 520px) { .brand-logo { height: 34px; } }
 /* Mallow roaming the "With Mallow" card */
 .with-mallow { position: relative; } /* not a stacking context: Mallow can duck behind it to peek over the top */
 .roam { position: relative; height: 104px; margin: 8px 0 0; }
@@ -834,8 +834,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .gift-folded .gift-msg { margin-top: 8px; font-size: 1rem; }
 .gift-print { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 36px; display: grid; gap: 12px; text-align: center; justify-items: center; }
 .gift-print .gift-msg { text-align: left; max-width: 46ch; }
-.gift-print-brand { margin: 0; font: 700 1.4rem/1 var(--serif); color: #2B1A22; }
-.gift-print-brand span { font-style: italic; font-weight: 500; }
+.gift-print-brand { height: 44px; width: auto; }
 .gift-qr { width: 170px; }
 .gift-qr svg { width: 100%; height: auto; display: block; }
 @media print { .no-print, .site-foot, .ask-fab { display: none !important; } body { background: #fff !important; } body::before { display: none; } .gift-print { border: 0; } }

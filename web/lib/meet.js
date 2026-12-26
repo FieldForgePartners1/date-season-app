@@ -640,6 +640,7 @@ export function meetIcs(m, role, origin) {
   const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
   const themName = m.people[other(role)]?.name;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', m.solo ? 'PRODID:-//Calendar//meet//EN' : 'PRODID:-//Mallow//meet//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    // The UID keeps the first domain for good: changing it would duplicate events already in people's calendars.
     `UID:${m.id}-${p.round}${m.solo ? '@meet' : '@mallowdates.com'}`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
     `SUMMARY:${esc(`${themName ? `Meet ${themName}` : 'Meet up'} at ${p.venue.name}`)}`,
     `LOCATION:${esc([p.venue.name, p.venue.address].filter(Boolean).join(', '))}`,

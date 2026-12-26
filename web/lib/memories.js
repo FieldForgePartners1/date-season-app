@@ -7,6 +7,7 @@ import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { store } from './store.js';
 import { notifyDeveloper } from './mail.js';
+import { SITE_URL } from './site.js';
 
 export const MAX_MEMORIES = 40;
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
@@ -109,7 +110,7 @@ export async function addFeedback(season, from, input = {}) {
   await store.flag('feedback', season.id);
   // Email the developer (toast@...) so pilot notes don't sit unread. Never blocks or fails the user.
   const f = season.feedback.at(-1);
-  const site = process.env.SITE_URL || 'https://mallowdates.com';
+  const site = SITE_URL;
   await notifyDeveloper(
     `${f.rating ? '♥'.repeat(f.rating) + ' ' : ''}${{ bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it' }[kind] ?? 'Note'} from the ${from}`,
     [`Plan: ${season.draft?.title ?? '(still planning)'} · ${season.profile?.home?.label ?? ''}`,

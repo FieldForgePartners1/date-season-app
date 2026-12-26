@@ -1,5 +1,6 @@
 import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
+import { CONTACT_EMAIL } from '../../lib/site.js';
 
 export const metadata = { title: 'Privacy · Mallow', description: 'What Mallow collects during the pilot, why, and how to delete it.', robots: { index: true } };
 
@@ -28,7 +29,7 @@ export default function Privacy() {
       <p>To find places, we send DataForSEO the point halfway between your two towns, how far to look, and the kind of place to look for. It sends back public Google Maps listings. Nothing else about either of you is sent.</p>
       <p><strong>The follow-up email.</strong> If you ask for a nudge after you meet, we keep your email address only to send one email, through Twilio SendGrid, asking how it went. We delete the address once that email is sent, once you answer “Did you meet?” yourself, or if it couldn’t go out within three days of your meet. You can remove it sooner on your page. The other person never sees it, and we never use it for anything else.</p>
       <p><strong>The survey.</strong> Your “How’s Mallow?” rating and comment are saved with the link. Comments, and ratings of 3 or lower, are also emailed to our team inbox.</p>
-      <p><strong>Deleting.</strong> A link and what each person entered stay until you ask us to delete them. Email <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a> with your link.</p>
+      <p><strong>Deleting.</strong> A link and what each person entered stay until you ask us to delete them. Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with your link.</p>
 
       <h2>Homepage visits</h2>
       <p>We count visits to the homepage, which button people press, and whether that visit ended in a plan. It’s tied to a random number that your browser forgets when you close the tab. We don’t use cookies for this, don’t save your IP address or name with it, and don’t link it to your plan.</p>
@@ -40,7 +41,7 @@ export default function Privacy() {
       <p>Plans live at private links. Anyone with a link can open it, so share it only with your partner. Plan pages are kept out of search engines.</p>
 
       <h2>Deleting</h2>
-      <p>You can delete your dates from your plan page, which removes the plan and its photos. Or email <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a> and we’ll do it for you.</p>
+      <p>You can delete your dates from your plan page, which removes the plan and its photos. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
       <SiteFooter />
     </main>
   );

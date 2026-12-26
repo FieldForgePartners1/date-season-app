@@ -1,8 +1,10 @@
 'use client';
-// Adds a small "Mallow + site address" badge to photos and videos before they upload, so anything
+// Adds a small badge (Mallow and the name or site address) to photos and videos before they upload, so anything
 // shared later carries the brand and the plan's own Mallow (in its theme costume).
 // Photos: redrawn on a canvas (max 2400px), saved as JPEG. Videos: replayed into a canvas with the
 // badge and re-recorded (needs MediaRecorder; clips over 90 seconds or unsupported phones upload as-is).
+
+import { FIRST_HOST } from '../lib/site.js';
 
 const MAX_SIDE = 2400;
 const MAX_VIDEO_SEC = 90;
@@ -40,7 +42,8 @@ function drawBadge(ctx, w, h, mascot, site, accent) {
   ctx.restore();
 }
 
-const siteName = () => process.env.NEXT_PUBLIC_SITE || (typeof window !== 'undefined' ? window.location.host.replace(/^www\./, '') : 'mallowdates.vercel.app');
+// Stamped into people's photos for good, so never the address we are leaving: just the name until there is a new one.
+const siteName = () => { const s = process.env.NEXT_PUBLIC_SITE; return s && s !== FIRST_HOST ? s : 'Mallow'; };
 
 export async function stampImage(file, { theme, palette }) {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
