@@ -1,5 +1,6 @@
 import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
+import { CONTACT_EMAIL } from '../../lib/site.js';
 
 export const metadata = { title: 'Pilot terms · Mallow', description: 'How the free Mallow pilot works.', robots: { index: true } };
 
@@ -18,7 +19,7 @@ export default function Terms() {
       <h2>Be kind with what you upload</h2>
       <p>Only upload photos you have the right to share, and nothing of people who didn’t agree to be in them.</p>
       <h2>It may change</h2>
-      <p>It’s a pilot: things will break and change. Tell us at <a href="mailto:toast@mallowdates.com">toast@mallowdates.com</a>.</p>
+      <p>It’s a pilot: things will break and change. Tell us at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</p>
       <SiteFooter />
     </main>
   );

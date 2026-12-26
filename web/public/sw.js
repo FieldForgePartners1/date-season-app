@@ -6,7 +6,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data?.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Mallow', {
-    body: d.body || 'Something new is waiting.', tag: d.tag, icon: '/icon-192.png', badge: '/icon-192.png',
+    body: d.body || 'Something new is waiting.', tag: d.tag, icon: '/icon-192.png?v=4', badge: '/icon-192.png',
     data: { url: d.url || '/' },
   }));
 });

@@ -1,6 +1,6 @@
 # Design laws
 
-The standing rules for every MallowDates page. The test is always the same: **does the person know what to do next?**
+The standing rules for every Mallow page. The test is always the same: **does the person know what to do next?**
 Looking prettier comes second. These are rules of thumb, not proof: nothing here has been measured against real users.
 
 When two rules conflict: knowing what to do next wins, then never hiding something needed for a decision, then looking simpler.

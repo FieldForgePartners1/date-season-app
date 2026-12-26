@@ -15,7 +15,7 @@ export async function generateMetadata({ params }) {
     title: 'Your plans · Mallow', robots: { index: false },
     manifest: `/p/${token}/manifest.webmanifest`, // "Add to Home Screen" opens this planner page
     appleWebApp: { capable: true, title: 'Mallow', statusBarStyle: 'default' },
-    icons: { apple: '/apple-touch-icon.png' },
+    icons: { apple: '/apple-touch-icon.png?v=4' },
   };
 }
 

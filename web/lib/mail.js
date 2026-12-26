@@ -1,10 +1,12 @@
 // Sends email through SendGrid (SENDGRID_API_KEY + MAIL_FROM, e.g. "Mallow <toast@mallowdates.com>").
 // Resend (RESEND_API_KEY + MAIL_FROM) works as a fallback. With neither, email is off and the app
 // quietly falls back to the email + 4-digit code flow.
+import { CONTACT_EMAIL } from './site.js';
+
 const sendgridOn = () => !!(process.env.SENDGRID_API_KEY && process.env.MAIL_FROM);
 const resendOn = () => !!(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
 export const mailConfigured = () => sendgridOn() || resendOn();
-export const DEV_EMAIL = () => process.env.DEV_EMAIL || 'toast@mallowdates.com';
+export const DEV_EMAIL = () => process.env.DEV_EMAIL || CONTACT_EMAIL;
 
 // "Mallow <toast@x.com>" -> { name, email }
 const parseFrom = (f) => { const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(f); return m ? { name: m[1] || undefined, email: m[2] } : { email: f.trim() }; };
