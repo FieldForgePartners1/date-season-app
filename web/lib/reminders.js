@@ -124,7 +124,7 @@ export function plannerReminders(season, notes, now = new Date()) {
     if (season.profile.mode !== 'B' && tasks) {
       const at = eveAt(d.date, tz); at.setUTCDate(at.getUTCDate() - 4); at.setUTCHours(at.getUTCHours() - 8); // 10am, 5 days before
       const key = `${d.date}:p-book`;
-      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s ${words(season.profile).one}: ${tasks} thing${tasks > 1 ? 's' : ''} to reserve`, body: `Open your planner page to see what to reserve. ${season.profile.party?.kind === 'group' ? (season.profile.family ? 'The family sees' : 'The group sees') : `${season.names?.partner || (season.profile.vibe === 'friends' ? 'Your friend' : 'Your partner')} sees`} nothing.` });
+      if (!sent[key] && now >= at && now - at <= GRACE_MS) out.push({ key, date: d.date, kind: 'book', title: `${day}'s ${words(season.profile).one}: ${tasks} thing${tasks > 1 ? 's' : ''} to reserve`, body: `Open your planner page to see what to reserve. ${season.profile.party?.kind === 'group' ? (season.profile.family ? 'The family sees' : 'The group sees') : `${season.names?.partner || (season.profile.family ? 'The family' : null) || (season.profile.vibe === 'friends' ? 'Your friend' : 'Your partner')} sees`} nothing.` });
     }
     const w = notes[d.date];
     if (w?.issue && !w.dismissed && !w.locked) {

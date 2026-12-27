@@ -132,9 +132,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
   const n = words(v.profile);
-  const other = v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
+  const onPhone = ['kids', 'little'].includes(v.profile.family?.youngest); // under 13s play on the adult's phone: one link
+  const other = onPhone ? 'the family' : v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
   const crew = v.profile.family ? 'the family' : 'the group';
-  const them = v.group ? crew.replace('the', 'The') : other.replace(/^your/, 'Your');
+  const them = (v.group ? crew : other).replace(/^(the|your) /, (m) => m[0].toUpperCase() + m.slice(1));
   const busy = BUSY.includes(v.status) && !v.stalled;
   // Nothing fits these answers, so trying the same ones again won't help: changing them is the next step.
   const noFit = /^No date could be filled/.test(v.error ?? '');
@@ -218,7 +219,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               <p className="small muted" style={{ margin: 0 }}>The calendar entries say “Our {n.one}” and list your stops, so skip this if they can see your calendar.</p>
               <div className="row"><a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a></div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
-              <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>Get a link to send them</button></p>
+              <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>{onPhone ? 'Turn the clues on' : 'Get a link to send them'}</button></p>
             </div>
           ) : v.status === 'live' ? (
             <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
@@ -228,20 +229,21 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
                 <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} next={v.guestLinks.find((x) => !sentTo.includes(x.path))?.path === g.path} onCopied={() => setSentTo((s) => [...s, g.path])} />)}</div>
                 <p className="small muted" style={{ margin: 0 }}>Your own puzzle link: <a href={coupleUrl}>open it</a> (it doesn’t show answers).</p>
               </> : <>
-              <h2>Send this to {v.surprised && !v.names.partner ? 'both of you' : other}</h2>
+              <h2>{onPhone ? 'Open this on your phone' : <>Send this to {v.surprised && !v.names.partner ? 'both of you' : other}</>}</h2>
+              {onPhone && <p className="small muted" style={{ margin: 0 }}>The kids solve the clues there with you. It doesn’t show answers. <a href={coupleUrl}>Open it here</a></p>}
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input ref={linkRef} readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => copy(coupleUrl, linkRef.current)}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
-              {(copied || copyFailed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
+              {(copied || copyFailed) && <p className="small" role="status">{copied ? onPhone ? 'Copied. Paste it into your phone’s browser.' : 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
               </>}
-              <p className="small muted" style={{ margin: 0 }}>Add to calendars. Theirs just says “somewhere secret”.</p>
+              <p className="small muted" style={{ margin: 0 }}>Add to calendars. {onPhone ? 'The family one' : 'Theirs'} just says “somewhere secret”.</p>
               <div className="row">
-                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : 'Their calendar'}</a>
+                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : onPhone ? 'Family calendar' : 'Their calendar'}</a>
                 {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a>}
               </div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
-              {v.canKeep && <p className="small" style={{ margin: 0 }}>Not sent it? <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
+              {v.canKeep && <p className="small" style={{ margin: 0 }}>{onPhone ? 'Rather skip the clues?' : 'Not sent it?'} <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
             </div>
           ) : (<>
 
@@ -253,9 +255,9 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             </div>
             {(v.kept || v.canKeep) && (
               <details className="card" style={{ marginBottom: 20 }}>
-                <summary><strong>{v.kept ? 'Only you see this plan.' : 'They get a link with clues to solve.'}</strong> <span className="small muted">Change</span></summary>
+                <summary><strong>{v.kept ? 'Only you see this plan.' : onPhone ? 'The kids solve clues on your phone.' : 'They get a link with clues to solve.'}</strong> <span className="small muted">Change</span></summary>
                 <div className="grid2" role="group" aria-label="Who sees the plan?" style={{ marginTop: 12 }}>
-                  <button type="button" className="choice" aria-pressed={!v.kept} onClick={() => v.kept && setKeep(false)}><strong>Send them a link</strong><span className="muted small">They get clues to solve. You send the link yourself.</span></button>
+                  <button type="button" className="choice" aria-pressed={!v.kept} onClick={() => v.kept && setKeep(false)}><strong>{onPhone ? 'Solve clues on my phone' : 'Send them a link'}</strong><span className="muted small">{onPhone ? 'You get one link, for your phone.' : 'They get clues to solve. You send the link yourself.'}</span></button>
                   <button type="button" className="choice" aria-pressed={v.kept} onClick={() => !v.kept && setKeep(true)}><strong>Keep it to myself</strong><span className="muted small">No link, no clues, so you can make it your own idea.</span></button>
                 </div>
               </details>
@@ -292,13 +294,13 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <h2 style={{ margin: 0 }}>How {v.group ? `${crew} is` : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
-          {!v.group && !v.kept && <GiftCard v={v} token={token} onView={setV} />}
+          {!v.group && !v.kept && !onPhone && <GiftCard v={v} token={token} onView={setV} />}
           <AboutUs v={v} token={token} onView={setV} />
           <PlanCard v={v} token={token} onView={setV} n={n} />
           {v.status === 'live' && !v.allOver && (v.kept ? v.anyOver : v.usage?.opened > 0) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <p style={{ margin: '24px 0 0' }}><button type="button" className="linkish small danger-link" onClick={() => setConfirming('delete')}>Delete these {n.many}</button></p>
           <ConfirmDialog open={confirming === 'delete'} danger title={`Delete these ${n.many}?`} action="Delete for good" onClose={() => setConfirming('')} onConfirm={removeAll}>
-            {v.kept ? `This removes every ${n.one} and its calendar entry.` : <>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}.</>} It can’t be undone.
+            {v.kept ? `This removes every ${n.one} and its calendar entry.` : <>This removes every {n.one}, clue, photo and calendar entry for {v.group || onPhone ? 'everyone' : 'both of you'}.</>} It can’t be undone.
           </ConfirmDialog>
           <ConfirmDialog open={confirming === 'keep'} title="Keep it to yourself?" action="Turn off the link" onClose={() => setConfirming('')} onConfirm={async () => { await setKeep(true); setConfirming(''); }}>
             The link stops working and nothing is sent to them. If you’ve already sent it, they’ll see “not found”.

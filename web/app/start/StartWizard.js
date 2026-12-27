@@ -9,7 +9,7 @@ import DatesStep, { localIso, PLAN_DATES, MAX_DAYS } from './DatesStep';
 import { BUDGETS, BUDGET_NOTE, FAMILY_BUDGET_NOTE, words, budgetLabel, DIFFICULTY, CLUE_STYLE, VIBE, TONE, PUZZLE } from '../../lib/labels';
 import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
-import { YOUNGEST, NO_SPEND, endsTooLate, latestEnd } from '../../../engine/src/family.js';
+import { YOUNGEST, NO_SPEND, onePhone, endsTooLate, latestEnd } from '../../../engine/src/family.js';
 import { DRAFT, ANSWERS, readDraft, readAnswers, worthKeeping } from '../../lib/draft';
 import { forget } from '../../components/Remember';
 
@@ -100,7 +100,7 @@ export default function StartWizard({ themes }) {
   const [place, setPlace] = useState(null);
   const [placeState, setPlaceState] = useState('idle');
   const [f, setF] = useState(() => ({
-    mode: 'A', keep: false, plannerName: '', partnerName: '', buyer: '', group: false, family: false, youngest: '', guests: [],
+    mode: 'A', keep: false, plannerName: '', partnerName: '', buyer: '', group: false, family: false, youngest: '', familySize: '', guests: [],
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: false, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
@@ -168,15 +168,18 @@ export default function StartWizard({ themes }) {
   }, [f.area]);
 
   const minors = !!f.family && !!f.youngest && f.youngest !== 'adults';
+  const young = !!f.family && onePhone({ family: f }); // under 13s: a head count, no names, one link
+  const coming = young ? Number(f.familySize) : f.guests.length + 1;
   const noSpend = (f.family && NO_SPEND[f.youngest]) || [];
-  const group = f.family ? f.guests.length > 1 : f.group;
+  const group = f.family ? coming > 2 : f.group;
   const W = words({ vibe: f.vibe });
   const late = minors ? f.dates.filter((d) => endsTooLate({ family: f }, d.end)) : [];
   const farDates = f.dates.filter((d) => d.farOk).length;
   const blockers = [
     !f.mode && 'Pick who plans.',
-    f.family && !f.guests.length && 'Add the name of at least one person coming with you.',
     f.family && !f.youngest && 'How old is the youngest person coming?',
+    young && !f.familySize && 'How many of you are coming?',
+    f.family && !young && !f.guests.length && 'Add the name of at least one person coming with you.',
     !f.family && f.group && f.guests.length < 3 && 'Add at least 3 names: a group is 4 to 6 people, you included.',
     placeState !== 'found' && (placeState === 'state' ? 'Add your state, or use a ZIP code.' : 'Tell us where you are: a city and state, or a ZIP code.'),
     step >= 1 && f.dates.length < f.planCount && (f.planCount === 1 ? 'Pick a day.' : `Pick at least ${f.planCount} days: your plan has ${f.planCount} dates.`),
@@ -186,12 +189,12 @@ export default function StartWizard({ themes }) {
   ].filter(Boolean);
   const mode = minors ? 'A' : f.mode; // with kids along, an adult always sees the plan first
   const canNext = blockers.length === 0;
-  const keep = f.keep && mode === 'A' && !group; // a group always gets links
+  const keep = f.keep && mode === 'A' && (!group || young); // a group always gets links
 
   async function submit() {
     setBusy(true); setErrors([]);
     const payload = {
-      ...f, keep, mode, group, family: f.family ? { youngest: f.youngest } : null,
+      ...f, keep, mode, group: group && !young, guests: young ? [] : f.guests, partnerName: young ? '' : f.partnerName, familySize: coming, family: f.family ? { youngest: f.youngest } : null,
       farMinutes: f.dayTrip ? f.farMinutes : f.travelMinutes,
       farTripsPerMonth: f.dayTrip ? f.farTripsPerMonth : 0,
       dates: f.dates.map((d) => ({ ...d, farOk: f.dayTrip && d.farOk })),
@@ -239,13 +242,13 @@ export default function StartWizard({ themes }) {
         {S === 'Review' && <>
           <h2 id="sees-l">Who sees the plan?</h2>
           <div className="across" role="group" aria-labelledby="sees-l">
-            <Choice on={mode === 'A' && !keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: false }))} title={group ? 'Send everyone a link' : 'Send them a link'}>You see the plan. {group ? 'They each get a link with' : 'They get'} clues to solve.</Choice>
-            {!group && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
+            <Choice on={mode === 'A' && !keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: false }))} title={young ? 'Solve clues on my phone' : group ? 'Send everyone a link' : 'Send them a link'}>You see the plan. {young ? 'The kids crack the clues on your phone.' : `${group ? 'They each get a link with' : 'They get'} clues to solve.`}</Choice>
+            {(!group || young) && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
             {!minors && <Choice on={mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={group ? 'Surprise us all' : 'Surprise us both'}>{group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>}
           </div>
           <h3>Your plan</h3>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            {f.family && <li>A family adventure for {f.guests.length + 1}: you and {f.guests.join(', ')}. Youngest: {YOUNGEST[f.youngest]?.label.toLowerCase()}.</li>}
+            {f.family && <li>A family adventure for {coming}{young ? '' : `: you and ${f.guests.join(', ')}`}. Youngest: {YOUNGEST[f.youngest]?.label.toLowerCase()}.</li>}
             {!f.family && group && <li>A group adventure for {f.guests.length + 1}: you, {f.guests.join(', ')}. Everyone gets their own link.</li>}
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} ${f.dates.length === 1 ? W.one : W.many}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
@@ -281,16 +284,21 @@ export default function StartWizard({ themes }) {
             <Choice on={!!f.family} onClick={() => setF(toFamily)} title="Family">An adventure for 2 to 6: siblings, parents, kids</Choice>
           </div>
           {f.family && <>
-            <div className="field">
-              <label>Who’s coming with you? <span className="muted">(1 to 5 first names)</span></label>
-              <TagInput value={f.guests} onChange={(v) => set('guests', v)} placeholder="Add a name" max={5} maxLen={40} />
-            </div>
             <div className="field"><span className="lbl" id="yng-l">How old is the youngest?</span>
               <div className="chips" role="radiogroup" aria-labelledby="yng-l">
-                {Object.entries(YOUNGEST).map(([k, y]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.youngest === k} aria-pressed={f.youngest === k} onClick={() => setF((x) => ({ ...x, youngest: k, difficulty: k === 'kids' || k === 'little' ? 'easy' : x.difficulty }))}>{y.label}</button>)}
+                {Object.entries(YOUNGEST).map(([k, y]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.youngest === k} aria-pressed={f.youngest === k} onClick={() => setF((x) => ({ ...x, youngest: k, ...(onePhone({ family: { youngest: k } }) ? { familySize: x.familySize || (x.guests.length ? x.guests.length + 1 : ''), guests: [] } : {}), difficulty: k === 'kids' || k === 'little' ? 'easy' : x.difficulty }))}>{y.label}</button>)}
               </div>
-              {minors && <p className="small muted" style={{ margin: '8px 0 0' }}>No bars or late nights: done by {t12(latestEnd({ family: f }))}. {f.youngest === 'teens' ? '' : 'Kids can solve the clues on your phone.'}</p>}
+              {minors && <p className="small muted" style={{ margin: '8px 0 0' }}>No bars or late nights: done by {t12(latestEnd({ family: f }))}. {young ? 'The kids solve the clues on your phone, so we don’t ask for their names.' : ''}</p>}
             </div>
+            {f.youngest && !young && <div className="field">
+              <label>Who’s coming with you? <span className="muted">(1 to 5 first names)</span></label>
+              <TagInput value={f.guests} onChange={(v) => set('guests', v)} placeholder="Add a name" max={5} maxLen={40} />
+            </div>}
+            {young && <div className="field"><span className="lbl" id="size-l">How many of you, counting yourself?</span>
+              <div className="chips" role="radiogroup" aria-labelledby="size-l">
+                {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.familySize === n} aria-pressed={f.familySize === n} onClick={() => set('familySize', n)}>{n}</button>)}
+              </div>
+            </div>}
           </>}
           {f.group && !f.family && <div className="field">
             <label>Who else is coming? <span className="muted">(3 to 5 names; each gets their own link)</span></label>

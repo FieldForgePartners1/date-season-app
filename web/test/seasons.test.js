@@ -698,10 +698,10 @@ test('family signup: one name is a pair, more get a link each, and it stays plat
   const real = globalThis.fetch;
   globalThis.fetch = async (u) => { assert.match(String(u?.url ?? u), /geocoding-api/); return new Response(JSON.stringify({ results: [{ name: 'Testburg', admin1: 'Texas', country_code: 'US', latitude: 30.1, longitude: -95.4, timezone: 'America/Chicago', population: 90000 }] }), { headers: { 'content-type': 'application/json' } }); };
   try {
-    const input = { area: 'Testburg, TX', mode: 'A', budget: 'mid', travelMinutes: 25, dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }], family: { youngest: 'kids' }, plannerName: 'Dana', partnerName: 'Old name' };
+    const input = { area: 'Testburg, TX', mode: 'A', budget: 'mid', travelMinutes: 25, dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }], family: { youngest: 'teens' }, plannerName: 'Dana', partnerName: 'Old name' };
     const pair = await createSeason({ ...input, guests: ['Max'], group: true });
     assert.equal(pair.names.partner, 'Max'); assert.equal(pair.guests, undefined); assert.equal(pair.profile.party, undefined);
-    assert.deepEqual(pair.profile.family, { youngest: 'kids', size: 2 });
+    assert.deepEqual(pair.profile.family, { youngest: 'teens', size: 2 });
     const three = await createSeason({ ...input, guests: ['Max', 'Ivy'] });
     assert.deepEqual(three.profile.party, { kind: 'group', size: 3 }); assert.deepEqual(guestLinks(three).map((g) => g.name), ['Max', 'Ivy']);
     assert.equal(three.names.partner, '');
@@ -795,4 +795,23 @@ test('the planner list says when the place really opens, and matches the couple 
   // An 8am start: 90 minutes before is 6:30am, but nothing opens before 7am, so it says 7am.
   const early = scheduleFor('2027-01-02', '08:00', 'America/Chicago');
   assert.equal(early.auto.toISOString(), early.place.toISOString());
+});
+
+test('family with anyone under 13: no names kept, one link, two teams on one phone', async () => {
+  const { createSeason, guestLinks, players } = await import('../lib/seasons.js');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ results: [{ name: 'Testburg', admin1: 'Texas', country_code: 'US', latitude: 30.1, longitude: -95.4, timezone: 'America/Chicago', population: 90000 }] }), { headers: { 'content-type': 'application/json' } });
+  try {
+    const input = { area: 'Testburg, TX', mode: 'A', budget: 'mid', travelMinutes: 25, dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }], plannerName: 'Dana' };
+    for (const youngest of ['kids', 'little']) {
+      const s = await createSeason({ ...input, family: { youngest }, familySize: 4, group: true, guests: ['Maxine', 'Ivy'], partnerName: 'Maxine' });
+      assert.ok(!/Maxine|Ivy/.test(JSON.stringify(s)), 'a name sent anyway is dropped');
+      assert.deepEqual(guestLinks(s), []); assert.deepEqual(s.profile.family, { youngest, size: 4 });
+      assert.deepEqual(players(s).map((p) => p.name), ['Grown-ups', 'Kids']);
+      for (const familySize of [undefined, 1, 7, 2.5]) await assert.rejects(createSeason({ ...input, family: { youngest }, familySize, guests: ['Maxine'] }), (e) => /how many/.test(e.problems[0]));
+    }
+  } finally { globalThis.fetch = real; }
+  const s = season(); s.profile.vibe = 'friends'; s.profile.family = { youngest: 'kids', size: 3 };
+  const v = coupleView(s, { now: after });
+  assert.equal(v.onePhone, 3); assert.deepEqual(v.names, { planner: 'Grown-ups', partner: 'Kids' });
 });

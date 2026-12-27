@@ -19,6 +19,9 @@ export function familyFrom(input, size) {
 
 export const youngestOf = (profile) => profile?.family?.youngest ?? null;
 export const hasMinors = (profile) => ['teens', 'kids', 'little'].includes(youngestOf(profile));
+// Under 13: Mallow takes no child's name and makes no link for a child. The adult holds the only link and
+// everyone plays on that phone, so a child is never the one giving us anything (see the privacy page).
+export const onePhone = (profile) => ['kids', 'little'].includes(youngestOf(profile));
 export const latestEnd = (profile) => YOUNGEST[youngestOf(profile)]?.latest ?? null;
 export const endsTooLate = (profile, end) => { const l = latestEnd(profile); return !!l && end > l; };
 

@@ -119,6 +119,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
       <header>
         <p className="eyebrow accent" style={{ margin: 0 }}>{v.theme.name}</p>
         <h1 style={{ marginTop: 8 }}>{v.title}</h1>
+        {v.onePhone && <p className="small group-line" style={{ margin: '6px 0 0' }}>A family adventure for {v.onePhone}, on one phone. Pass it around.</p>}
         {v.group && <p className="small group-line" style={{ margin: '6px 0 0' }}>{v.viewer ? <><strong>Hi {v.viewer}!</strong> </> : null}A {v.family ? 'family' : 'group'} adventure for {v.group.size}{v.group.names.length ? `: ${v.group.names.join(', ')}` : ''}. Whoever cracks a clue first opens it for everyone.</p>}
         {v.opened && <div className="tally" aria-live="polite">
           <span><b>{v.dates.filter((d) => d.unlocked).length}</b>of {v.dates.length} opened</span>
@@ -195,7 +196,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <p className="score">{v.points} points · {rankFor(v.points, v.maxPoints).emoji} {rankFor(v.points, v.maxPoints).name}</p>
           </section>}
           {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} n={words(v)} theme={v.themeId} minors={v.minors} />}
-          {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who={v.group ? "the crew" : "you two"} minors={v.minors} />}
+          {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who={v.onePhone ? "your family" : v.group ? "the crew" : "you two"} minors={v.minors} />}
           {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
           {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>📅 Add to my calendar</a></p>}
         </div>
@@ -372,7 +373,7 @@ function PreviewBar({ backHref, shareUrl, surprised, dates = [], tz, v }) {
   return (
     <div className="preview-bar" role="region" aria-label="Preview controls">
       <a className="btn ghost small" href={backHref}>← Back to planning</a>
-      <span className="small"><strong>Previewing {words(v).one} day.</strong> {firstAt ? <>{v?.group ? (v.family ? 'The family’s' : 'The group’s') : v?.vibe === 'friends' ? 'Their' : 'Your partner’s'} {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
+      <span className="small"><strong>Previewing {words(v).one} day.</strong> {firstAt ? <>{v?.group || v?.onePhone ? (v.family ? 'The family’s' : 'The group’s') : v?.vibe === 'friends' ? 'Their' : 'Your partner’s'} {which} clue arrives {when(firstAt, tz)}. </> : null}{shareUrl
         ? <>Send them their link (no answers in it): <button type="button" className="linkish small" onClick={() => copy(full)}>{copied ? 'Copied!' : failed ? 'Your browser blocked copying' : 'Copy their link'}</button></>
         : surprised ? 'Their link appears on your planning page once the plan is approved.' : 'Their link appears on your planning page once you approve the plan. Don’t send this preview page: it can reveal answers.'}</span>
     </div>
