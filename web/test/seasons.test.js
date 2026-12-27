@@ -85,6 +85,18 @@ test('mode B planner view hides answers and venues: both are surprised', () => {
   assert.ok(JSON.stringify(plannerView(season('A'))).includes('POLAROID'));
 });
 
+test('mode B notes say what to know without naming a place', () => {
+  const s = season('B');
+  s.results[0].warnings = ['no hours listed (outdoor, assumed open); recheck 48h before', "needs a confirmed show that night (listing hours can't prove one)", 'should be presented as optional spending', 'ticket price unknown', 'listing not refreshed in 200 days', 'some new kind of note'].map((w) => `Far Trip: Secret Bistro: ${w}`)
+    .concat('far trip (52 min from home): this season\'s one longer outing', 'bonus spots without a challenge: v3');
+  const shown = plannerView(s).dates[0].warnings;
+  assert.equal(shown.length, 7);
+  assert.ok(!/Bistro|v3/.test(JSON.stringify(plannerView(s))));
+  assert.ok(shown.includes('One stop depends on a show we couldn’t confirm.') && shown.some((w) => /^far trip/.test(w)));
+  s.profile.mode = 'A';
+  assert.match(plannerView(s).dates[0].warnings[0], /Secret Bistro/, 'a planner who knows the plan still gets the name');
+});
+
 test('nothing is visible or unlockable until the planner approves', async () => {
   const s = season(); s.status = 'ready'; await store.put(s);
   assert.deepEqual(coupleView(s, { now: after }).dates, []);

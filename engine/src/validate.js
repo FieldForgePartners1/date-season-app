@@ -84,7 +84,9 @@ export function validateSeason(profile, shortlist, draft) {
 
     // Far-trip accounting uses the venues actually picked, not the candidate pool.
     const farthest = Math.max(0, ...stops.map((x) => x.minutesFromHome ?? 0));
-    if (farthest > profile.travel.minutes) {
+    if (sl.farApproved) { // the planner agreed to this one's longer drive, so it isn't one of the month's far trips
+      if (farthest > profile.travel.minutes) warnings.push(`far trip (${farthest} min from home): you said this drive is fine`);
+    } else if (farthest > profile.travel.minutes) {
       farCount += 1;
       if (farCount > (profile.travel.farTripsPerMonth ?? 1)) {
         errors.push(`extra far trip (${farthest} min from home) beyond the monthly allowance: needs the planner's approval`);
