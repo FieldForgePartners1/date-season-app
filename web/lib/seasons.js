@@ -418,6 +418,21 @@ function repairFields(season, r) {
   };
 }
 
+// The checker's notes start with the place they're about. A planner who is surprised too gets the note without it.
+// Matched by what each note says, so a new kind of note can't slip a name through.
+const UNNAMED = [
+  [/no hours listed/, 'An outdoor stop has no published hours.'],
+  [/needs a confirmed show/, 'One stop depends on a show we couldn’t confirm.'],
+  [/optional spending$/, 'Buying something at one of the stops is optional.'],
+  [/ticket price unknown$/, 'One ticket has no published price.'],
+  [/venue location|listing not refreshed/, 'One stop’s listing may be out of date.'],
+];
+const unnamed = (warnings) => [...new Set(warnings.flatMap((w) => {
+  if (/^bonus spots without/.test(w)) return [];
+  if (/^(far trip|no easier hint|none of the couple's keywords)/.test(w)) return [w]; // about the date, not a place
+  return [UNNAMED.find(([re]) => re.test(w))?.[1] ?? 'One stop has a detail we couldn’t confirm.'];
+}))];
+
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
 export function plannerView(season) {
   const surprised = season.profile.mode === 'B';
@@ -456,7 +471,7 @@ export function plannerView(season) {
       const d = season.draft.dates.find((x) => x.date === r.date) ?? {};
       const win = windowFor(season, r.date) ?? {};
       return {
-        date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: problems(season, r.errors), warnings: r.warnings,
+        date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: problems(season, r.errors), warnings: surprised ? unnamed(r.warnings) : r.warnings,
         ...repairFields(season, r),
         template: win.templateName ?? d.template,
         unplanned: !win.template, // no places found: there's nothing to edit yet, only a time or day to change
