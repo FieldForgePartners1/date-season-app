@@ -92,14 +92,15 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
   const pool = templates.filter((t) => (minFirstStop ? true : !t.dayTripOnly) && (wholeDay || !t.fullDay));
   pool.sort((a, b) => (minFirstStop ? (b.dayTripOnly ? 1 : 0) - (a.dayTripOnly ? 1 : 0) : 0)
     || (wholeDay ? (b.fullDay ? 1 : 0) - (a.fullDay ? 1 : 0) : 0));
-  // One at-home date a month: going out is the point; home is the change of pace. A second one comes
-  // after everything else, because it still beats a day with no plan.
+  // One at-home date a month: going out is the point; home is the change of pace. A second, different one
+  // comes after every fresh idea for going out, but before doing the same outing again.
   const homeUsed = [...usedTemplates].some((id) => HOME_TEMPLATES.has(id));
   // "Less of this" comes after even a repeat, except on whole days and day trips, where few recipes fit.
   const avoid = (t) => !wholeDay && !minFirstStop && disliked(t, profile);
-  const ranked = [...pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), ...pool.filter((t) => usedTemplates.has(t.id) && !avoid(t)), ...pool.filter(avoid)];
-  const lastResort = (t) => homeUsed && t.atHome;
-  const order = [...ranked.filter((t) => !lastResort(t)), ...ranked.filter(lastResort)];
+  const fresh = pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), repeat = pool.filter((t) => usedTemplates.has(t.id) && !avoid(t));
+  const later = (t) => homeUsed && t.atHome;
+  const outFirst = (list) => [...list.filter((t) => !later(t)), ...list.filter(later)];
+  const order = [...outFirst(fresh), ...outFirst(repeat), ...outFirst(pool.filter(avoid))];
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);
     if (totalMinutes > end - start) continue;
@@ -206,6 +207,7 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
       const why = forbiddenReason(v, { drinks: (profile.spendOn ?? []).includes('drinks') });
       if (why) { reject('forbidden category'); continue; }
       if (hasMinors(profile) && NOT_FOR_MINORS.test(`${v.name} ${v.category ?? ''}`)) { reject('not for under 18s'); continue; }
+      if (slot.needs && !slot.needs.test([v.name, ...(v.topics ?? [])].join(' '))) { reject('not known for what the stop needs'); continue; }
       const month = Number(isoDate.slice(5, 7));
       if (SEASONAL_NAME.test(v.name) && (month <= 3 || month >= 11)) { reject('warm-season-only venue'); continue; }
       if ((v.rating ?? 0) < MIN_RATING) { reject(`rating under ${MIN_RATING}`); continue; }

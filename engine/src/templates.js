@@ -1,5 +1,5 @@
 import { familyTemplate, recipeBudget } from './family.js';
-import { lean } from './taste.js';
+import { lean, liked } from './taste.js';
 
 // Date templates: the December playbook turned into recipes.
 // The AI fills these; it does not invent date formats freely.
@@ -9,12 +9,17 @@ import { lean } from './taste.js';
 //       'B' = both surprised (free, no bookings; spending only optional).
 // slot.home: the stop is at the couple's own place (no search, no address shown). One home date a month at most.
 // t.vibes: only for these relationship vibes (e.g. no candlelit dinner for friends).
+// slot.needs: the place's name, or what reviewers mention, must match this.
 // slot.free: the stop itself costs nothing (allowed as a required stop in mode B).
 // slot.optionalSpend: a place where the couple MAY choose to spend (coffee, food).
 // slot.spend: what kind of spending the stop involves, matched against profile.spendOn:
 //   restaurants | coffee-dessert | drinks | movies | museums | shows | shopping
 //   activities (games & competition) | active (climbing, karts, kayaks) | classes | wellness | attractions (zoo, aquarium)
+// t.standby: a filler for evenings when little is open; ranked after everything else (see templatesFor).
 // t.family: only for family plans (see family.js, which also trims the recipes below when kids come).
+// Most pet stores sell food and grooming. "Meet the animals" needs one known for having some.
+const HAS_ANIMALS = /\b(petco|petsmart|aquari\w*|fish|reptiles?|exotic\w*|birds?|rabbits?|bunn(y|ies)|hamsters?|guinea pigs?|axolotls?|turtles?|geckos?)\b/i;
+
 export const TEMPLATES = [
   {
     id: 'animals-and-ice-cream',
@@ -322,15 +327,18 @@ export const TEMPLATES = [
     ],
   },
   // Free, and still possible after dark in winter, when parks are shut to us and galleries and thrift
-  // stores have closed. Without these, a free evening plan has nothing but the at-home recipes.
+  // stores have closed. Without these, a free evening plan has nothing but the at-home recipes. There are
+  // enough of them, each a different game, that a month of free evenings doesn't repeat itself.
+  // standby: ranked after the recipes above, so nobody gets one while something better fits.
   {
     id: 'dream-room-dares',
     name: 'Dream-room dares, then dessert',
     mode: ['A', 'B'],
+    standby: true,
     interests: ['shopping', 'games'],
     minBudget: 'free',
     slots: [
-      { role: 'dream-room dares, no buying', categories: ['furniture_store', 'home_goods_store', 'department_store'], minutes: 45, free: true },
+      { role: 'dream-room dares, no buying', categories: ['furniture_store', 'home_goods_store'], minutes: 45, free: true },
       { role: 'sweet stop', categories: ['dessert_shop', 'ice_cream_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
     ],
   },
@@ -338,11 +346,72 @@ export const TEMPLATES = [
     id: 'pick-for-each-other',
     name: 'Pick a favorite for each other, then dessert',
     mode: ['A', 'B'],
+    standby: true,
     interests: ['shopping', 'learning', 'puzzles'],
     minBudget: 'free',
     slots: [
       { role: 'browse and pick for each other, no buying', categories: ['book_store', 'game_store', 'comic_book_store', 'record_store'], minutes: 45, free: true },
       { role: 'sweet stop', categories: ['dessert_shop', 'ice_cream_shop', 'bakery', 'coffee_shop'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'name-the-animals',
+    name: 'Meet the animals and name them all, then ice cream',
+    mode: ['A', 'B'],
+    standby: true,
+    interests: ['outdoors', 'games'],
+    minBudget: 'free',
+    slots: [
+      { role: 'meet and name the animals, no buying', categories: ['pet_store', 'tropical_fish_store'], needs: HAS_ANIMALS, minutes: 45, free: true },
+      { role: 'ice cream and the naming awards', categories: ['ice_cream_shop', 'dessert_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'library-hunt',
+    name: 'Library treasure hunt, then something warm',
+    mode: ['A', 'B'],
+    standby: true,
+    interests: ['learning', 'puzzles', 'arts'],
+    minBudget: 'free',
+    slots: [
+      { role: 'quiet treasure hunt in the stacks', categories: ['public_library'], minutes: 45, free: true },
+      { role: 'something warm', categories: ['coffee_shop', 'cafe', 'tea_house', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'style-each-other',
+    name: 'Style each other for zero dollars, then a bite',
+    mode: ['A', 'B'],
+    standby: true,
+    interests: ['shopping', 'romance', 'games'],
+    minBudget: 'free',
+    slots: [
+      { role: 'style each other, try on only', categories: ['department_store', 'clothing_store'], minutes: 45, free: true },
+      { role: 'a bite and the verdict', categories: ['diner', 'taco_restaurant', 'hamburger_restaurant', 'pizza_restaurant'], minutes: 40, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'kid-again',
+    name: 'Be ten again in the toy aisle, then dessert',
+    mode: ['A', 'B'],
+    standby: true,
+    interests: ['games', 'puzzles', 'arts'],
+    minBudget: 'free',
+    slots: [
+      { role: 'toy-aisle time machine, no buying', categories: ['toy_store', 'hobby_store', 'craft_store', 'variety_store'], minutes: 45, free: true },
+      { role: 'sweet stop', categories: ['dessert_shop', 'ice_cream_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'worst-song',
+    name: 'Write the world’s worst song, then a bite',
+    mode: ['A', 'B'],
+    standby: true,
+    interests: ['live music', 'arts', 'games'],
+    minBudget: 'free',
+    slots: [
+      { role: 'try the instruments and write a song', categories: ['music_store', 'musical_instrument_store'], minutes: 45, free: true },
+      { role: 'encore bite', categories: ['taco_restaurant', 'pizza_restaurant', 'diner', 'hamburger_restaurant'], minutes: 40, optionalSpend: true, spend: 'restaurants' },
     ],
   },
   {
@@ -391,7 +460,7 @@ export function templatesFor(profile) {
     return true;
   })
     // The recipes written for families go ahead of the general ones on a tie.
-    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) + lean(t, profile, TEMPLATES) }))
+    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) - (t.standby && !liked(t, profile) ? 6 : 0) + lean(t, profile, TEMPLATES) }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }
