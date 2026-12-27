@@ -78,7 +78,7 @@ const Arrow = () => <span className="arrow" aria-hidden="true">→</span>;
 export default function HowItWorks() {
   return (
     <main className="wrap wide hw" id="main">
-      <SiteHeader here="/how-it-works"><Link className="btn small ghost top-cta" href="/start?dates=1">Plan a date</Link></SiteHeader>
+      <SiteHeader here="/how-it-works" />
 
       <section className="hw-hero" aria-labelledby="hw-h">
         <div>

@@ -2,7 +2,6 @@ import LegendTeaser from '../components/LegendTeaser';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import SiteHeader from '../components/SiteHeader';
-import SignInMallow from '../components/SignInMallow';
 import Reasons from '../components/Reasons';
 import TextThreads from '../components/TextThreads';
 import VisitCounter from '../components/Visit';
@@ -51,12 +50,7 @@ export default async function Home({ searchParams }) {
   const quotes = [{ quote: 'This was the best date I’ve ever had.', who: 'H.', where: 'on the hand-planned Christmas date hunt that started Mallow', theme: 'The best date' }, ...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide" id="main">
-      <SiteHeader>
-        {!deleted && <WelcomeBack />}
-        <Link className="btn small ghost top-cta" href="/start?dates=1" data-track="top">Plan a date</Link>
-        <span className="pill pilot-pill">Private pilot</span>
-        {!deleted && <SignInMallow signedIn={!!user} />}
-      </SiteHeader>
+      <SiteHeader signedIn={!!user}>{!deleted && <WelcomeBack />}</SiteHeader>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 
       <section className="hero-dates">

@@ -5,7 +5,7 @@ import { store } from './store.js';
 
 // Routes off the homepage, in page order. Used as data-track="..." on the links.
 export const ROUTES = {
-  top: 'Header: Plan a date', hero: 'Hero: Plan a date', 'hero-spot': 'Hero: pick a spot', sample: 'Sample clue: Plan our date',
+  top: 'Header: Plan a date (until Dec 27, 2026)', hero: 'Hero: Plan a date', 'hero-spot': 'Hero: pick a spot', sample: 'Sample clue: Plan our date',
   'card-first': 'Card: first date', 'card-surprise': 'Card: surprise someone', 'card-night': 'Card: date night', 'card-friends': 'Card: friends', 'card-family': 'Card: family',
   gift: 'Gift link', how: 'How it works: Plan a date', 'how-page': 'How it works: see every step', legend: 'Legend: read the story', closer: 'Bottom: Plan a date',
 };
