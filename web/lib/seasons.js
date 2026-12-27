@@ -11,6 +11,7 @@ import {
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
+import { vault } from './backup.js';
 import { weatherNotes, wearFor } from './weather.js';
 import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
@@ -775,8 +776,11 @@ export async function unsubscribe(season, endpoint, list = 'subs') {
 }
 
 // The planner deletes the whole season: dates, clues, calendar feed, reminders, photos and feedback. No undo.
-export async function deleteSeason(season) {
+// Its backup copies go first: if that fails, this throws and the plan stays, so "deleted" is never half true.
+export async function deleteSeason(season, v = vault) {
+  await v?.remove(season.id);
   await store.remove(season);
+  await v?.remove(season.id).catch(() => {}); // again, in case the daily backup was copying this plan just now
   return { ok: true };
 }
 
