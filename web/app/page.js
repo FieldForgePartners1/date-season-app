@@ -1,3 +1,5 @@
+import { publicPage, siteGraph } from '../lib/seo.js';
+import JsonLd from '../components/JsonLd';
 import LegendTeaser from '../components/LegendTeaser';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
@@ -41,7 +43,10 @@ const PERKS = [
   ['A clue for every date', 'M12 3.5l2 6 6 2-6 2-2 6-2-6-6-2 6-2z'],
 ];
 
-export const metadata = { robots: { index: true, follow: true } };
+export const metadata = publicPage({
+  path: '/', title: 'Mallow · Dates planned for you, from real places near you', share: 'Mallow',
+  description: 'Dates planned from real places near you, hidden behind a clue. One date or a month at a time.',
+});
 
 export default async function Home({ searchParams }) {
   const deleted = (await searchParams)?.deleted;
@@ -50,6 +55,7 @@ export default async function Home({ searchParams }) {
   const quotes = [{ quote: 'This was the best date I’ve ever had.', who: 'H.', where: 'on the hand-planned Christmas date hunt that started Mallow', theme: 'The best date' }, ...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide" id="main">
+      <JsonLd data={siteGraph()} />
       <SiteHeader signedIn={!!user}>{!deleted && <WelcomeBack />}</SiteHeader>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 

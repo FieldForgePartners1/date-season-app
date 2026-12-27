@@ -1,7 +1,13 @@
 // Signed tokens for sign-in links and sessions. Pure (no Next.js imports) so tests can load it.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-const KEY = () => createHmac('sha256', process.env.EMAIL_PEPPER || 'mallow-local').update('session-v1').digest();
+// The key behind sign-in links, sessions and saved emails. The fallback is public (it's in this file), so the live site
+// must stop rather than use it: anyone could forge a sign-in.
+export function pepper(env = process.env) {
+  if (!env.EMAIL_PEPPER && env.VERCEL_ENV === 'production') throw new Error('EMAIL_PEPPER is not set.');
+  return env.EMAIL_PEPPER || 'mallow-local';
+}
+const KEY = () => createHmac('sha256', pepper()).update('session-v1').digest();
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const sign = (p) => createHmac('sha256', KEY()).update(p).digest('base64url');
 export const COOKIE = 'mallow_s';

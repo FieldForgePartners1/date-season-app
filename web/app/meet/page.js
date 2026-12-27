@@ -1,3 +1,5 @@
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import Brand from '../../components/Brand';
 import SiteFooter from '../../components/SiteFooter';
 import MeetStart from './MeetStart';
@@ -5,14 +7,15 @@ import LegendTeaser from '../../components/LegendTeaser';
 import { PullQuote } from '../../components/QuoteCarousel';
 import { quoteBy } from '../../data/testimonials';
 
-export const metadata = {
-  title: 'Pick a spot for us · Mallow',
+export const metadata = publicPage({
+  path: '/meet', title: 'Pick a spot for us · Mallow',
   description: 'Tell Mallow when, and it picks where to meet. Suggest it as your own idea, or send a link and choose together. Free during the pilot, no account.',
-};
+});
 
 export default function MeetPage() {
   return (
     <main className="wrap stack meet" id="main">
+      <JsonLd data={crumbs('/meet', 'Pick a spot for us')} />
       <header className="topbar"><Brand /></header>
       <div className="stack" style={{ gap: 6 }}>
         <p className="eyebrow accent" style={{ margin: 0 }}>Pick a spot for us</p>

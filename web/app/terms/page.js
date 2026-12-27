@@ -1,12 +1,15 @@
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { CONTACT_EMAIL } from '../../lib/site.js';
 
-export const metadata = { title: 'Pilot terms · Mallow', description: 'How the free Mallow pilot works.', robots: { index: true } };
+export const metadata = publicPage({ path: '/terms', title: 'Pilot terms · Mallow', description: 'How the free Mallow pilot works, what we check, and what to check yourself before you go.' });
 
 export default function Terms() {
   return (
     <main className="wrap narrow stack prose" id="main">
+      <JsonLd data={crumbs('/terms', 'Pilot terms')} />
       <SiteHeader />
       <h1>How the pilot works</h1>
       <p className="muted">The plain version. Last updated December 2026.</p>

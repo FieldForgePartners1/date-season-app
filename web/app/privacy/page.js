@@ -1,13 +1,16 @@
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { CONTACT_EMAIL } from '../../lib/site.js';
 
-export const metadata = { title: 'Privacy · Mallow', description: 'What Mallow collects during the pilot, why, and how to delete it.', robots: { index: true } };
+export const metadata = publicPage({ path: '/privacy', title: 'Privacy · Mallow', description: 'What Mallow collects during the pilot, why, and how to delete it.' });
 
 // Plain-language and specific to how the code works today. Update it whenever data handling changes.
 export default function Privacy() {
   return (
     <main className="wrap narrow stack prose" id="main">
+      <JsonLd data={crumbs('/privacy', 'Privacy')} />
       <SiteHeader />
       <h1>Privacy</h1>
       <p className="muted">Mallow is a small private pilot. This page says what we collect, what it’s for, and who else touches it. Last updated December 2026.</p>

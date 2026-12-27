@@ -37,7 +37,7 @@ export default function AboutUs({ v, token, onView }) {
         <p className="small" style={{ margin: '0 0 8px' }}><strong>What kind of plans</strong></p>
         <div className="chips" role="radiogroup" aria-label="What kind of plans">
           {[['romantic', 'Romantic'], ['playful', 'Fun and playful'], ['friends', 'Just friends']].map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={vibe === k} aria-pressed={vibe === k} className="chip" onClick={() => vibe !== k && save({ vibe: k }, 'Saved. New clues and re-planned dates will match.')}>{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={vibe === k} className="chip" onClick={() => vibe !== k && save({ vibe: k }, 'Saved. New clues and re-planned dates will match.')}>{l}</button>
           ))}
         </div>
         {vibe === 'friends' && <p className="small muted" style={{ margin: '8px 0 0' }}>Strictly platonic: no flirting or romance in any clue or challenge. We check every one.</p>}
@@ -47,7 +47,7 @@ export default function AboutUs({ v, token, onView }) {
         <p className="small" style={{ margin: '0 0 8px' }}><strong>How clues arrive</strong></p>
         <div className="chips" role="radiogroup" aria-label="How clues arrive">
           {[['sequence', 'Three clues'], ['single', 'One clue']].map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={style === k} className="chip" aria-pressed={style === k} onClick={() => style !== k && save({ clueStyle: k }, k === 'sequence' ? 'Three clues on. Codes go out two days before each date.' : 'One clue per date, the morning of.')}>{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={style === k} className="chip" onClick={() => style !== k && save({ clueStyle: k }, k === 'sequence' ? 'Three clues on. Codes go out two days before each date.' : 'One clue per date, the morning of.')}>{l}</button>
           ))}
         </div>
         <p className="small muted" style={{ margin: '8px 0 0' }}>
@@ -58,7 +58,7 @@ export default function AboutUs({ v, token, onView }) {
         <p className="small" style={{ margin: '0 0 8px' }}><strong>The riddle comes as</strong></p>
         <div className="chips" role="radiogroup" aria-label="The riddle comes as">
           {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([k, l]) => (
-            <button key={k} type="button" role="radio" aria-checked={(v.profile.puzzleStyle ?? 'riddle') === k} className="chip" aria-pressed={(v.profile.puzzleStyle ?? 'riddle') === k} onClick={() => (v.profile.puzzleStyle ?? 'riddle') !== k && save({ puzzleStyle: k }, k === 'riddle' ? 'Riddles it is.' : 'Done. The riddle stage now opens as a puzzle (the riddle stays as a backup).')}>{l}</button>
+            <button key={k} type="button" role="radio" aria-checked={(v.profile.puzzleStyle ?? 'riddle') === k} className="chip" onClick={() => (v.profile.puzzleStyle ?? 'riddle') !== k && save({ puzzleStyle: k }, k === 'riddle' ? 'Riddles it is.' : 'Done. The riddle stage now opens as a puzzle (the riddle stays as a backup).')}>{l}</button>
           ))}
         </div>
       </div>

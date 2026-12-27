@@ -1,3 +1,5 @@
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import Link from 'next/link';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
@@ -5,19 +7,20 @@ import { PullQuote } from '../../components/QuoteCarousel';
 import { quoteBy } from '../../data/testimonials';
 import { PLANS, GROUPS, EXTRA_DATE, DATES_PER_MONTH } from '../../lib/plans';
 
-export const metadata = { title: 'Pricing · Mallow', description: 'What Mallow will cost after the pilot. Free during the pilot, no card.', robots: { index: true } };
+export const metadata = publicPage({ path: '/pricing', title: 'Pricing · Mallow', description: 'What Mallow will cost after the pilot. Free during the pilot, no card.' });
 
 const money = (n) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 export default function Pricing() {
   return (
     <main className="wrap stack" id="main">
+      <JsonLd data={crumbs('/pricing', 'Pricing')} />
       <SiteHeader />
       <div className="price-pilot" role="note">
         <strong>Free during the pilot.</strong> These are the prices after it. We take no card now, and nothing will charge you unless you choose a plan later.
       </div>
       <div className="stack" style={{ gap: 6 }}>
-        <h1 style={{ margin: "0 0 10px" }}>Dates, planned for you</h1>
+        <h1 style={{ margin: "0 0 10px" }}>What Mallow will cost</h1>
         <p className="muted" style={{ margin: 0 }}>Try Mallow on a first meet for $10, plan one date for $29, or get two a month for $39. Each is built from real places near you. What you spend at the places is up to you.</p>
       </div>
       {GROUPS.map((g) => (

@@ -1,6 +1,8 @@
 // How It Works: what someone is signing up for, answered before they have to ask. The home page sparks interest and
 // The Legend tells the story; this page's job is certainty. So every line must be something the app does today.
 // Clue times come from lib/schedule.js and prices from lib/plans.js, so the page can't drift from the product.
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import Link from 'next/link';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
@@ -12,13 +14,7 @@ import { HintDemo, Hint, Reveal } from './HintDemo';
 import './how.css';
 
 const about = 'What you tell Mallow, what you get back, who books, what it costs, and how to try a clue yourself.';
-export const metadata = {
-  title: 'How It Works · Mallow',
-  description: about,
-  robots: { index: true, follow: true },
-  alternates: { canonical: '/how-it-works' },
-  openGraph: { title: 'How Mallow works', description: about, url: '/how-it-works', images: [{ url: '/og.png?v=4', width: 1200, height: 630, alt: 'Mallow' }] },
-};
+export const metadata = publicPage({ path: '/how-it-works', title: 'How It Works · Mallow', share: 'How Mallow works', description: about });
 
 // The example evening: a Saturday, 6 to 10pm. Any Saturday gives the same weekdays and times.
 const TZ = 'America/Chicago';
@@ -78,6 +74,7 @@ const Arrow = () => <span className="arrow" aria-hidden="true">→</span>;
 export default function HowItWorks() {
   return (
     <main className="wrap wide hw" id="main">
+      <JsonLd data={crumbs('/how-it-works', 'How It Works')} />
       <SiteHeader here="/how-it-works" />
 
       <section className="hw-hero" aria-labelledby="hw-h">
