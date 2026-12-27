@@ -585,6 +585,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .pill.gp { background: var(--accent-fill); color: #fff; }
 .guess-result { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .guess-answer { flex-basis: 100%; font-weight: 600; }
+.guess-problem { flex-basis: 100%; margin: 0; color: #A3221A; }
 .guess-tally { margin: 4px 0 0; }
 .future { margin-top: 72px; }
 .future + .stamped { margin-top: 14px; }

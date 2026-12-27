@@ -17,6 +17,7 @@ import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { addSubscription, removeSubscription } from './reminders.js';
+import { seasonEvents, googleUrl } from '@date-season/engine/ics';
 import { lockedReason, swapOptions, plain, problems, overrideKind, isFixing, revalidate } from './edits.js';
 import { shownResults, datesToFix, claimFix, autoFix } from './fix.js';
 import { sunsetLocalMinutes } from '@date-season/engine/sun';
@@ -451,6 +452,8 @@ export function plannerView(season) {
     kept: !!season.kept,
     canKeep: canKeep(season),
     allOver: season.status === 'live' && liveDates(season).length > 0 && liveDates(season).every((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
+    // Planner reminders are about booking and weather. Once a date is locked or has begun, neither has more to say.
+    remindersLeft: season.status === 'live' && liveDates(season).some((d) => !lockedReason(season, d.date) && new Date() < localAt(d.date, windowFor(season, d.date).start, season.profile.timezone)),
     anyOver: season.status === 'live' && liveDates(season).some((d) => new Date() >= localAt(d.date, windowFor(season, d.date).end, season.profile.timezone)),
     coupleToken: season.status === 'live' && !season.kept ? season.coupleToken : null,
     guestLinks: season.status === 'live' ? guestLinks(season) : [],
@@ -748,10 +751,16 @@ export async function updateSettings(season, input = {}) {
   return { ok: true };
 }
 
-export function calendarFor(season, version) {
+const calendarArgs = (season, version) => {
   if (version === 'planner' && season.profile.mode === 'B') version = 'couple';
   if (version === 'planner' && season.kept) version = 'kept';
-  return seasonIcs(season.profile, season.shortlist, season.draft, season.results, version);
+  return [season.profile, season.shortlist, season.draft, season.results, version];
+};
+export const calendarFor = (season, version) => seasonIcs(...calendarArgs(season, version));
+// One date as a filled-in Google Calendar entry, or null when it isn't on the calendar.
+export function googleCalendarFor(season, version, date) {
+  const e = seasonEvents(...calendarArgs(season, version)).find((x) => x.date === date);
+  return e ? googleUrl(e) : null;
 }
 
 // Dates as the reminder job needs them: couple-visible dates with their time window.
