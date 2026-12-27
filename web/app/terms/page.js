@@ -1,4 +1,4 @@
-import Brand from '../../components/Brand';
+import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { CONTACT_EMAIL } from '../../lib/site.js';
 
@@ -7,7 +7,7 @@ export const metadata = { title: 'Pilot terms · Mallow', description: 'How the 
 export default function Terms() {
   return (
     <main className="wrap narrow stack prose" id="main">
-      <header className="topbar"><Brand /></header>
+      <SiteHeader />
       <h1>How the pilot works</h1>
       <p className="muted">The plain version. Last updated December 2026.</p>
       <h2>It’s free</h2>

@@ -11,7 +11,7 @@ const b64ToBytes = (s) => {
 
 const COPY = {
   couple: {
-    on: 'Nudges are on for this phone: the evening before each date (with what to wear if the weather turns), and when its clue opens.',
+    on: 'Nudges are on for this phone: the evening before each date (with what to wear, when it matters), and when its clue opens.',
     title: 'Want a nudge?',
     body: "We'll tap you the evening before each date, and again when each clue arrives. Never the place or the answer.",
     button: 'Nudge this phone',

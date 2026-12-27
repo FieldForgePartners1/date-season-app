@@ -282,12 +282,12 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         {d.unlocked ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Opened'}</span> : d.solved ? <span className="pill ok">{d.solvedBy ? `Cracked by ${d.solvedBy}` : 'Solved'}</span> : d.open ? <span className="pill">{d.canAnswer ? 'Ready to solve' : `Clue ${d.stage === 'cipher' ? 1 : 2} of 3`}</span> : <span className="pill">First clue in {wait ?? 'a moment'}</span>}
       </div>
       <p className="serif rich teaser" style={{ fontSize: '1.2rem', lineHeight: 1.45, margin: 0 }}>{d.teaser}</p>
-      {d.weather && (d.weather.text || d.weather.range) && !d.over && (
+      {d.weather && (d.weather.text || d.weather.range || d.weather.dress) && !d.over && (
         <p className={`wear ${d.weather.text ? 'heads-up' : ''}`}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {d.weather.kind === 'wet' ? <><path d="M3 12a9 9 0 0 1 18 0z" /><path d="M12 12v6a2 2 0 0 0 4 0" /></> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>}
           </svg>
-          <span>{d.weather.range && <strong>{d.weather.range}. </strong>}{d.weather.text ?? 'Looks comfortable.'}</span>
+          <span>{d.weather.range && <strong>{d.weather.range}. </strong>}{d.weather.text ?? (d.weather.range && !d.weather.dress ? 'Looks comfortable.' : '')}{d.weather.dress && <>{d.weather.text && ' '}<strong>What to wear:</strong> {d.weather.dress}</>}</span>
         </p>
       )}
 

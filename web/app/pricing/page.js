@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Brand from '../../components/Brand';
+import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { PullQuote } from '../../components/QuoteCarousel';
 import { quoteBy } from '../../data/testimonials';
@@ -12,7 +12,7 @@ const money = (n) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 export default function Pricing() {
   return (
     <main className="wrap stack" id="main">
-      <header className="topbar"><Brand /><Link className="btn small" href="/start?dates=1">Plan a date free</Link></header>
+      <SiteHeader><Link className="btn small" href="/start?dates=1">Plan a date free</Link></SiteHeader>
       <div className="price-pilot" role="note">
         <strong>Free during the pilot.</strong> These are the prices after it. We take no card now, and nothing will charge you unless you choose a plan later.
       </div>

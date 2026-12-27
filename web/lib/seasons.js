@@ -11,7 +11,8 @@ import {
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
-import { weatherNotes, wearNote, forecastFor7 } from './weather.js';
+import { weatherNotes, wearFor } from './weather.js';
+import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { addSubscription, removeSubscription } from './reminders.js';
@@ -300,7 +301,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   if (!base.live) return { ...base, dates: [] };
   const dates = liveDates(season).map((d, idx) => {
     const win = windowFor(season, d.date);
-    const wear = wearNote(forecastFor7(season, d.date, now));
+    const wear = wearFor(season, d, now, preview);
     const seq = isSequence(season);
     const stage = preview ? (seq ? 'easy' : 'cryptic') : stageOf(season, d, now);
     const open = stage !== 'sealed';
@@ -425,6 +426,7 @@ export function plannerView(season) {
               alternatives: lockedReason(season, r.date) ? [] : swapOptions(season, r.date, i),
             };
           }),
+          dress: dressNote(season, d),
           bookingTasks: d.bookingTasks ?? [], prepTasks: d.prepTasks ?? [],
           bonus: (d.challenges ?? []).filter((c) => c.bonusKey).map((c) => {
             const spot = (win?.bonus ?? []).find((b) => b.key === c.bonusKey);
@@ -665,7 +667,8 @@ export function calendarFor(season, version) {
 // Dates as the reminder job needs them: couple-visible dates with their time window.
 export const reminderDates = (season, now = new Date()) => liveDates(season).map((d) => {
   const w = windowFor(season, d.date);
-  const wear = wearNote(forecastFor7(season, d.date, now))?.text;
+  const w7 = wearFor(season, d, now);
+  const wear = [w7?.text, w7?.dress].filter(Boolean).join(' ');
   return { date: d.date, start: w.start, end: w.end, ...(wear ? { wear } : {}) };
 });
 
