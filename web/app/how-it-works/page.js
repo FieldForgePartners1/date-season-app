@@ -48,7 +48,7 @@ const WHO = [
   ['Couples', 'Romantic or just playful. You choose how flirty the clues get.', '/start?for=night'],
   ['Friends', 'Two of you, or a group of 4 to 6 with a link each. Strictly platonic.', '/start?for=friends'],
   ['First dates', 'One public place for about an hour. Nobody shares their address.', '/meet'],
-  ['Grown-up family', 'Siblings, a parent, a favorite cousin. Pick “Just friends” and every clue stays platonic.', '/start'],
+  ['Family', 'Two to six of you, planned around the youngest. Every clue stays platonic.', '/start?for=family'],
   ['Someone you’ve missed', 'Give Mallow your old inside jokes. They turn up in the riddles.', '/start'],
 ];
 

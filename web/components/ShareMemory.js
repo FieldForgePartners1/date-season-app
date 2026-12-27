@@ -23,7 +23,7 @@ function download(file) {
 }
 
 // Use with key={memory.id}, so each photo starts fresh.
-export default function ShareMemory({ src, kind }) {
+export default function ShareMemory({ src, kind, minors = false }) {
   const [state, setState] = useState(''); // '' | 'getting' | 'ready' | 'sites' | 'error'
   const file = useRef(null);
   // A photo is on screen already, so having it in hand costs nothing. Phones only open the share sheet right after a tap.
@@ -50,7 +50,7 @@ export default function ShareMemory({ src, kind }) {
       <p className="small muted" role="status">
         {state === 'sites' ? <>Your {kind} is downloading. Add it to a post on {SITES.map(([n, href], i) => <span key={n}>{i > 0 && (i === SITES.length - 1 ? ' or ' : ', ')}<a href={href} target="_blank" rel="noreferrer">{n}</a></span>)}.</>
           : state === 'error' ? `That ${kind} didn’t load. Check your connection and try again.`
-          : 'Instagram, Snapchat, Facebook or any app you use. Mallow can’t take back a post, so ask the others in it first.'}
+          : `Instagram, Snapchat, Facebook or any app you use. Mallow can’t take back a post, so ask ${minors ? 'a parent of any child' : 'the others'} in it first.`}
       </p>
     </div>
   );

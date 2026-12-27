@@ -74,7 +74,7 @@ export function PickFile({ accept = 'image/*,video/*', onFile, children, classNa
   );
 }
 
-export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' }, theme }) {
+export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' }, theme, minors = false }) {
   const [open, setOpen] = useState(null);
   const [tag, setTag] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -118,12 +118,12 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="Memory" onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           <div className="lightbox-inner">
             {shown.kind === 'photo' ? <img src={shown.src} alt={shown.caption || 'Memory'} /> : <video src={shown.src} controls playsInline autoPlay />}
-            <ShareMemory key={shown.id} src={shown.src} kind={shown.kind} />
+            <ShareMemory key={shown.id} src={shown.src} kind={shown.kind} minors={minors} />
             <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
-              <label className="check small" style={{ margin: 0 }}>
+              {!minors && <label className="check small" style={{ margin: 0 }}>
                 <input type="checkbox" checked={shown.shareWithTeam} onChange={(e) => mem.share(shown.id, e.target.checked)} />
                 <span>OK to share with the Mallow team</span>
-              </label>
+              </label>}
               <span className="row" style={{ gap: 8 }}>
                 <button type="button" className="btn ghost small danger" onClick={() => setDeleting(true)}>Delete</button>
                 <button type="button" className="btn ghost small" onClick={() => setOpen(null)}>Close</button>
@@ -137,13 +137,13 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
 }
 
 // Feedback about the app, from the couple or the planner.
-export function Feedback({ url, who = 'you' }) {
+export function Feedback({ url, who = 'you', minors = false }) {
   const [rating, setRating] = useState(0);
   const [text, setText] = useState('');
   const [fix, setFix] = useState('');
   const [quote, setQuote] = useState({ ok: false, name: '', town: '' });
   const [state, setState] = useState(''); // '', 'sending', 'sent', or an error
-  const canQuote = rating >= 4 && text.trim().length >= 8;
+  const canQuote = !minors && rating >= 4 && text.trim().length >= 8;
   if (state === 'sent') return <section className="card"><p style={{ margin: 0 }}><strong>Thank you.</strong> Every note gets read, and it shapes what we build next.</p></section>;
   return (
     <section className="card stack" aria-labelledby="fb-h">

@@ -117,7 +117,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       const j = await r.json();
       if (j.view) setV({ ...j.view, edits: (v.edits ?? 0) + (j.ok ? 1 : 0) });
       if (j.ok) {
-        setToast(`${j.message}${v.status === 'live' && !v.kept ? ` ${them} ${v.group ? 'see' : 'sees'} it straight away.` : ''}`);
+        setToast(`${j.message}${v.status === 'live' && !v.kept ? ` ${them} sees it straight away.` : ''}`);
         clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000);
       }
       return j;
@@ -132,7 +132,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
   const n = words(v.profile);
-  const them = v.group ? 'The group' : 'Your partner';
+  const onPhone = ['kids', 'little'].includes(v.profile.family?.youngest); // under 13s play on the adult's phone: one link
+  const other = onPhone ? 'the family' : v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
+  const crew = v.profile.family ? 'the family' : 'the group';
+  const them = (v.group ? crew : other).replace(/^(the|your) /, (m) => m[0].toUpperCase() + m.slice(1));
   const busy = BUSY.includes(v.status) && !v.stalled;
   // Nothing fits these answers, so trying the same ones again won't help: changing them is the next step.
   const noFit = /^No date could be filled/.test(v.error ?? '');
@@ -162,7 +165,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <h1>{v.title ?? `Your ${n.many}`}</h1>
       <p className="muted">
         <span className={`pill ${v.status === 'live' ? 'ok' : v.status === 'failed' || v.stalled ? 'bad' : ''}`}>{v.stalled ? 'Stopped' : v.kept && v.status === 'live' ? 'Yours' : v.kept && v.status === 'drafting' ? 'Writing it up' : STATUS[v.status] ?? v.status}</span>{' '}
-        {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? (v.group ? 'You plan, the group is surprised.' : 'You plan, your partner is surprised.') : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
+        {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? `You plan, ${v.group ? crew : other} is surprised.` : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
       </p>
 
       {busy && (
@@ -180,7 +183,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         <div className="card stack">
           <div className="error">{v.error}</div>
           <div className="row">
-            <a className={`btn ${noFit ? '' : 'ghost'}`} href={canChange ? '/start?again=1' : nextDateHref(v.profile.label)}>{canChange ? 'Change my answers' : 'Start with new answers'}</a>
+            <a className={`btn ${noFit ? '' : 'ghost'}`} href={canChange ? '/start?again=1' : nextDateHref(v.profile.label, !!v.profile.family)}>{canChange ? 'Change my answers' : 'Start with new answers'}</a>
             <button className={`btn ${noFit ? 'ghost' : ''}`} onClick={regenerate}>Try again</button>
           </div>
         </div>
@@ -204,7 +207,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           {v.allOver && <>
             <div className="card stack" style={{ marginBottom: 20 }}>
               <h2 style={{ margin: 0 }}>Ready for another?</h2>
-              <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.profile.label)}>Plan our next {n.one} <span className="arrow" aria-hidden="true">→</span></a>
+              <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.profile.label, !!v.profile.family)}>Plan our next {n.one} <span className="arrow" aria-hidden="true">→</span></a>
             </div>
             <div style={{ marginBottom: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>
           </>}
@@ -212,48 +215,49 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           {v.status === 'live' && v.kept ? (
             <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
               <h2>This one’s your idea</h2>
-              <p style={{ margin: 0 }}>{v.names.partner || 'Your partner'} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
+              <p style={{ margin: 0 }}>{them} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
               <p className="small muted" style={{ margin: 0 }}>The calendar entries say “Our {n.one}” and list your stops, so skip this if they can see your calendar.</p>
               <div className="row"><a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a></div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
-              <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>Get a link to send them</button></p>
+              <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>{onPhone ? 'Turn the clues on' : 'Get a link to send them'}</button></p>
             </div>
           ) : v.status === 'live' ? (
             <div ref={shareRef} tabIndex={-1} className="card stack share-card" style={{ marginBottom: 20 }}>
               {v.guestLinks?.length ? <>
                 <h2>Send each person their own link</h2>
-                <p className="small muted" style={{ margin: 0 }}>Everyone sees the same clues. Whoever cracks one first opens it for the whole group, and gets the credit.</p>
+                <p className="small muted" style={{ margin: 0 }}>Everyone sees the same clues. Whoever cracks one first opens it for everyone, and gets the credit.</p>
                 <div className="stack" style={{ gap: 8 }}>{v.guestLinks.map((g) => <GuestLink key={g.path} name={g.name} url={`${origin}${g.path}`} next={v.guestLinks.find((x) => !sentTo.includes(x.path))?.path === g.path} onCopied={() => setSentTo((s) => [...s, g.path])} />)}</div>
                 <p className="small muted" style={{ margin: 0 }}>Your own puzzle link: <a href={coupleUrl}>open it</a> (it doesn’t show answers).</p>
               </> : <>
-              <h2>Send this to {v.names.partner || (v.surprised ? 'both of you' : 'your partner')}</h2>
+              <h2>{onPhone ? 'Open this on your phone' : <>Send this to {v.surprised && !v.names.partner ? 'both of you' : other}</>}</h2>
+              {onPhone && <p className="small muted" style={{ margin: 0 }}>The kids solve the clues there with you. It doesn’t show answers. <a href={coupleUrl}>Open it here</a></p>}
               <div className="row" style={{ flexWrap: 'nowrap' }}>
                 <input ref={linkRef} readOnly value={coupleUrl} aria-label="Link for the couple" onFocus={(e) => e.target.select()} />
                 <button className="btn small" onClick={() => copy(coupleUrl, linkRef.current)}>{copied ? 'Copied' : 'Copy'}</button>
               </div>
-              {(copied || copyFailed) && <p className="small" role="status">{copied ? 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
+              {(copied || copyFailed) && <p className="small" role="status">{copied ? onPhone ? 'Copied. Paste it into your phone’s browser.' : 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
               </>}
-              <p className="small muted" style={{ margin: 0 }}>Add to calendars. Theirs just says “somewhere secret”.</p>
+              <p className="small muted" style={{ margin: 0 }}>Add to calendars. {onPhone ? 'The family one' : 'Theirs'} just says “somewhere secret”.</p>
               <div className="row">
-                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : 'Their calendar'}</a>
+                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : onPhone ? 'Family calendar' : 'Their calendar'}</a>
                 {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a>}
               </div>
               <Nudges token={token} pushKey={pushKey} who="planner" />
-              {v.canKeep && <p className="small" style={{ margin: 0 }}>Not sent it? <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
+              {v.canKeep && <p className="small" style={{ margin: 0 }}>{onPhone ? 'Rather skip the clues?' : 'Not sent it?'} <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
             </div>
           ) : (<>
 
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? 'the group' : v.surprised ? 'you both' : 'your partner'}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? crew : v.surprised ? 'you both' : other}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <button className="linkish small" onClick={() => setConfirming('start-over')}>Start over</button>
               </div>
             </div>
             {(v.kept || v.canKeep) && (
               <details className="card" style={{ marginBottom: 20 }}>
-                <summary><strong>{v.kept ? 'Only you see this plan.' : 'They get a link with clues to solve.'}</strong> <span className="small muted">Change</span></summary>
+                <summary><strong>{v.kept ? 'Only you see this plan.' : onPhone ? 'The kids solve clues on your phone.' : 'They get a link with clues to solve.'}</strong> <span className="small muted">Change</span></summary>
                 <div className="grid2" role="group" aria-label="Who sees the plan?" style={{ marginTop: 12 }}>
-                  <button type="button" className="choice" aria-pressed={!v.kept} onClick={() => v.kept && setKeep(false)}><strong>Send them a link</strong><span className="muted small">They get clues to solve. You send the link yourself.</span></button>
+                  <button type="button" className="choice" aria-pressed={!v.kept} onClick={() => v.kept && setKeep(false)}><strong>{onPhone ? 'Solve clues on my phone' : 'Send them a link'}</strong><span className="muted small">{onPhone ? 'You get one link, for your phone.' : 'They get clues to solve. You send the link yourself.'}</span></button>
                   <button type="button" className="choice" aria-pressed={v.kept} onClick={() => !v.kept && setKeep(true)}><strong>Keep it to myself</strong><span className="muted small">No link, no clues, so you can make it your own idea.</span></button>
                 </div>
               </details>
@@ -287,16 +291,16 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           <div style={{ marginTop: 24 }} />
           {v.opener && !v.kept && <div className="card" style={{ margin: '0 0 16px' }}><p className="eyebrow">The opening clue</p><p className="serif rich" style={{ fontSize: '1.15rem' }}>{v.opener.teaser}</p><p className="small muted" style={{ margin: 0 }}>Answer: <strong className="mono">{v.opener.keyword}</strong></p></div>}
           {v.toast && <section className="card stack" style={{ marginBottom: 16 }}>
-            <h2 style={{ margin: 0 }}>How {v.group ? 'the group is' : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
+            <h2 style={{ margin: 0 }}>How {v.group ? `${crew} is` : v.surprised ? 'you’re both' : 'they’re'} doing</h2>
             <ToastMeter points={v.toast.points} max={v.toast.max} breakdown={v.toast.breakdown} n={n} />
           </section>}
-          {!v.group && !v.kept && <GiftCard v={v} token={token} onView={setV} />}
+          {!v.group && !v.kept && !onPhone && <GiftCard v={v} token={token} onView={setV} />}
           <AboutUs v={v} token={token} onView={setV} />
           <PlanCard v={v} token={token} onView={setV} n={n} />
           {v.status === 'live' && !v.allOver && (v.kept ? v.anyOver : v.usage?.opened > 0) && <div style={{ marginTop: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>}
           <p style={{ margin: '24px 0 0' }}><button type="button" className="linkish small danger-link" onClick={() => setConfirming('delete')}>Delete these {n.many}</button></p>
           <ConfirmDialog open={confirming === 'delete'} danger title={`Delete these ${n.many}?`} action="Delete for good" onClose={() => setConfirming('')} onConfirm={removeAll}>
-            {v.kept ? `This removes every ${n.one} and its calendar entry.` : <>This removes every {n.one}, clue, photo and calendar entry for {v.group ? 'everyone' : 'both of you'}.</>} It can’t be undone.
+            {v.kept ? `This removes every ${n.one} and its calendar entry.` : <>This removes every {n.one}, clue, photo and calendar entry for {v.group || onPhone ? 'everyone' : 'both of you'}.</>} It can’t be undone.
           </ConfirmDialog>
           <ConfirmDialog open={confirming === 'keep'} title="Keep it to yourself?" action="Turn off the link" onClose={() => setConfirming('')} onConfirm={async () => { await setKeep(true); setConfirming(''); }}>
             The link stops working and nothing is sent to them. If you’ve already sent it, they’ll see “not found”.

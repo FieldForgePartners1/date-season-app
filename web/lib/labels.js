@@ -8,6 +8,7 @@ export const BUDGETS = [
 ];
 export const budgetLabel = (b) => BUDGETS.find(([k]) => k === b)?.[1] ?? '$50–$120';
 export const BUDGET_NOTE = 'What you’d like to spend for two, per date, at the places you go. Mallow plans to fit it; Mallow’s own price is separate.';
+export const FAMILY_BUDGET_NOTE = 'One total for everyone coming, per adventure, at the places you go. Mallow plans to fit it; Mallow’s own price is separate.';
 export const DIFFICULTY = { easy: 'Easy', cryptic: 'Cryptic', hard: 'Hard' };
 export const CLUE_STYLE = { sequence: 'Three clues', single: 'One clue' };
 export const VIBE = { romantic: 'Romantic', playful: 'Playful', friends: 'Friends' };

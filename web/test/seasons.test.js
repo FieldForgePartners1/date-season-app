@@ -333,7 +333,7 @@ test('vibe: a friends season rejects romantic language; settings switch the vibe
   const s = editable(); s.profile.vibe = 'friends'; s.draft.dates[0].challenges = [{ text: 'race', points: 5 }, { text: 'sing', points: 3 }]; revalidate(s);
   assert.equal(s.results[0].ok, true, s.results[0].errors.join());
   const r = await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'A kiss under the lights' });
-  assert.equal(r.ok, false); assert.match(r.errors.join(' '), /friends dates/);
+  assert.equal(r.ok, false); assert.match(r.errors.join(' '), /platonic/);
   const { updateSettings } = await import('../lib/seasons.js');
   assert.equal((await updateSettings(s, { vibe: 'romantic' })).ok, true);
   assert.equal((await editSeason(s, { kind: 'text', date: '2027-01-02', field: 'clue', value: 'A kiss under the lights' })).ok, true);
@@ -693,6 +693,48 @@ test('keep it to myself: refused once they are part of it, for groups, gifts and
   assert.equal((await updateSettings(kept, { gift: { to: 'Sam' } })).ok, false);
 });
 
+test('family signup: one name is a pair, more get a link each, and it stays platonic', async () => {
+  const { createSeason, guestLinks, updateSettings } = await import('../lib/seasons.js');
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u) => { assert.match(String(u?.url ?? u), /geocoding-api/); return new Response(JSON.stringify({ results: [{ name: 'Testburg', admin1: 'Texas', country_code: 'US', latitude: 30.1, longitude: -95.4, timezone: 'America/Chicago', population: 90000 }] }), { headers: { 'content-type': 'application/json' } }); };
+  try {
+    const input = { area: 'Testburg, TX', mode: 'A', budget: 'mid', travelMinutes: 25, dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }], family: { youngest: 'teens' }, plannerName: 'Dana', partnerName: 'Old name' };
+    const pair = await createSeason({ ...input, guests: ['Max'], group: true });
+    assert.equal(pair.names.partner, 'Max'); assert.equal(pair.guests, undefined); assert.equal(pair.profile.party, undefined);
+    assert.deepEqual(pair.profile.family, { youngest: 'teens', size: 2 });
+    const three = await createSeason({ ...input, guests: ['Max', 'Ivy'] });
+    assert.deepEqual(three.profile.party, { kind: 'group', size: 3 }); assert.deepEqual(guestLinks(three).map((g) => g.name), ['Max', 'Ivy']);
+    assert.equal(three.names.partner, '');
+    await assert.rejects(createSeason({ ...input, guests: [] }), (e) => /at least one person/.test(e.problems[0]));
+    await assert.rejects(createSeason({ ...input, family: {}, guests: ['Max'] }), (e) => /youngest/.test(e.problems.join()));
+    await assert.rejects(createSeason({ ...input, family: undefined, group: true, guests: ['Max', 'Ivy'] }), (e) => /4 to 6/.test(e.problems[0]));
+    assert.equal((await updateSettings(pair, { vibe: 'romantic' })).ok, false);
+    assert.equal(pair.profile.vibe, 'friends');
+  } finally { globalThis.fetch = real; }
+});
+
+test('family with kids: later edits keep the bedtime, and nothing goes public', async () => {
+  const { editSeason } = await import('../lib/edits.js');
+  const { setShare, addFeedback } = await import('../lib/memories.js');
+  const s = season(); s.status = 'ready'; s.profile.vibe = 'friends'; s.profile.family = { youngest: 'kids', size: 2 };
+  s.shortlist.dates[0].start = '16:00'; s.shortlist.dates[0].end = '20:00'; s.draft.dates[0].stops = [];
+  const r = await editSeason(s, { kind: 'time', date: '2027-01-02', start: '18:00' }, { now: before });
+  assert.equal(r.ok, false); assert.match(JSON.stringify(r), /too late for the youngest/);
+  s.memories = [{ id: 'm1' }];
+  assert.equal(await setShare(s, 'm1', true), false);
+  await addFeedback(s, 'couple', { rating: 5, text: 'We loved it', quote: { ok: true, name: 'Max' } });
+  assert.equal(s.feedback[0].quote, undefined);
+});
+
+test('family puzzles leave out kisses, dates and wine', async () => {
+  const { wordSearch, crosswordSolution } = await import('../lib/puzzles.js');
+  for (const ans of ['LANTERN', 'COMPASS', 'PEPPER', 'KITE', 'WIND', 'VIOLET']) for (const seed of ['a', 'b', 'c', 'd']) {
+    const words = [...(wordSearch(ans, seed, true)?.words ?? []), ...(crosswordSolution(ans, seed, true) ?? [])];
+    assert.ok(words.length);
+    for (const w of ['KISS', 'DATE', 'LOVE', 'WINE', 'MOUTH']) assert.ok(!words.includes(w), w);
+  }
+});
+
 // ---------- nobody gets stuck ----------
 const { giveUp, isStalled } = await import('../lib/seasons.js');
 
@@ -794,4 +836,23 @@ test('what to wear fits what the date involves, and never hints at where', async
   assert.match(plannerView(s).dates[0].dress, /Sturdy/);
   d.stops[0].venueId = second.key;
   assert.match(dressNote(s, d), /messy/);
+});
+
+test('family with anyone under 13: no names kept, one link, two teams on one phone', async () => {
+  const { createSeason, guestLinks, players } = await import('../lib/seasons.js');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ results: [{ name: 'Testburg', admin1: 'Texas', country_code: 'US', latitude: 30.1, longitude: -95.4, timezone: 'America/Chicago', population: 90000 }] }), { headers: { 'content-type': 'application/json' } });
+  try {
+    const input = { area: 'Testburg, TX', mode: 'A', budget: 'mid', travelMinutes: 25, dates: [{ date: '2099-05-02', start: '13:00', end: '17:30' }], plannerName: 'Dana' };
+    for (const youngest of ['kids', 'little']) {
+      const s = await createSeason({ ...input, family: { youngest }, familySize: 4, group: true, guests: ['Maxine', 'Ivy'], partnerName: 'Maxine' });
+      assert.ok(!/Maxine|Ivy/.test(JSON.stringify(s)), 'a name sent anyway is dropped');
+      assert.deepEqual(guestLinks(s), []); assert.deepEqual(s.profile.family, { youngest, size: 4 });
+      assert.deepEqual(players(s).map((p) => p.name), ['Grown-ups', 'Kids']);
+      for (const familySize of [undefined, 1, 7, 2.5]) await assert.rejects(createSeason({ ...input, family: { youngest }, familySize, guests: ['Maxine'] }), (e) => /how many/.test(e.problems[0]));
+    }
+  } finally { globalThis.fetch = real; }
+  const s = season(); s.profile.vibe = 'friends'; s.profile.family = { youngest: 'kids', size: 3 };
+  const v = coupleView(s, { now: after });
+  assert.equal(v.onePhone, 3); assert.deepEqual(v.names, { planner: 'Grown-ups', partner: 'Kids' });
 });

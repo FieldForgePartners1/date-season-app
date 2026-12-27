@@ -32,4 +32,5 @@ test('answers: only the plan they were sent for can offer to change them', () =>
 test('next date: one date, with the town when it is known', () => {
   assert.equal(nextDateHref('The Woodlands, TX'), '/start?dates=1&area=The%20Woodlands%2C%20TX');
   assert.equal(nextDateHref(null), '/start?dates=1');
+  assert.equal(nextDateHref('X', true), '/start?dates=1&area=X&for=family');
 });

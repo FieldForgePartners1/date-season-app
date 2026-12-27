@@ -24,6 +24,7 @@ import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
+import { hasMinors, onePhone, FAMILY_MIN, FAMILY_MAX } from '@date-season/engine/family';
 import { PLAN_IDS, usageFor } from './plans.js';
 
 const token = () => randomBytes(18).toString('base64url');
@@ -42,11 +43,22 @@ const canKeep = (season) => season.profile?.mode === 'A' && !isGroup(season) && 
 
 export async function createSeason(input) {
   const place = input.area ? await geocode(input.area) : null;
+  // Family: 1 to 5 names besides the planner. One name is a pair; two or more get a link each, like a group.
+  // With anyone under 13, only a head count: any names sent are dropped here, never stored.
+  const young = onePhone({ family: input.family });
+  if (young) {
+    const size = Number(input.familySize);
+    if (!(Number.isInteger(size) && size >= FAMILY_MIN && size <= FAMILY_MAX)) throw Object.assign(new Error('family'), { problems: [`Tell us how many of you are coming, ${FAMILY_MIN} to ${FAMILY_MAX}.`] });
+    input = { ...input, group: false, guests: [], partnerName: '' };
+  }
+  const kin = input.family && !young ? [...new Set((Array.isArray(input.guests) ? input.guests : []).map(clip).filter(Boolean))].slice(0, FAMILY_MAX - 1) : null;
+  if (kin && !kin.length) throw Object.assign(new Error('family'), { problems: ['Add the name of at least one person coming with you.'] });
+  if (kin) input = { ...input, group: kin.length > 1, guests: kin, familySize: kin.length + 1, partnerName: kin.length > 1 ? '' : kin[0] };
   const profile = profileFromSignup(input, place);
   // A group: everyone but the planner gets their own link (the group link plus a personal key).
   const guests = input.group ? [...new Set((Array.isArray(input.guests) ? input.guests : []).map(clip).filter(Boolean))].slice(0, MAX_GUESTS)
     .map((name) => ({ key: randomBytes(5).toString('base64url').replace(/[-_]/g, 'x'), name })) : [];
-  if (input.group && guests.length < MIN_GUESTS) throw Object.assign(new Error('group'), { problems: [`A group is 4 to 6 people: add ${MIN_GUESTS} to ${MAX_GUESTS} names besides yours.`] });
+  if (input.group && !kin && guests.length < MIN_GUESTS) throw Object.assign(new Error('group'), { problems: [`A group is 4 to 6 people: add ${MIN_GUESTS} to ${MAX_GUESTS} names besides yours.`] });
   if (guests.length) profile.vibe = 'friends'; // groups are platonic adventures
   const season = {
     id: profile.id,
@@ -143,7 +155,7 @@ const guessOffs = (season, d) => {
 };
 // Guess-off wins per person, and the points they add to the shared total.
 // Who plays guess-offs: the couple, or the organizer plus each guest (by their link key).
-export const players = (season) => (isGroup(season)
+export const players = (season) => (onePhone(season.profile) ? [{ id: 'planner', name: 'Grown-ups' }, { id: 'partner', name: 'Kids' }] : isGroup(season)
   ? [{ id: 'planner', name: season.names?.planner || 'Organizer' }, ...(season.guests ?? []).map((g) => ({ id: g.key, name: g.name }))]
   : [{ id: 'planner', name: season.names?.planner || 'Player 1' }, { id: 'partner', name: season.names?.partner || 'Player 2' }]);
 export function guessScore(season) {
@@ -261,11 +273,12 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   const base = {
     title: season.draft?.title ?? `Your ${words(season.profile).many}`,
     vibe: season.profile.vibe ?? 'romantic',
+    ...(season.profile.family ? { family: true, minors: hasMinors(season.profile), ...(onePhone(season.profile) ? { onePhone: season.profile.family.size } : {}) } : {}),
     timezone: season.profile.timezone ?? null,
     themeId: season.profile.theme,
     theme: { name: theme.name, palette: theme.palette, mascot: theme.mascot, confetti: theme.confetti, wrongAnswer: theme.wrongAnswer },
     mode: season.profile.mode,
-    names: season.names,
+    names: onePhone(season.profile) ? { planner: 'Grown-ups', partner: 'Kids' } : season.names,
     live: season.status === 'live' || preview,
     opened: p.opened || preview,
     opener: { teaser: season.draft?.opener?.teaser ?? '', clue: p.openerClue ? letterClue(season) : null },
@@ -324,7 +337,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       if (preview && season.profile.mode !== 'B' && !p.hints[d.date]) view.previewHint = d.hint;
     }
     // The riddle can come as a word search or mini crossword instead (the riddle text stays as a fallback).
-    if (view.clue && !unlocked) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date); if (pz) view.puzzle = pz; }
+    if (view.clue && !unlocked) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date, !!season.profile.family); if (pz) view.puzzle = pz; }
     if (unlocked) {
       const r = resultFor(season, d.date);
       view.stops = r.stops.map((s) => ({
@@ -630,6 +643,7 @@ export async function updateSettings(season, input = {}) {
   }
   if ('vibe' in input) {
     if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };
+    if (season.profile.family && input.vibe !== 'friends') return { ok: false, error: 'Family adventures stay platonic.' };
     if (isGroup(season) && input.vibe !== 'friends') return { ok: false, error: 'Group adventures stay platonic.' };
     season.profile.vibe = input.vibe; if (input.vibe === 'friends') season.profile.spice = 'sweet'; changed.push(`vibe: ${input.vibe}`);
   }

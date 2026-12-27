@@ -41,7 +41,7 @@ export default function SpeakAbout({ onAdd }) {
         <p style={{ margin: 0 }}><strong>Just tell Mallow</strong> <span className="small muted">Loves, hates, inside jokes.</span></p>
       </div>
       {!heard && <>
-        <textarea rows={3} value={said + (speech.interim ? ` ${speech.interim}` : '')} onChange={(e) => setSaid(e.target.value)} aria-label="Tell us about you two" placeholder="Met at trivia, loves pancakes, hates heights…" maxLength={3000} />
+        <textarea rows={3} value={said + (speech.interim ? ` ${speech.interim}` : '')} onChange={(e) => setSaid(e.target.value)} aria-label="Tell us about yourselves" placeholder="Met at trivia, loves pancakes, hates heights…" maxLength={3000} />
         <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
           {speech.supported ? <MicButton speech={speech} label="Speak your answer" /> : <span className="small muted">Type, or use your mic.</span>}
           <button type="button" className="btn small" disabled={busy || said.trim().length < 8} onClick={() => understand()}>{busy ? 'Listening back…' : 'Use this'}</button>

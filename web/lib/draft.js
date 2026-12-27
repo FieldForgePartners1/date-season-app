@@ -22,4 +22,4 @@ export function readAnswers(raw, token, now = Date.now()) {
   } catch { return null; }
 }
 
-export const nextDateHref = (town) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}`;
+export const nextDateHref = (town, family = false) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}${family ? '&for=family' : ''}`;

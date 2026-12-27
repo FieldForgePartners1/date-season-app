@@ -10,6 +10,7 @@ import { sunsetLocalMinutes } from './sun.js';
 import { profileOffset } from './tz.js';
 import { eventsForDay } from './events.js';
 import { dayName } from './hours.js';
+import { hasMinors, recipeBudget, NOT_FOR_MINORS } from './family.js';
 
 // Most a couple would pay per ticket, by budget.
 const TICKET_CAP = { free: 0, low: 40, mid: 90, high: 300 };
@@ -136,9 +137,10 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
 
 async function eventPool(profile, isoDate, earliest, end, slot, travelLimit, reject, log) {
   const events = await eventsForDay(profile, isoDate, travelLimit, log);
-  const cap = TICKET_CAP[profile.budget] ?? 90;
+  const cap = TICKET_CAP[recipeBudget(profile)] ?? 90;
   const out = [];
   for (const e of events) {
+    if (hasMinors(profile) && NOT_FOR_MINORS.test(`${e.title} ${e.venue?.name ?? ''}`)) { reject('not for under 18s'); continue; }
     if (!slot.events.includes(e.kind)) { reject('show type does not fit the slot'); continue; }
     const s0 = parseHHMM(e.start);
     if (s0 < earliest || s0 + e.durationMin > end) { reject('show time outside the date window'); continue; }
@@ -194,6 +196,7 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
       seen.add(v.id);
       const why = forbiddenReason(v, { drinks: (profile.spendOn ?? []).includes('drinks') });
       if (why) { reject('forbidden category'); continue; }
+      if (hasMinors(profile) && NOT_FOR_MINORS.test(`${v.name} ${v.category ?? ''}`)) { reject('not for under 18s'); continue; }
       const month = Number(isoDate.slice(5, 7));
       if (SEASONAL_NAME.test(v.name) && (month <= 3 || month >= 11)) { reject('warm-season-only venue'); continue; }
       if ((v.rating ?? 0) < MIN_RATING) { reject(`rating under ${MIN_RATING}`); continue; }

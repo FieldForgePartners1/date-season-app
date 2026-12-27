@@ -2,6 +2,7 @@
 
 import { coversWindow, parseHHMM } from './hours.js';
 import { travelMinutes } from './geo.js';
+import { endsTooLate, familyCopyProblems, latestEnd } from './family.js';
 
 export const MAX_LEG_MIN = 20;
 
@@ -117,6 +118,8 @@ export function validateSeason(profile, shortlist, draft) {
     if (profile.vibe === 'friends' && /\b(kiss(es|ing)?|romance|romantic|flirt\w*|cuddl\w*|snuggl\w*|smooch\w*|hold(ing)? hands|hand in hand|date night|lovers?|sweetheart|your partner)\b/i.test(copy)) {
       errors.push('friends season uses romantic language');
     }
+    errors.push(...familyCopyProblems(profile, `${copy} ${date.hint ?? ''}`));
+    if (endsTooLate(profile, sl.end)) errors.push(`ends too late for the youngest: finish by ${latestEnd(profile)}`);
     const all = date.challenges ?? [];
     const bonusKeys = new Set((sl?.bonus ?? []).map((b) => b.key));
     for (const c of all) if (c.bonusKey && !bonusKeys.has(c.bonusKey)) { errors.push(`bonus challenge uses unknown spot "${c.bonusKey}"`); }
