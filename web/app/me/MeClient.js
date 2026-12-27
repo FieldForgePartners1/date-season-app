@@ -17,8 +17,8 @@ export default function MeClient({ known }) {
         <div className="note small">
           <p style={{ margin: '0 0 8px' }}>This phone remembers {local.length} more {local.length === 1 ? 'plan' : 'plans'}: {local.map((x) => x.title || 'Your dates').join(', ')}.</p>
           <button type="button" className="btn small" onClick={async () => {
-            const r = await fetch('/api/auth/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: local.map((x) => ({ kind: x.kind, token: x.token })) }) });
-            const j = await r.json().catch(() => ({})); if (j.ok) location.reload(); else setMsg(j.error ?? 'Could not add them.');
+            const r = await fetch('/api/auth/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: local.map((x) => ({ kind: x.kind, token: x.token })) }) }).catch(() => null);
+            const j = (await r?.json().catch(() => null)) ?? {}; if (j.ok) location.reload(); else setMsg(j.error ?? 'Could not add them.');
           }}>Add {local.length === 1 ? 'it' : 'them'} to my account</button>
           {msg && <p className="error small">{msg}</p>}
         </div>

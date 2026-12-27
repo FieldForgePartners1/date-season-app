@@ -57,8 +57,11 @@ export function useMemories(token, enabled, brand = null) {
     } finally { setBusy(null); }
   }
   async function change(method, payload) {
-    const r = await fetch(`/api/s/${token}/memories`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    const j = await r.json(); if (j.memories) setState((s) => ({ ...s, memories: j.memories }));
+    setError('');
+    try {
+      const r = await fetch(`/api/s/${token}/memories`, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const j = await r.json(); if (j.memories) setState((s) => ({ ...s, memories: j.memories })); else setError(j.error ?? 'That didn’t save. Try again.');
+    } catch { setError('That didn’t save. Check your connection and try again.'); }
   }
   return { ...state, busy, error, add, remove: (id) => change('DELETE', { id }), share: (id, on) => change('PATCH', { id, shareWithTeam: on }) };
 }

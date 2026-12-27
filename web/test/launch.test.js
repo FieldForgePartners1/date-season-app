@@ -99,3 +99,13 @@ test('/meet is built once and served for days, so it never bakes in a date', asy
   assert.match(s, /usePrefs\(\{ date: '',/);
   assert.match(s, /useEffect\(\(\) => \{ setToday\(/);
 });
+
+test('"Save my place" sends people somewhere "Find my dates" really is, with sign-in email on or off', async () => {
+  const { emailLink } = await import('../lib/links.js');
+  const { SITE_URL } = await import('../lib/site.js');
+  const r = await emailLink({ id: 'where-to', plannerToken: 'p', coupleToken: 'c' }, 'planner', 'where@example.com', '4821', 'http://x');
+  assert.ok(r.message.includes(`${new URL(SITE_URL).host}/login`));
+  const form = await readFile(new URL('../app/login/LoginForm.js', import.meta.url), 'utf8');
+  assert.equal(form.match(/<EmailLink api="\/api\/links" find [^>]*title="Find my dates"/g).length, 2);
+  assert.match(form, /catch \{ setState\('Could not reach the server/);
+});
