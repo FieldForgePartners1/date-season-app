@@ -29,6 +29,11 @@ date and when each clue opens (local time). The text never names a place, clue o
 and `CRON_SECRET`. On iPhone, push works only after the season is added to the Home Screen (iOS 16.4+); the page
 walks people through it.
 
+### Guess-offs
+Each date gets one question about the area and one about that day in history. They are written alongside the clues from
+Wikipedia articles, and every answer must be quoted from the article and confirmed by a second read (`web/lib/localFacts.js`).
+Dates without one fall back to a distance from their town, then to `web/lib/guessBank.js`. Needs `FIRECRAWL_API_KEY`.
+
 ### Backups
 Once a day every plan is copied to a second private Blob store, and each copy is test-restored. How it works and how
 to put plans back: [docs/BACKUPS.md](docs/BACKUPS.md).

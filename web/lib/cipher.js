@@ -5,6 +5,8 @@
 //   easy    - the plain hint.
 // Answers are taken only at the last stage. Solving never reveals the place early: stops still unlock at the schedule's place time.
 import { scheduleFor } from './schedule.js';
+import { MORSE, PAIRS, MIDDLES, FIRSTS, LINES } from './codeWords.js';
+import { dayNumber } from './guessoff.js';
 
 export { STAGE_POINTS } from './schedule.js';
 const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -41,15 +43,72 @@ export const KINDS = {
 };
 const ORDER = ['shift', 'keypad', 'mirror', 'zigzag', 'numbers'];
 
-// Deterministic per date, so it never changes between page loads.
-export function cipherFor(keyword, date) {
-  const w = String(keyword ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+// The newer set adds Morse code and written puzzles where every line gives one letter. A title may nudge
+// ("First things first") but never explains. `pick` chooses a line for letter i, and doesn't repeat one
+// until that letter's options run out.
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+const lines = (title, w, f) => [title, ...[...w].map(f)].join('\n');
+export const PUZZLES = {
+  morse: {
+    make: (w) => [...w].map((c) => MORSE[c].replace(/\./g, '•').replace(/-/g, '—')).join(' / '),
+    how: 'Morse code, with a slash between letters.',
+  },
+  riddle: {
+    make: (w, pick) => `${lines('Who am I?', w, (c, i) => { const [a, b] = pick(PAIRS[c], i); return `My ${ORDINAL[i] ?? 'next'} is in ${a} but not in ${b}.`; })}\nPut me together and you have me.`,
+    how: 'Each line gives one letter: the only one in the first word that isn’t in the second.',
+  },
+  trivia: {
+    make: (w, pick) => lines('First things first.', w, (c, i) => `${i + 1}. ${pick(FIRSTS[c], i)[0]}`),
+    how: 'Answer each line, then read the first letter of every answer.',
+  },
+  note: {
+    make: (w, pick) => lines('A note from Mallow. Start at the top.', w, (c, i) => pick(LINES[c], i)),
+    how: 'Read the first letter of each line, going down (skip the title).',
+  },
+  middle: {
+    make: (w, pick) => lines('Meet me in the middle.', w, (c, i) => pick(MIDDLES[c], i)),
+    how: 'Take the middle letter of each word.',
+  },
+  missing: { // a run of five letters that goes round from Z to A; the gap is never at either end
+    make: (w) => lines('Somebody didn’t show up.', w, (c, i) => Array.from({ length: 5 }, (_, k) => A[(A.indexOf(c) - 1 - (i % 3) + k + 26) % 26]).filter((x) => x !== c).join(' ')),
+    how: 'Each line is a run of the alphabet with one letter missing. The missing letters spell it.',
+  },
+};
+
+// One kind per calendar day, in a loop of 11, ciphers and written puzzles mostly taking turns. 11 shares
+// nothing with 7, so a weekly date gets a new kind for 11 weeks, and no kind comes back within 10 days.
+export const ORDER2 = ['riddle', 'keypad', 'note', 'mirror', 'trivia', 'zigzag', 'middle', 'morse', 'missing', 'shift', 'numbers'];
+
+const plain = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+function build(kind, w, day) {
+  const n = 3 + (day % 5);
+  if (KINDS[kind]) return { kind, n, text: KINDS[kind].make(w, n), how: KINDS[kind].how(n) };
+  const used = {};
+  const pick = (options, i) => {
+    const k = (used[w[i]] = (used[w[i]] ?? -1) + 1);
+    const ok = options.filter((o) => ![o].flat().some((x) => plain(x).includes(w))); // never a line with the answer written in it
+    const from = ok.length ? ok : options;
+    return from[(day + k) % from.length];
+  };
+  return { kind, text: PUZZLES[kind].make(w, pick), how: PUZZLES[kind].how };
+}
+
+// Deterministic per date, so it never changes between page loads. Set 2 is the newer kinds.
+export function cipherFor(keyword, date, set = 1) {
+  const w = plain(keyword);
+  if (set === 2) {
+    const day = dayNumber(date);
+    // Where a kind would show the answer as it is (a very short word can), the next kind takes its place.
+    for (let i = 0; i < ORDER2.length; i++) {
+      const c = build(ORDER2[(day + i) % ORDER2.length], w, day);
+      if (!plain(c.text).includes(w)) return c;
+    }
+  }
   const seed = [...date].reduce((s, ch) => s + ch.charCodeAt(0), 0);
   const kind = ORDER[seed % ORDER.length];
   const n = 3 + (seed % 5);
   return { kind, n, text: KINDS[kind].make(w, n), how: KINDS[kind].how(n) };
 }
-
 
 // Times for the three stages, from the shared schedule.
 export function stageTimes(isoDate, start, tz) {

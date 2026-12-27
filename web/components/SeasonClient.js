@@ -236,6 +236,13 @@ function Ladder({ d, now, tz }) {
   );
 }
 
+// A coded message: one line of code, or a written puzzle with a title and a line for each letter.
+function CodeText({ text, small }) {
+  const [title, ...rest] = text.split('\n');
+  if (!rest.length) return <p className={small ? 'mono' : 'cipher-text mono'} style={small ? { margin: 0 } : undefined} aria-label="Coded answer">{text}</p>;
+  return <div className={`cipher-lines ${small ? 'small' : ''}`}><p><strong>{title}</strong></p>{rest.map((l, i) => <p key={i}>{l}</p>)}</div>;
+}
+
 // The answer box. Every try gets a visible result right here: right, wrong (text kept, hint offered),
 // or a problem. In preview the planner can also Reveal anyway.
 function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onReveal, quiet = false }) {
@@ -301,7 +308,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         {d.sequence && d.cipher && d.stage === 'cipher' && (
           <div className="cipher">
             <p className="eyebrow" style={{ margin: '0 0 6px' }}>Coded message</p>
-            <p className="cipher-text mono" aria-label="Coded answer">{d.cipher.text}</p>
+            <CodeText text={d.cipher.text} />
           </div>
         )}
         {d.puzzle && <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.puzzle.kind === 'crossword' ? 'Mini crossword' : 'Word search'}</p><Puzzle p={d.puzzle} onTry={d.canAnswer ? onGuess : null} /></div>}
@@ -309,7 +316,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
           ? <details><summary className="small">Prefer a riddle? Read it instead</summary><p className="rich" style={{ margin: '6px 0 0' }}>{d.clue}</p></details>
           : <div><p className="eyebrow" style={{ margin: '0 0 6px' }}>{d.sequence ? 'The cryptic clue' : 'The clue'}</p><p className="rich" style={{ margin: 0 }}>{d.clue}</p></div>)}
         {d.sequence && d.cipher && d.stage !== 'cipher' && (
-          <details className="small"><summary>See the coded message again</summary><p className="mono" style={{ margin: '6px 0 2px' }}>{d.cipher.text}</p></details>
+          <details className="small"><summary>See the coded message again</summary><div style={{ margin: '6px 0 2px' }}><CodeText text={d.cipher.text} small /></div></details>
         )}
         {d.hint ? <p className="small rich" style={{ margin: 0 }}><strong>{d.sequence ? 'Easy clue:' : 'Hint:'}</strong> {d.hint}</p>
           : d.sequence ? null

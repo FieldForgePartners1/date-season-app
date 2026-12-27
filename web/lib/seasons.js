@@ -25,6 +25,7 @@ import { profileOffset } from '@date-season/engine/tz';
 import { shiftDays } from './schedule.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
+import { localFacts, namesPlace, readArticle } from './localFacts.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
 import { circleOf } from './again.js';
@@ -71,6 +72,7 @@ export async function createSeason(input, { learned = null } = {}) {
     coupleToken: token(),
     createdAt: new Date().toISOString(),
     status: 'new',
+    codes: 2, // which set of coded messages: see lib/cipher.js
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
     ...(guests.length ? { guests } : {}),
     ...(input.keep === true && profile.mode === 'A' && !guests.length ? { kept: true } : {}), // see canKeep
@@ -89,7 +91,7 @@ const clip = (s) => (s ? String(s).trim().slice(0, 40) : '');
 const note = (season, msg) => { season.log.push({ at: new Date().toISOString(), msg }); };
 
 // Long-running: call from a background task. Saves progress as it goes so the planner page can poll.
-export async function generate(id, { complete = completion() } = {}) {
+export async function generate(id, { complete = completion(), read = process.env.FIRECRAWL_API_KEY ? readArticle : null } = {}) {
   const season = await store.get(id);
   if (!season) throw new Error('No such season');
   const startedAt = Date.now();
@@ -111,7 +113,10 @@ export async function generate(id, { complete = completion() } = {}) {
       return await store.put(season);
     }
     season.status = 'drafting'; note(season, 'Writing the clues'); await store.put(season);
+    const facts = read ? makeFacts(season, { complete, read }) : null; // written alongside the clues
     const { draft, results } = await draftSeason(season.profile, season.shortlist, writer, { log: (m) => note(season, m.trim()) });
+    // Never hold the plan up for trivia: past 20 more seconds, go without.
+    season.facts = facts ? await Promise.race([facts, new Promise((r) => { setTimeout(r, 20e3, []).unref?.(); })]) : [];
     await finish(season, draft, results);
   } catch (e) {
     season.status = 'failed'; season.error = e.message; note(season, `Failed: ${e.message}`);
@@ -127,6 +132,19 @@ export async function generate(id, { complete = completion() } = {}) {
     if (claim) { await autoFix(id, claim, { complete, startedAt }); return store.get(id); }
   }
   return season;
+}
+
+// Questions about their area and those days, skipping any they had in the earlier plan this one learns from.
+async function makeFacts(season, { complete, read }) {
+  const before = season.learned?.from ? await store.get(season.learned.from).catch(() => null) : null;
+  season.factsHad = [...(before?.factsHad ?? []), ...(before?.facts ?? []).map((f) => f.q)].slice(-60);
+  const dates = season.shortlist.dates.filter((d) => d.template);
+  return localFacts({
+    label: season.profile.home?.label ?? season.profile.label,
+    dates: dates.map((d) => d.date),
+    names: dates.flatMap((d) => (d.slots ?? []).flatMap((x) => (x.candidates ?? []).map((c) => c.name))).filter(Boolean),
+    avoid: season.factsHad,
+  }, { complete, read, log: (m) => note(season, m) });
 }
 
 async function finish(season, draft, results) {
@@ -171,10 +189,16 @@ export const liveDates = (season) => {
   return (season.draft?.dates ?? []).filter((d) => ok.has(d.date)).sort((a, b) => a.date.localeCompare(b.date));
 };
 const resultFor = (season, date) => season.results.find((r) => r.date === date);
+// The plan's own guess-offs, without any that name a stop: places can be swapped in after they were written.
+const ownFacts = (season) => {
+  if (!season.facts?.length) return [];
+  const names = (season.results ?? []).flatMap((r) => (r.stops ?? []).map((s) => s.name)).filter(Boolean);
+  return season.facts.filter((f) => !namesPlace(f.q, names));
+};
 const guessOffs = (season, d) => {
   const i = liveDates(season).findIndex((x) => x.date === d.date);
   const sl = season.shortlist?.dates?.find((x) => x.date === d.date);
-  return guessOffsFor(d.date, i, resultFor(season, d.date)?.stops, (sl?.slots ?? []).flatMap((x) => x.candidates ?? []));
+  return guessOffsFor(d.date, season.progress.guessOffs, { own: ownFacts(season), home: season.profile.home, before: { index: i, stops: resultFor(season, d.date)?.stops, candidates: (sl?.slots ?? []).flatMap((x) => x.candidates ?? []), ids: players(season).map((x) => x.id) } });
 };
 // Guess-off wins per person, and the points they add to the shared total.
 // Who plays guess-offs: the couple, or the organizer plus each guest (by their link key).
@@ -195,6 +219,9 @@ export function guessScore(season) {
   return { tally, pts };
 }
 const windowFor = (season, date) => season.shortlist.dates.find((d) => d.date === date);
+
+// Plans made before the newer kinds of code keep the code they were sent.
+const codeOf = (season, d) => cipherFor(d.keyword, d.date, season.codes);
 
 export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
 // Stage of a date right now, for both clue styles. 'sealed' = nothing to see yet.
@@ -351,7 +378,7 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       const t = stageTimes(d.date, win.start, season.profile.timezone);
       view.times = { cipher: t.cipher.toISOString(), cryptic: t.cryptic.toISOString(), easy: t.easy.toISOString() };
       view.stagePoints = STAGE_POINTS;
-      if (open) view.cipher = { text: cipherFor(d.keyword, d.date).text }; // the code alone: no method, no name
+      if (open) view.cipher = { text: codeOf(season, d).text }; // the code alone: no method, no name
       if (open) view.answerLength = norm(d.keyword).length;
       if (['cryptic', 'easy'].includes(stage) || unlocked) view.clue = d.clue;
       if (stage === 'easy') view.hint = d.hint;
@@ -486,7 +513,7 @@ export function plannerView(season) {
         solved: !!season.progress?.unlocked?.[r.date],
         ...(surprised ? {} : {
           teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword, teaserMayBeStale: !!d.teaserMayBeStale,
-          cipher: isSequence(season) ? cipherFor(d.keyword, d.date) : null,
+          cipher: isSequence(season) ? codeOf(season, d) : null,
           stops: (d.stops ?? []).map((st, i) => {
             const slot = win.slots?.[i];
             const v = slot?.candidates.find((c) => c.key === st.venueId || c.venueId === st.venueId) ?? {};
@@ -624,6 +651,7 @@ export async function guessOff(season, date, id, input = {}) {
     if (!ids.includes(who)) return { ok: false, error: 'Who is guessing?' };
     if (done || rec.guesses[who] != null) return { ok: false, error: 'That guess is locked in.' };
     rec.guesses[who] = Math.round(n * 100) / 100;
+    if (g.qid) rec.q = g.qid; // keeps this question under this guess
   }
   await store.put(season);
   return { ok: true };

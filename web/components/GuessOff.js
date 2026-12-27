@@ -5,7 +5,7 @@
 // In a preview nothing can be saved, so it says where to play (`playUrl`) instead of offering dead buttons.
 import { useState } from 'react';
 
-const fmt = (n, unit) => (unit === '$' ? `$${n}` : `${Number(n).toLocaleString('en-US')} ${unit}`);
+const fmt = (n, unit) => (unit === '$' ? `$${n}` : unit === 'year' ? String(n) : `${Number(n).toLocaleString('en-US')} ${unit}`);
 
 function NumberForm({ label, button, ghost, busy, err, onSubmit }) {
   const [val, setVal] = useState('');
@@ -69,7 +69,7 @@ export default function GuessOff({ g, players = [], me = null, onGuess, onSettle
         <div className="guess-result">
           {players.filter((p) => g.guesses[p.id] != null).map((p) => <span key={p.id}>{p.name}: <b>{fmt(g.guesses[p.id], g.unit)}</b></span>)}
           {g.answer != null
-            ? <span className="guess-answer">Answer: <b>{fmt(g.answer, g.unit)}</b> · {winnersText()}</span>
+            ? <span className="guess-answer">Answer: <b>{fmt(g.answer, g.unit)}</b> · {winnersText()}{g.source && <> <a className="small" href={g.source.url} target="_blank" rel="noreferrer">Source: Wikipedia, {g.source.title}</a></>}</span>
             : !preview && <NumberForm label="The real number" button="Settle it" ghost busy={busy} err={err} onSubmit={(n) => run(() => onSettle(n))} />}
         </div>
       )}

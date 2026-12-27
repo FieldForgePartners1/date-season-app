@@ -314,6 +314,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .ladder li.past { opacity: .45; }
 .cipher { padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .cipher-text { font-size: 1.5rem; letter-spacing: .18em; margin: 0 0 8px; word-break: break-word; }
+.cipher-lines p { margin: 0 0 6px; line-height: 1.5; }
+.cipher-block { display: block; margin: 6px 0; white-space: pre-line; }
 .agerow { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; }
 @media (max-width: 560px) { .agerow { grid-template-columns: 1fr; gap: 4px; } }
 
