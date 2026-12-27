@@ -4,6 +4,7 @@
 // edit checks: swap the outdoor stop for an indoor one that fits, or re-plan the day with the new forecast.
 import { forecastFor } from '@date-season/engine/places';
 import { store } from './store.js';
+import { dressNote } from './dress.js';
 import { swapOptions, lockedReason } from './edits.js';
 
 export const AHEAD_DAYS = 7;
@@ -18,6 +19,7 @@ export function issueFor(f) {
 }
 
 const daysUntil = (iso, now) => (Date.parse(`${iso}T12:00:00Z`) - now.getTime()) / 864e5;
+const soon = (iso, now) => { const a = daysUntil(iso, now); return a >= -0.5 && a <= AHEAD_DAYS + 0.5; };
 
 // What the planner page shows per date: { [date]: { forecast, issue, outdoor: [{ i, name, swapTo }], locked, dismissed } }
 export function weatherNotes(season, now = new Date()) {
@@ -51,12 +53,12 @@ export function weatherNotes(season, now = new Date()) {
 
 // Refresh the cached forecast when it's stale and a date is within reach. Saves only when it fetched.
 export async function refreshWeather(season, { now = new Date(), fetchForecast = forecastFor } = {}) {
-  const soon = (season.draft?.dates ?? []).map((d) => d.date).filter((iso) => { const a = daysUntil(iso, now); return a >= -0.5 && a <= AHEAD_DAYS + 0.5; });
-  if (!soon.length || !season.profile?.home) return false;
+  const dates = (season.draft?.dates ?? []).map((d) => d.date).filter((iso) => soon(iso, now));
+  if (!dates.length || !season.profile?.home) return false;
   const at = Date.parse(season.weatherCheck?.at ?? 0);
-  if (now - at < FRESH_MS && soon.every((iso) => iso in (season.weatherCheck?.byDate ?? {}))) return false;
+  if (now - at < FRESH_MS && dates.every((iso) => iso in (season.weatherCheck?.byDate ?? {}))) return false;
   try {
-    const byDate = await fetchForecast(season.profile.home, soon, season.profile.timezone, { today: now });
+    const byDate = await fetchForecast(season.profile.home, dates, season.profile.timezone, { today: now });
     season.weatherCheck = { at: now.toISOString(), byDate: { ...(season.weatherCheck?.byDate ?? {}), ...byDate } };
     await store.put(season);
     return true;
@@ -80,9 +82,15 @@ export function wearNote(f) {
   return { kind: 'fine', range, text: null };
 }
 
+// Weather and what the date involves, together. Both only in the week before: early enough to find the right shoes, late
+// enough that it isn't another clue. In a preview the planner sees the clothes part at any time.
+export function wearFor(season, d, now = new Date(), preview = false) {
+  const weather = wearNote(forecastFor7(season, d.date, now));
+  const dress = preview || soon(d.date, now) ? dressNote(season, d) : null;
+  return weather || dress ? { kind: 'fine', range: null, text: null, ...weather, ...(dress ? { dress } : {}) } : null;
+}
+
 // The cached forecast for one date, only if it's within the next 7 days.
 export function forecastFor7(season, date, now = new Date()) {
-  const a = daysUntil(date, now);
-  if (a < -0.5 || a > AHEAD_DAYS + 0.5) return null;
-  return season.weatherCheck?.byDate?.[date] ?? null;
+  return soon(date, now) ? season.weatherCheck?.byDate?.[date] ?? null : null;
 }

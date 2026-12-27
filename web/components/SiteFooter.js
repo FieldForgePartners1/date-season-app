@@ -7,6 +7,7 @@ export default function SiteFooter() {
     <footer className="foot small muted">
       <span>Mallow · private pilot · free, no card</span>
       <nav aria-label="Footer" className="foot-links">
+        <Link href="/how-it-works">How It Works</Link>
         <Link href="/the-legend">The Legend of Mallow</Link>
         <Link href="/pricing">Pricing</Link>
         <Link href="/privacy">Privacy</Link>

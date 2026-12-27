@@ -58,5 +58,32 @@
 .meet-fun .linkish { white-space: nowrap; }
 .meet-fun form > input { flex: 1 1 0; min-width: 0; }
 @media (min-width: 561px) { .meet-window { grid-template-columns: 1.2fr 1fr 1fr; } }
-/* The header link to the story. A phone has no room beside "Plan a date", so there it takes its own line. */
-@media (max-width: 759px) { .topbar:has(.legend-link) { padding-bottom: 34px; } .legend-link { position: absolute; left: 0; bottom: 0; line-height: 34px; } }
+/* The two story pages, together in the middle of the header. Without room beside the logo they take a line of their own. */
+.site-nav { display: inline-flex; border-radius: 14px; background: color-mix(in srgb, var(--card) 65%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
+.site-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font: italic 540 1.06rem/1 var(--serif); font-variation-settings: "SOFT" 100, "WONK" 1; white-space: nowrap; text-decoration: none; }
+.site-nav a + a { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--ink) 14%, transparent); }
+.site-nav a:hover, .site-nav a[aria-current] { color: color-mix(in srgb, var(--accent) 78%, var(--ink)); }
+.site-nav a[aria-current] { text-decoration: underline 2px var(--accent); text-underline-offset: 6px; }
+@media (min-width: 1100px) {
+  .site-top { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .site-top .brand { justify-self: start; }
+  .site-top .topbar-right { justify-self: end; }
+  .topbar-right:has(.wb-menu) .pilot-pill { display: none; }
+}
+@media (max-width: 1099px) { .site-top { flex-wrap: wrap; } .site-nav { order: 3; margin-inline: auto; } .site-top::after { content: ''; order: 2; flex-basis: 100%; height: 0; } }
+@media (max-width: 380px) { .site-nav a { padding-inline: 11px; font-size: 1rem; } }
+@media (max-width: 345px) { .site-nav a { padding-inline: 7px; font-size: .9rem; } }
+/* The narrow reading pages keep the two-line header at any size. */
+.narrow > .site-top { display: flex; flex-wrap: wrap; }
+.narrow > .site-top .site-nav { order: 3; margin-inline: auto; }
+.narrow > .site-top::after { content: ''; order: 2; flex-basis: 100%; height: 0; }
+/* Sign in is Mallow as an account picture. Its label drops below on hover and keyboard focus. */
+.signin-mallow { position: relative; flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 22%, transparent); }
+.signin-mallow svg { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.signin-mallow:hover { box-shadow: 0 0 0 2px var(--accent); }
+.signin-mallow span { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.2; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s; }
+.signin-mallow:is(:hover, :focus-visible) span { opacity: 1; }
+/* Posting a photo from the Memory Jar */
+.mem-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mem-share .btn { min-height: 44px; }
+.mem-share p { flex: 1 1 240px; margin: 0; }

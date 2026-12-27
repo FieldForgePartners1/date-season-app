@@ -2,7 +2,6 @@
 .lg { --night: #0c1424; --dusk: #241815; --cream: #FFF4E4; --glow: #F3BE74; --berry: color-mix(in srgb, var(--accent) 78%, var(--ink)); overflow-x: clip; padding-bottom: 32px; }
 .lg-in { max-width: 1160px; margin-inline: auto; padding-inline: 20px; }
 .lg-in > .topbar { padding-top: 20px; margin-bottom: 16px; }
-.lg-here { text-decoration-thickness: 2px; text-decoration-color: var(--accent); }
 .lg h2 { font-size: clamp(2rem, 4.6vw, 3.1rem); letter-spacing: -.03em; line-height: 1.05; }
 .lg .eyebrow { margin: 0 0 10px; color: var(--berry); }
 .lg section img { display: block; max-width: 100%; height: auto; }

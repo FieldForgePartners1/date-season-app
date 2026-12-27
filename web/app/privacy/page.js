@@ -1,4 +1,4 @@
-import Brand from '../../components/Brand';
+import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { CONTACT_EMAIL } from '../../lib/site.js';
 
@@ -8,7 +8,7 @@ export const metadata = { title: 'Privacy · Mallow', description: 'What Mallow 
 export default function Privacy() {
   return (
     <main className="wrap narrow stack prose" id="main">
-      <header className="topbar"><Brand /></header>
+      <SiteHeader />
       <h1>Privacy</h1>
       <p className="muted">Mallow is a small private pilot. This page says what we collect, what it’s for, and who else touches it. Last updated December 2026.</p>
 
@@ -36,7 +36,7 @@ export default function Privacy() {
       <p>We count visits to the homepage, which button people press, and whether that visit ended in a plan. It’s tied to a random number that your browser forgets when you close the tab. We don’t use cookies for this, don’t save your IP address or name with it, and don’t link it to your plan.</p>
 
       <h2>Photos and feedback</h2>
-      <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
+      <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. If you share one to an app like Instagram, that app’s own rules apply to the copy you post. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
 
       <h2>Children</h2>
       <p>Mallow is for adults to set up. On a family plan we ask for the age range of the youngest person. If anyone is under 13, we ask only how many people are coming, not the children’s names, and we make one link, for the adult’s phone. Please don’t hand that link to a child or type a child’s name or details into a free-text box. Photos on plans with anyone under 18 can’t be shared with our team. If you think a child has given us information, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll delete it.</p>
@@ -48,7 +48,7 @@ export default function Privacy() {
       <p>Plans live at private links. Anyone with a link can open it, so share it only with the people coming. Plan pages are kept out of search engines.</p>
 
       <h2>Deleting</h2>
-      <p>You can delete your dates from your plan page, which removes the plan and its photos. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
+      <p>You can delete your dates from your plan page, which removes the plan and its photos for good. We don’t keep a backup of them. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
       <SiteFooter />
     </main>
   );
