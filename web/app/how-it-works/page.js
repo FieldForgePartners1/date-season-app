@@ -4,6 +4,7 @@
 import { publicPage, crumbs } from '../../lib/seo.js';
 import JsonLd from '../../components/JsonLd';
 import Link from 'next/link';
+import { FAMILY_OPEN } from '../../lib/family-open';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import MallowPin from '../../components/MallowPin';
@@ -155,7 +156,7 @@ export default function HowItWorks() {
       <section aria-labelledby="who-h">
         <h2 id="who-h">Made for <em>whoever matters to you.</em></h2>
         <ul className="hw-who">
-          {WHO.map(([who, what, href]) => <li key={who}><Link href={href}><strong className="serif">{who}</strong><span>{what}</span><Arrow /></Link></li>)}
+          {WHO.map(([who, what, href]) => who === 'Family' && !FAMILY_OPEN ? <li key={who}><div><strong className="serif">{who}</strong><span>Coming soon</span></div></li> : <li key={who}><Link href={href}><strong className="serif">{who}</strong><span>{what}</span><Arrow /></Link></li>)}
         </ul>
       </section>
 

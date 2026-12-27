@@ -10,6 +10,7 @@ import { BUDGETS, BUDGET_NOTE, FAMILY_BUDGET_NOTE, words, budgetLabel, DIFFICULT
 import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
 import { YOUNGEST, NO_SPEND, onePhone, endsTooLate, latestEnd } from '../../../engine/src/family.js';
+import { FAMILY_OPEN, withoutFamily } from '../../lib/family-open';
 import { DRAFT, ANSWERS, readDraft, readAnswers, worthKeeping } from '../../lib/draft';
 import { forget, places } from '../../components/Remember';
 import { circleOf, samePeople, readAgain } from '../../lib/again';
@@ -35,7 +36,7 @@ const STEPS = ['Where', 'When', 'Budget', 'Review'];
 
 
 // Pilot research: is the buyer one person planning for a partner, or a couple deciding together?
-const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ['family', 'For family'], ['gift', 'It’s a gift for someone']];
+const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ...(FAMILY_OPEN ? [['family', 'For family']] : []), ['gift', 'It’s a gift for someone']];
 
 // Homepage cards: /start?for=... fills in what the card already told us. Anything here can still be changed.
 const FOR = {
@@ -131,7 +132,7 @@ export default function StartWizard({ themes }) {
       if (saved) {
         const today = localIso(new Date());
         const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
-        setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
+        setF((x) => ({ ...x, ...(FAMILY_OPEN ? saved.f : withoutFamily(saved.f)), theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
         setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
         setResumed(again ? 'again' : 'draft');
       }
@@ -146,7 +147,7 @@ export default function StartWizard({ themes }) {
       const why = FOR[params.get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
-        setF((x) => { const y = { ...x, again: '', vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return why.family ? toFamily({ ...y, family: x.family }) : y; });
+        setF((x) => { const y = { ...x, again: '', vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return !why.family ? y : FAMILY_OPEN ? toFamily({ ...y, family: x.family }) : withoutFamily(y); });
         setStep(0);
       }
     } catch { /* nothing saved */ }
@@ -158,8 +159,9 @@ export default function StartWizard({ themes }) {
     const items = [...(from ? [from] : []), ...places()].map(({ kind, token }) => ({ kind, token }));
     fetch('/api/again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
       .then((r) => (r.ok ? r.json() : null)).then((j) => {
-        setPast(j?.plans ?? []);
-        const mine = from && j?.plans?.find((p) => p.tokens.includes(from.token));
+        const plans = (j?.plans ?? []).filter((p) => FAMILY_OPEN || p.circle !== 'family');
+        setPast(plans);
+        const mine = from && plans.find((p) => p.tokens.includes(from.token));
         if (mine) setF((x) => withPeople(x, mine));
       }).catch(() => { /* no offer, nothing lost */ });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -312,7 +314,8 @@ export default function StartWizard({ themes }) {
           <div className="grid2">
             <Choice on={!f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: false, family: false, interests: x.family ? [...new Set([...x.interests, 'romance'])] : x.interests, vibe: x.vibe === 'friends' && (x.group || x.family) && x.buyer !== 'friends' ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
             <Choice on={f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: true, family: false, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>
-            <Choice on={!!f.family} onClick={() => setF(toFamily)} title="Family">An adventure for 2 to 6: siblings, parents, kids</Choice>
+            {FAMILY_OPEN ? <Choice on={!!f.family} onClick={() => setF(toFamily)} title="Family">An adventure for 2 to 6: siblings, parents, kids</Choice>
+              : <div className="choice soon"><strong>Family</strong><span className="muted small">Coming soon</span></div>}
           </div>
           {f.family && <>
             <div className="field"><span className="lbl" id="yng-l">How old is the youngest?</span>

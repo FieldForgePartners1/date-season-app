@@ -21,7 +21,7 @@ const ORG = `${SITE_URL}/#organization`;
 export const siteGraph = () => ({
   '@context': 'https://schema.org',
   '@graph': [
-    { '@type': 'Organization', '@id': ORG, name: 'Mallow', url: `${SITE_URL}/`, logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon-512.png`, width: 512, height: 512 }, email: CONTACT_EMAIL, description: 'Mallow plans dates from real places near you and hides each one behind a clue. For partners, friends and family.' },
+    { '@type': 'Organization', '@id': ORG, name: 'Mallow', url: `${SITE_URL}/`, logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon-512.png`, width: 512, height: 512 }, email: CONTACT_EMAIL, description: 'Mallow plans dates from real places near you and hides each one behind a clue. For partners and friends.' },
     { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: 'Mallow', url: `${SITE_URL}/`, inLanguage: 'en-US', publisher: { '@id': ORG } },
   ],
 });
