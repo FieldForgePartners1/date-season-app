@@ -87,3 +87,5 @@
 .hw-faq summary { cursor: pointer; padding: 16px 0; font-weight: 650; }
 .hw-faq details p { margin: 0 0 18px; max-width: 58ch; }
 @media (min-width: 860px) { .hw-faq { grid-template-columns: 1fr 1.6fr; } }
+.hw-checked { margin: 0 0 4px; font-size: .95rem; color: var(--muted); }
+.hw .card > .hw-checks { margin: 0; padding: 0; }

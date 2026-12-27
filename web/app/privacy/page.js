@@ -36,13 +36,13 @@ export default function Privacy() {
       <p>We count visits to the homepage, which button people press, and whether that visit ended in a plan. It’s tied to a random number that your browser forgets when you close the tab. We don’t use cookies for this, don’t save your IP address or name with it, and don’t link it to your plan.</p>
 
       <h2>Photos and feedback</h2>
-      <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
+      <p>Photos you upload during a date are stored privately with your plan (on Vercel Blob storage) and shown only on your plan’s pages. If you share one to an app like Instagram, that app’s own rules apply to the copy you post. Feedback you send comes to our inbox. We only quote you on the site if you say yes.</p>
 
       <h2>Your plan’s links</h2>
       <p>Plans live at private links. Anyone with a link can open it, so share it only with your partner. Plan pages are kept out of search engines.</p>
 
       <h2>Deleting</h2>
-      <p>You can delete your dates from your plan page, which removes the plan and its photos. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
+      <p>You can delete your dates from your plan page, which removes the plan and its photos for good. We don’t keep a backup of them. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
       <SiteFooter />
     </main>
   );

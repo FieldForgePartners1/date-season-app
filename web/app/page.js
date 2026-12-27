@@ -2,6 +2,7 @@ import LegendTeaser from '../components/LegendTeaser';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
 import SiteHeader from '../components/SiteHeader';
+import SignInMallow from '../components/SignInMallow';
 import Reasons from '../components/Reasons';
 import TextThreads from '../components/TextThreads';
 import VisitCounter from '../components/Visit';
@@ -52,9 +53,9 @@ export default async function Home({ searchParams }) {
     <main className="wrap wide" id="main">
       <SiteHeader>
         {!deleted && <WelcomeBack />}
-        {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
         <Link className="btn small ghost top-cta" href="/start?dates=1" data-track="top">Plan a date</Link>
         <span className="pill pilot-pill">Private pilot</span>
+        {!deleted && <SignInMallow signedIn={!!user} />}
       </SiteHeader>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 

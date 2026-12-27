@@ -2,6 +2,7 @@
 // The couple's memories: photos and videos from their dates, private to the two of them.
 // Uploads go straight to the private store when it is set up (big videos are fine), or through the server locally.
 import ConfirmDialog from './ConfirmDialog';
+import ShareMemory from './ShareMemory';
 import MallowPin, { costumeFor } from './MallowPin';
 import { useEffect, useRef, useState } from 'react';
 
@@ -117,6 +118,7 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="Memory" onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           <div className="lightbox-inner">
             {shown.kind === 'photo' ? <img src={shown.src} alt={shown.caption || 'Memory'} /> : <video src={shown.src} controls playsInline autoPlay />}
+            <ShareMemory key={shown.id} src={shown.src} kind={shown.kind} />
             <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}>
               <label className="check small" style={{ margin: 0 }}>
                 <input type="checkbox" checked={shown.shareWithTeam} onChange={(e) => mem.share(shown.id, e.target.checked)} />
@@ -124,7 +126,7 @@ export default function Memories({ mem, dates, n = { one: 'date', many: 'dates' 
               </label>
               <span className="row" style={{ gap: 8 }}>
                 <button type="button" className="btn ghost small danger" onClick={() => setDeleting(true)}>Delete</button>
-                <button type="button" className="btn small" onClick={() => setOpen(null)}>Close</button>
+                <button type="button" className="btn ghost small" onClick={() => setOpen(null)}>Close</button>
               </span>
             </div>
           </div>

@@ -754,3 +754,44 @@ test('the planner list says when the place really opens, and matches the couple 
   const early = scheduleFor('2027-01-02', '08:00', 'America/Chicago');
   assert.equal(early.auto.toISOString(), early.place.toISOString());
 });
+
+test('what to wear fits what the date involves, and never hints at where', async () => {
+  const { dressText, dressNote } = await import('../lib/dress.js');
+  const { wearFor } = await import('../lib/weather.js');
+  const { reminderDates } = await import('../lib/seasons.js');
+  const { TEMPLATES } = await import('@date-season/engine/templates');
+  const at = (category, more = {}) => ({ category, ...more });
+  assert.match(dressText([at('Hiking area', { outdoor: true }), at('Bakery')]), /Sturdy shoes/);
+  assert.match(dressText([at('Bowling alley'), at('Pizza restaurant')]), /move in.*socks/);
+  assert.match(dressText([at('Pottery classes')]), /messy/);
+  assert.equal(dressText([at('Italian restaurant'), at('Jazz club')]), 'Dress up a little.');
+  assert.match(dressText([at('Bowling alley'), at('Park'), at('Steak house')]), /nicer to change into/);
+  assert.match(dressText([at('Park'), at('Steak house')]), /Dress up a little, in comfortable shoes/);
+  assert.equal(dressText([at('Coffee shop'), at('Book store')]), null);
+
+  // Every place any recipe can pick: no sentence names a place, an activity, or the outdoors.
+  const spoilers = new RegExp(`outdoor|outside|walk|hik|trail|climb|${[...new Set(TEMPLATES.flatMap((t) => t.slots.flatMap((s) => (s.categories ?? []).flatMap((c) => c.split('_')))))].filter((w) => w.length > 3).join('|')}`, 'i');
+  for (const t of TEMPLATES) {
+    for (const s of t.slots) {
+      for (const c of s.categories ?? [null]) {
+        const text = dressText([{ category: c, home: !!s.home, role: s.role }]);
+        if (text) assert.doesNotMatch(text, spoilers, `${t.id}: ${c}`);
+      }
+    }
+  }
+
+  // The partner's page and the evening-before nudge carry it in the last week only; a swapped stop changes it.
+  const s = editable(); s.status = 'live'; s.progress.opened = true;
+  const d = s.draft.dates[0]; const [first, second] = s.shortlist.dates[0].slots[0].candidates;
+  first.category = 'Hiking area'; second.category = 'Pottery classes';
+  const near = new Date(Date.parse(`${d.date}T12:00:00Z`) - 3 * 864e5); const far = new Date(near.getTime() - 20 * 864e5);
+  assert.match(coupleView(s, { now: near }).dates[0].weather.dress, /Sturdy/);
+  assert.equal(coupleView(s, { now: far }).dates[0].weather, undefined);
+  assert.match(reminderDates(s, near)[0].wear, /Sturdy/);
+  s.weatherCheck = { at: near.toISOString(), byDate: { [d.date]: { wet: true, highF: 60, lowF: 50 } } };
+  assert.match(reminderDates(s, near)[0].wear, /umbrella.*Sturdy/);
+  assert.equal(wearFor(s, d, near).kind, 'wet');
+  assert.match(plannerView(s).dates[0].dress, /Sturdy/);
+  d.stops[0].venueId = second.key;
+  assert.match(dressNote(s, d), /messy/);
+});

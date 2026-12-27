@@ -56,7 +56,7 @@ const CONTROL = [
   ['What if it costs too much?', 'You set the budget first, anywhere from free to $120 and up. Mallow plans to fit it.'],
   ['What if I don’t like the plan?', 'You see it before anyone else does. Swap a stop, change the time or have the whole date planned again.'],
   ['What if it rains?', 'Mallow checks the forecast in the week before. If rain lands on an outdoor stop, your plan page says so, and you can swap it or re-plan before the first clue goes out.'],
-  ['What do we wear?', 'In the week before, the forecast sits beside the clue with what to bring. It never gives away the place.'],
+  ['What do we wear?', 'In the week before, the clue page says what to wear for the weather and for what you’ll be doing: sturdy shoes, clothes that can get messy, something dressier. It never says why.'],
   ['How far will we have to go?', 'As far as you say: 10 to 45 minutes. A longer day trip only happens if you allow one.'],
   ['What if our plans change?', 'Move a date to another day, or drop it. Once its first clue is out, that date is set.'],
   ['What if we can’t solve it?', 'On the day, once the last clue is out, tap “just tell us where we’re going.” If you do nothing, the place still opens 90 minutes before you start.'],
@@ -70,7 +70,7 @@ const FAQ = [
   ['Do we need accounts?', 'No. You each open a private link. Add your email if you’d like to find your plans again on another phone.'],
   ['Can we both have a say?', <>One of you answers the questions for a plan, so ask the other what to put. To choose together, use <Link href="/meet">Pick a spot</Link>: you each say what you’re in the mood for.</>],
   ['Can I use it when I’m traveling?', 'Yes, anywhere in the US. Enter the town or ZIP code you’ll be in.'],
-  ['What happens to our photos?', 'They stay with your plan until you delete it. There’s no subscription to cancel during the pilot, and we’ll tell you how paid plans work before you ever choose one.'],
+  ['What happens to our photos?', 'We keep them until you delete the photo or the plan. Then they’re gone for good: there’s no backup, so save the ones you love to your phone.'],
 ];
 
 const Arrow = () => <span className="arrow" aria-hidden="true">→</span>;
@@ -132,8 +132,8 @@ export default function HowItWorks() {
               <dl className="card hw-answers">{ANSWERS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             </li>
             <li>
-              <div><h3>Mallow does the planning</h3><p>Every stop has to pass before it reaches you.</p></div>
-              <ul className="card hw-checks">{CHECKS.map((c) => <li key={c}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{c}</li>)}</ul>
+              <div><h3>Mallow does the planning</h3><p>It picks each stop for your budget, your tastes and who you’re with, then writes the clues to match. You can swap a stop or ask for a new clue.</p></div>
+              <div className="card"><p className="hw-checked">Every stop is checked first</p><ul className="hw-checks">{CHECKS.map((c) => <li key={c}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{c}</li>)}</ul></div>
             </li>
             <li id="hint">
               <div><h3>Get a little hint</h3><p>You know the plan. They get <b>Mallow’s Hint</b>: three clues, each easier than the last.</p></div>
@@ -144,7 +144,7 @@ export default function HowItWorks() {
               <Reveal />
             </li>
             <li>
-              <div><h3>Keep a little of it</h3><p>Photos and short videos go in <b>Mallow’s Memory Jar</b>. Only people with your links can see them.</p></div>
+              <div><h3>Keep a little of it</h3><p>Photos and short videos go in <b>Mallow’s Memory Jar</b>. Only people with your links can see them, until you share one to Instagram, Snapchat or Facebook.</p></div>
               <div className="hw-photos" aria-hidden="true">
                 {[['friends', 'scarf'], ['strangers', 'party'], ['siblings', 'sunny']].map(([n, c]) => (
                   <div key={n}><img src={`/the-legend/${n}-640.webp`} alt="" width="640" height="480" loading="lazy" decoding="async" /><MallowPin costume={c} /></div>
