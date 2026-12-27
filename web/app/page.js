@@ -27,7 +27,7 @@ const SAYS = [
 ];
 
 const STEPS = [
-  ['Pick your free days', 'Offer up to 4. Mornings, evenings or all day.'],
+  ['Pick your free days', 'Offer a few. Mornings, evenings or all day.'],
   ['Mallow plans the best dates', 'Real places, open and close by.'],
   ['Solve clues, earn points', 'Clues reveal the place. Little challenges earn you more.'],
   ['It gets better', 'Say “more of this” and next month leans your way.'],
@@ -113,7 +113,7 @@ export default async function Home({ searchParams }) {
       <section className="closer">
         <div>
           <h2 style={{ margin: 0 }}>Next month could already be planned.</h2>
-          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, 2 great dates later. Free during the pilot · No card required. After the pilot, $29 for one date or $39 a month for two: <Link href="/pricing">see pricing</Link>.</p>
+          <p className="muted" style={{ margin: '8px 0 0' }}>3 minutes now, great dates later. Free during the pilot · No card required. After the pilot, $29 for one date or $39 a month for two: <Link href="/pricing">see pricing</Link>.</p>
         </div>
         <Link className="btn" href="/start?dates=1" data-track="closer">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
       </section>
