@@ -42,7 +42,7 @@ const EXAMPLE = {
 };
 
 const ANSWERS = [['Where', 'Your town, up to 25 min away'], ['When', 'Saturday, 6 to 10pm'], ['Budget', '$50–$120 for two'], ['Happy to pay for', 'Games, restaurants'], ['Avoid', 'Seafood, heights']];
-const CHECKS = ['Open on Saturday evening', 'Well reviewed', 'Close to the next stop', 'Inside your budget'];
+const CHECKS = ['Picked to fit your tastes', 'Open on Saturday evening', 'Well reviewed', 'Close to the next stop', 'Inside your budget', 'Clues customized for who you’re with'];
 
 const WHO = [
   ['Couples', 'Romantic or just playful. You choose how flirty the clues get.', '/start?for=night'],
@@ -132,8 +132,8 @@ export default function HowItWorks() {
               <dl className="card hw-answers">{ANSWERS.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             </li>
             <li>
-              <div><h3>Mallow does the planning</h3><p>It picks each stop for your budget, your tastes and who you’re with, then writes the clues to match. You can swap a stop or ask for a new clue.</p></div>
-              <div className="card"><p className="hw-checked">Every stop is checked first</p><ul className="hw-checks">{CHECKS.map((c) => <li key={c}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{c}</li>)}</ul></div>
+              <div><h3>Mallow does the planning</h3><p>Mallow checks every stop before you see it. Then make it yours: swap a stop, or ask for a new clue.</p></div>
+              <div className="card"><p className="hw-checked">Mallow’s curated experience</p><ul className="hw-checks">{CHECKS.map((c) => <li key={c}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{c}</li>)}</ul></div>
             </li>
             <li id="hint">
               <div><h3>Get a little hint</h3><p>You know the plan. They get <b>Mallow’s Hint</b>: three clues, each easier than the last.</p></div>
