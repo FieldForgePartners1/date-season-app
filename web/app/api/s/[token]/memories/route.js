@@ -1,5 +1,6 @@
 import { byCoupleToken } from '../../../../../lib/seasons.js';
 import { addMemory, removeMemory, setShare, memoriesView, saveLocal, usingBlob, uploadRules, prefixFor, MAX_IMAGE, kindOf } from '../../../../../lib/memories.js';
+import { saveSafely } from '../../../../../lib/store.js';
 import { json, body, notFound } from '../../../../../lib/http.js';
 
 export const maxDuration = 60;
@@ -37,8 +38,10 @@ export async function POST(req, { params }) {
       info = { pathname: h.pathname, contentType: h.contentType, size: h.size };
     } catch { return json({ ok: false, error: 'Upload not found. Try again.' }, 400); }
   }
-  const r = await addMemory(s, info, { date: meta.date, challenge: meta.challenge, caption: meta.caption, shareWithTeam: meta.shareWithTeam });
-  return json({ ...r, memories: memoriesView(s, token) }, r.ok ? 200 : 400);
+  return await saveSafely(() => byCoupleToken(token), async (cur) => {
+    const r = await addMemory(cur, info, { date: meta.date, challenge: meta.challenge, caption: meta.caption, shareWithTeam: meta.shareWithTeam });
+    return json({ ...r, memories: memoriesView(cur, token) }, r.ok ? 200 : 400);
+  }) ?? notFound();
 }
 
 export async function PATCH(req, { params }) {
