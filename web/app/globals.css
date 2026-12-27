@@ -1053,7 +1053,11 @@ h1 { line-height: 1.06; }
 .reason:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px var(--accent), var(--lift-1); }
 .reason:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .reason-said { font-size: 1.15rem; line-height: 1.3; }
-@media (max-width: 560px) { .reasons ul { gap: 10px; } .reason { padding: 14px; border-radius: 16px; } .reason-said { font-size: 1.02rem; } .reason .arrow { display: none; } }
+.reason strong { font-size: 1.3rem; line-height: 1.2; text-wrap: balance; }
+@media (min-width: 1000px) and (max-width: 1199px) { .reason strong { font-size: 1.2rem; } }
+/* Quote, label and detail share rows across the cards, so the labels line up however the text wraps. */
+@supports (grid-template-rows: subgrid) { .reasons li { display: grid; grid-row: span 3; grid-template-rows: subgrid; } .reasons .reason { grid-row: span 3; grid-template-rows: subgrid; } }
+@media (max-width: 560px) { .reasons ul { gap: 10px; } .reason { padding: 14px; border-radius: 16px; } .reason-said { font-size: 1.02rem; } .reason strong { font-size: 1.2rem; } .reason .arrow { display: none; } }
 .reason .arrow { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .reason { transition: none; } .reason:hover { transform: none; } }
 /* The same Friday, as two text threads */
