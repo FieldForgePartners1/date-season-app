@@ -73,7 +73,7 @@ export default function TheLegend() {
   return (
     <main className="lg" id="main">
       <div className="lg-in">
-        <SiteHeader here="/the-legend"><Link className="btn small ghost top-cta" href="/start">Plan an adventure</Link></SiteHeader>
+        <SiteHeader here="/the-legend" />
       </div>
 
       <section className="lg-hero" aria-labelledby="lg-title">
