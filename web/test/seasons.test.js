@@ -898,3 +898,27 @@ test('an unfilled day can be removed, put back and planned again, but has no tex
     assert.match((await editSeason(s, { date: '2027-01-09', ...e })).errors[0], /clue writer is not connected/);
   }
 });
+
+test('calendar: a filled-in Google link for one date, with the surprise kept from the couple', async () => {
+  const { googleCalendarFor } = await import('../lib/seasons.js');
+  const s = season();
+  const u = new URL(googleCalendarFor(s, 'couple', '2027-01-02'));
+  assert.equal(u.host, 'calendar.google.com');
+  assert.equal(u.searchParams.get('dates'), '20270103T000000Z/20270103T040000Z'); // 6pm to 10pm in Chicago
+  assert.ok(!u.href.includes('Bistro'));
+  assert.ok(googleCalendarFor(s, 'planner', '2027-01-02').includes('Secret+Bistro'));
+  assert.ok(!googleCalendarFor({ ...s, profile: { ...s.profile, mode: 'B' } }, 'planner', '2027-01-02').includes('Bistro'), 'a surprised planner stays surprised');
+  assert.equal(googleCalendarFor(s, 'couple', '2027-01-09'), null, 'a date that failed its checks is on no calendar');
+});
+
+test('turning reminders on sends a test, only to a real push service, and never claims one that failed', async () => {
+  const { sendTest } = await import('../lib/push.js');
+  const sub = (endpoint) => ({ endpoint, keys: { p256dh: 'a'.repeat(20), auth: 'b'.repeat(20) } });
+  const got = []; const send = async (s, payload) => { got.push([s.endpoint, JSON.parse(payload).title]); };
+  assert.equal(await sendTest(sub('https://web.push.apple.com/x'), { send }), true);
+  assert.equal(await sendTest(sub('https://fcm.googleapis.com/fcm/send/x'), { send }), true);
+  for (const bad of ['https://internal.example/x', 'https://evilfcm.googleapis.com.example/x', 'https://notfcm.googleapis.com/x']) assert.equal(await sendTest(sub(bad), { send }), false, bad);
+  assert.equal(got.length, 2);
+  assert.equal(await sendTest(sub('https://web.push.apple.com/x'), { send: async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }); } }), false);
+  assert.equal(await sendTest(sub('https://web.push.apple.com/x'), { send: null }), false);
+});
