@@ -3,7 +3,7 @@
 // when rain, snow, real heat or a freeze lands on a date with an outdoor stop. Fixes go through the normal
 // edit checks: swap the outdoor stop for an indoor one that fits, or re-plan the day with the new forecast.
 import { forecastFor } from '@date-season/engine/places';
-import { store } from './store.js';
+import { store, saveSafely } from './store.js';
 import { dressNote } from './dress.js';
 import { swapOptions, lockedReason } from './edits.js';
 
@@ -60,7 +60,8 @@ export async function refreshWeather(season, { now = new Date(), fetchForecast =
   try {
     const byDate = await fetchForecast(season.profile.home, dates, season.profile.timezone, { today: now });
     season.weatherCheck = { at: now.toISOString(), byDate: { ...(season.weatherCheck?.byDate ?? {}), ...byDate } };
-    await store.put(season);
+    // The forecast took a moment, and they may have tapped something meanwhile: save it onto the season as it is now.
+    await saveSafely(() => store.get(season.id), (cur) => { cur.weatherCheck = season.weatherCheck; return store.put(cur); });
     return true;
   } catch { return false; } // the forecast is a nice-to-have; never break the page over it
 }

@@ -3,26 +3,60 @@
 import { mkdir, readFile, writeFile, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
+// Two phones can save the same season at once. A plain put is last-write-wins: the second save, made from a copy read
+// before the first, wipes it out. Inside saveSafely() a put goes through only if nothing was saved since the season
+// was read; otherwise it reads the season again and does the same change to the fresh copy.
+const VERSION = Symbol('version'), GUARDED = Symbol('guarded'); // on the loaded object, never in the saved JSON
+class SaveConflict extends Error {}
+const mark = (s, key, value) => (s ? Object.defineProperty(s, key, { value, enumerable: false, configurable: true }) : s);
+const TRIES = 6;
+
+// `load` reads the season; `act(season)` changes it, saves with store.put, and returns the result. `act` can run more
+// than once, each time on a fresh copy, so it must do nothing that can't be repeated. Null when there is no season.
+export async function saveSafely(load, act) {
+  for (let i = 1; ; i++) {
+    const s = await load();
+    if (!s) return null;
+    // The last try saves the old way: a rare overwrite beats refusing their tap.
+    if (i < TRIES) mark(s, GUARDED, true); else console.error('saveSafely: still conflicting, saving anyway', s.id);
+    try { return await act(s); } catch (e) {
+      if (!(e instanceof SaveConflict)) throw e;
+      await new Promise((r) => setTimeout(r, (20 + Math.random() * 80) * i));
+    }
+  }
+}
+
 const DIR = path.join(process.cwd(), '.data', 'seasons');
 const FLAGS = path.join(process.cwd(), '.data', 'flags');
 
+const parseFile = (text) => mark(JSON.parse(text), VERSION, text);
+let writing = Promise.resolve(); // one save at a time, so checking the version and writing can't be split
+
 const fileStore = {
-  async put(season) {
+  put(season) {
+    const job = writing.then(() => fileStore.write(season));
+    writing = job.catch(() => {});
+    return job;
+  },
+  async write(season) {
     await mkdir(DIR, { recursive: true });
     // Written aside, then renamed, so a page loading mid-save never reads half a file.
     const file = path.join(DIR, `${season.id}.json`), tmp = path.join(path.dirname(DIR), `${season.id}.${Math.random().toString(36).slice(2)}.tmp`);
-    await writeFile(tmp, JSON.stringify(season));
+    if (season[GUARDED] && season[VERSION] !== await readFile(file, 'utf8').catch(() => null)) throw new SaveConflict();
+    const text = JSON.stringify(season);
+    await writeFile(tmp, text);
     await rename(tmp, file);
+    mark(season, VERSION, text);
     return season;
   },
   async get(id) {
-    try { return JSON.parse(await readFile(path.join(DIR, `${id}.json`), 'utf8')); } catch { return null; }
+    try { return parseFile(await readFile(path.join(DIR, `${id}.json`), 'utf8')); } catch { return null; }
   },
   async byToken(field, token) {
     let files = [];
     try { files = await readdir(DIR); } catch { return null; }
     for (const f of files) {
-      const s = JSON.parse(await readFile(path.join(DIR, f), 'utf8'));
+      const s = parseFile(await readFile(path.join(DIR, f), 'utf8'));
       if (s[field] === token) return s;
     }
     return null;
@@ -45,6 +79,7 @@ const fileStore = {
   },
 };
 
+// Not used by the live site. Its saves are still last-write-wins, inside saveSafely too.
 function supabaseStore(url, key) {
   const base = `${url.replace(/\/$/, '')}/rest/v1/seasons`;
   const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
@@ -91,7 +126,7 @@ function supabaseStore(url, key) {
 }
 
 // Vercel Blob (private store): seasons/<id>.json, plus tokens/<kind>/<token>.json -> id.
-// Fine for low volume; writes are last-write-wins, so two simultaneous saves of one season can race.
+// A plain put is last-write-wins; inside saveSafely it carries the ETag it read, and the store refuses a stale one.
 function blobStore() {
   let lib;
   const blob = async () => (lib ??= await import('@vercel/blob'));
@@ -99,15 +134,17 @@ function blobStore() {
     const { get } = await blob();
     try {
       const r = await get(pathname, { access: 'private', useCache: false });
-      return r?.statusCode === 200 ? JSON.parse(await new Response(r.stream).text()) : null;
+      return r?.statusCode === 200 ? mark(JSON.parse(await new Response(r.stream).text()), VERSION, r.blob.etag?.replace(/^W\//, '')) : null;
     } catch (e) {
       if (e?.name === 'BlobNotFoundError') return null;
       throw e;
     }
   };
-  const write = async (pathname, data) => {
-    const { put } = await blob();
-    await put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
+  const write = async (pathname, data, ifMatch) => {
+    const { put, BlobPreconditionFailedError } = await blob();
+    try {
+      return await put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60, ...(ifMatch && { ifMatch }) });
+    } catch (e) { throw e instanceof BlobPreconditionFailedError ? new SaveConflict() : e; }
   };
   const kind = (field) => (field === 'plannerToken' ? 'planner' : 'couple');
   // The <name> of every <prefix><name>.json
@@ -123,7 +160,8 @@ function blobStore() {
   };
   return {
     async put(s) {
-      await write(`seasons/${s.id}.json`, s);
+      const saved = await write(`seasons/${s.id}.json`, s, s[GUARDED] && s[VERSION]);
+      mark(s, VERSION, saved.etag?.replace(/^W\//, ''));
       for (const field of ['plannerToken', 'coupleToken']) {
         const p = `tokens/${kind(field)}/${s[field]}.json`;
         if (!(await read(p))) await write(p, { id: s.id });
