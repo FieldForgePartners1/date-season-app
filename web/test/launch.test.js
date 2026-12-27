@@ -86,3 +86,16 @@ test('family plans are paused: the server refuses them, and old answers fall bac
   const couple = { family: false, buyer: 'together', vibe: 'romantic' };
   assert.equal(withoutFamily(couple), couple);
 });
+
+test('a label on a plain element comes with a role, or screen readers ignore it', async () => {
+  const dir = new URL('../components/', import.meta.url);
+  for (const f of (await readdir(dir)).filter((x) => x.endsWith('.js'))) {
+    for (const tag of (await readFile(new URL(f, dir), 'utf8')).match(/<(?:div|span|p)\s[^>]*\baria-label(?:ledby)?=/g) ?? []) assert.match(tag, /\brole=/, `${f}: ${tag}`);
+  }
+});
+
+test('/meet is built once and served for days, so it never bakes in a date', async () => {
+  const s = await readFile(new URL('../app/meet/MeetStart.js', import.meta.url), 'utf8');
+  assert.match(s, /usePrefs\(\{ date: '',/);
+  assert.match(s, /useEffect\(\(\) => \{ setToday\(/);
+});

@@ -20,7 +20,7 @@ export default function QuoteCarousel({ items }) {
   const go = (i) => { setStill(true); setAt((i + n) % n); };
 
   return (
-    <div className="quote-car card raised" aria-roledescription="carousel" aria-label="What people said"
+    <div className="quote-car card raised" role="group" aria-roledescription="carousel" aria-label="What people said"
       onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}
       onFocus={() => setHold(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHold(false); }}>
       <span className="quote-mark" aria-hidden="true">“</span>

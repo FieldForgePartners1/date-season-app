@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { count } from '../../components/Visit';
 import { PrefsFields, usePrefs, post, HolidayLine } from '../../components/MeetForm';
 
@@ -9,14 +9,16 @@ const nextFriday = () => {
 };
 
 export default function MeetStart() {
-  const [v, set] = usePrefs({ date: nextFriday(), time: '17:00', until: '21:00' });
+  const [v, set] = usePrefs({ date: '', time: '17:00', until: '21:00' });
   const [solo, setSolo] = useState(null); // their call, never ours: it decides whether the other person hears about Mallow
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [unchosen, setUnchosen] = useState(false); // they pressed the button without saying who sees Mallow
   const whoRef = useRef(null);
   const choose = (x) => { setSolo(x); setUnchosen(false); setErr(''); };
-  const today = new Date().toLocaleDateString('en-CA');
+  // This page is built once and served for days, so the dates are filled in on the visitor's own clock.
+  const [today, setToday] = useState(undefined);
+  useEffect(() => { setToday(new Date().toLocaleDateString('en-CA')); set({ date: nextFriday() }); }, []);
   async function go(e) {
     e.preventDefault();
     if (solo === null) {

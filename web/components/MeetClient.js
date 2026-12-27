@@ -76,7 +76,7 @@ function Suggest({ v }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <strong id="sg-h">Suggest it yourself</strong>
-      <p ref={ref} className="meet-share" aria-labelledby="sg-h">{msg}{where && <><br /><span className="small muted" style={{ wordBreak: 'break-all' }}>{where}</span></>}</p>
+      <p ref={ref} className="meet-share" role="group" aria-labelledby="sg-h">{msg}{where && <><br /><span className="small muted" style={{ wordBreak: 'break-all' }}>{where}</span></>}</p>
       <button className="btn" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => copy(where ? `${msg} ${where}` : msg, ref.current)}>{copied ? 'Message copied' : 'Copy message'}</button>
       <p className="small muted" role="status" style={{ margin: 0 }}>{failed ? 'Your browser blocked copying. It’s highlighted above: copy it from there.' : 'Change the words so it sounds like you. It doesn’t mention Mallow.'}</p>
     </div>

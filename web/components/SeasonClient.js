@@ -290,7 +290,7 @@ function Ladder({ d, now, tz }) {
 // A coded message: one line of code, or a written puzzle with a title and a line for each letter.
 function CodeText({ text, small }) {
   const [title, ...rest] = text.split('\n');
-  if (!rest.length) return <p className={small ? 'mono' : 'cipher-text mono'} style={small ? { margin: 0 } : undefined} aria-label="Coded answer">{text}</p>;
+  if (!rest.length) return <p className={small ? 'mono' : 'cipher-text mono'} style={small ? { margin: 0 } : undefined} role="group" aria-label="Coded answer">{text}</p>;
   return <div className={`cipher-lines ${small ? 'small' : ''}`}><p><strong>{title}</strong></p>{rest.map((l, i) => <p key={i}>{l}</p>)}</div>;
 }
 
@@ -303,7 +303,7 @@ function GuessForm({ onGuess, onFocus, label, length, onHint, hintLabel, onRevea
   const run = async (fn) => { setBusy(true); const r = await fn(); setBusy(false); if (r) { setRes(r); if (r.clear) setW(''); } };
   return (
     <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); if (!w.trim()) return; run(() => onGuess(w)); }}>
-      {length ? <div className="letters" aria-label={`${length} letters`}>{Array.from({ length }, (_, i) => <span key={i} />)}</div> : null}
+      {length ? <div className="letters" role="img" aria-label={`${length} letters`}>{Array.from({ length }, (_, i) => <span key={i} />)}</div> : null}
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <label className="sr" htmlFor={label} style={{ position: 'absolute', left: -9999 }}>{label}</label>
         <input id={label} onFocus={onFocus} value={w} onChange={(e) => { setW(e.target.value); if (res?.kind !== 'ok') setRes(null); }} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={40} aria-describedby={`${label}-res`} aria-invalid={res?.kind === 'wrong' || undefined} />

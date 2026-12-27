@@ -93,7 +93,7 @@ export default function Nudges({ token, pushKey, onChange, who = 'couple', left 
   const problem = err && <p className="small" role="alert" style={{ color: '#A3221A', margin: '10px 0 0' }}>{err}</p>;
   if (state === 'on') return (
     <section className="card nudge" aria-labelledby="nudge-h">
-      <h3 id="nudge-h" style={{ margin: 0 }}>✓ {c.isOn}</h3>
+      <h2 id="nudge-h">✓ {c.isOn}</h2>
       <p className="small muted" style={{ margin: '4px 0 0' }}>{left ? c.on : c.none}</p>
       <p className="small" role="status" style={{ margin: tested == null ? 0 : '10px 0 0' }}>
         {tested === true && 'We just sent a test to this phone. Didn’t see it? Turn on notifications for this browser (or Mallow, if it’s on your Home Screen) in your phone’s settings.'}
@@ -110,7 +110,7 @@ export default function Nudges({ token, pushKey, onChange, who = 'couple', left 
   if (!left) return <p className="small muted" style={{ margin: 0 }}><strong>{c.title}:</strong> {c.none}</p>;
   return (
     <section className="card nudge" aria-labelledby="nudge-h">
-      <h3 id="nudge-h" style={{ margin: 0 }}>{c.title}</h3>
+      <h2 id="nudge-h">{c.title}</h2>
       <p className="small muted" style={{ margin: '4px 0 12px' }}>
         {c.body}
       </p>
