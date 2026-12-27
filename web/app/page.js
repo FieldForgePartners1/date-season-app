@@ -28,8 +28,8 @@ const SAYS = [
 
 const STEPS = [
   ['Pick your free days', 'Offer up to 4. Mornings, evenings or all day.'],
-  ['Mallow plans the best 2', 'Real places, open and close by.'],
-  ['Solve the clue on the day', 'Each date stays a surprise.'],
+  ['Mallow plans the best dates', 'Real places, open and close by.'],
+  ['Solve clues, earn points', 'Clues reveal the place. Little challenges earn you more.'],
   ['It gets better', 'Say “more of this” and next month leans your way.'],
 ];
 
