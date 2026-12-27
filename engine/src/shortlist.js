@@ -18,6 +18,9 @@ const TICKET_CAP = { free: 0, low: 40, mid: 90, high: 300 };
 
 const PER_SLOT = 6;
 
+// Shown to the planner as it is.
+export const NO_FIT = 'Nothing good enough is open near you at that time.';
+
 export async function buildShortlist(profile, log = () => {}) {
   // Travel rule: keep dates close. A "far trip" (up to travel.farMinutes) is used only when the
   // planner marked a date farOk, or when nothing close works, and at most travel.farTripsPerMonth
@@ -32,7 +35,8 @@ export async function buildShortlist(profile, log = () => {}) {
   const dates = [];
   const rejected = {}; // reason -> count, for the report
   const reject = (r) => { rejected[r] = (rejected[r] ?? 0) + 1; };
-  const usedTemplates = new Set();
+  // Recipes the plan's other dates already have, when one date is planned again on its own.
+  const usedTemplates = new Set(profile.usedTemplates ?? []);
   let farUsed = 0;
 
   for (const d of profile.dates) {
@@ -52,7 +56,7 @@ export async function buildShortlist(profile, log = () => {}) {
       chosen = await fillDate(profile, d, sunset, far, templates, usedTemplates, reject, log);
     }
     if (!chosen) {
-      dates.push({ ...d, template: null, error: 'No template could be filled with open, nearby, well-rated venues.' });
+      dates.push({ ...d, template: null, error: NO_FIT });
       continue;
     }
     const farTrip = travelLimit > near && chosen.slots[0].candidates.some((c) => c.minutesFromHome > near);
@@ -88,12 +92,14 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
   const pool = templates.filter((t) => (minFirstStop ? true : !t.dayTripOnly) && (wholeDay || !t.fullDay));
   pool.sort((a, b) => (minFirstStop ? (b.dayTripOnly ? 1 : 0) - (a.dayTripOnly ? 1 : 0) : 0)
     || (wholeDay ? (b.fullDay ? 1 : 0) - (a.fullDay ? 1 : 0) : 0));
-  // At most one at-home date a month: going out is the point; home is the change of pace.
+  // One at-home date a month: going out is the point; home is the change of pace. A second one comes
+  // after everything else, because it still beats a day with no plan.
   const homeUsed = [...usedTemplates].some((id) => HOME_TEMPLATES.has(id));
   // "Less of this" comes after even a repeat, except on whole days and day trips, where few recipes fit.
   const avoid = (t) => !wholeDay && !minFirstStop && disliked(t, profile);
-  const order = [...pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), ...pool.filter((t) => usedTemplates.has(t.id) && !avoid(t)), ...pool.filter(avoid)]
-    .filter((t) => !(homeUsed && t.atHome));
+  const ranked = [...pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), ...pool.filter((t) => usedTemplates.has(t.id) && !avoid(t)), ...pool.filter(avoid)];
+  const lastResort = (t) => homeUsed && t.atHome;
+  const order = [...ranked.filter((t) => !lastResort(t)), ...ranked.filter(lastResort)];
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);
     if (totalMinutes > end - start) continue;

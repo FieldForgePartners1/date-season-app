@@ -6,7 +6,7 @@ import { puzzleFor, PUZZLE_STYLES } from './puzzles.js';
 const PUZZLE_KEYS = Object.keys(PUZZLE_STYLES);
 import {
   geocode, profileFromSignup, shortlistFor, draftSeason,
-  validateSeason, seasonIcs, THEMES, spendSoFar,
+  validateSeason, seasonIcs, THEMES, spendSoFar, KEEP_DATES,
 } from '@date-season/engine';
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
@@ -390,6 +390,15 @@ function learnedView(season) {
   return season.profile.mode === 'B' ? { moreOf: [], lessOf: [], been: false, hidden: true } : { moreOf: l.moreOf, lessOf: l.lessOf, been: l.been.length > 0, hidden: false };
 }
 
+// Days offered beyond the plan's size are options, so once the plan is full an unfilled one isn't shown as a
+// broken date. New plans never store them (pickBest); this covers plans made before that.
+function shownResults(season) {
+  const all = season.results ?? [];
+  const planned = (r) => !!windowFor(season, r.date)?.template;
+  const full = all.filter(planned).length >= (season.profile.keepDates ?? KEEP_DATES);
+  return full ? all.filter(planned) : all;
+}
+
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
 export function plannerView(season) {
   const surprised = season.profile.mode === 'B';
@@ -420,12 +429,13 @@ export function plannerView(season) {
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,
     surprised,
-    dates: (season.results ?? []).map((r) => {
+    dates: shownResults(season).map((r) => {
       const d = season.draft.dates.find((x) => x.date === r.date) ?? {};
       const win = windowFor(season, r.date) ?? {};
       return {
         date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: r.errors.map(plain), warnings: r.warnings,
         template: win.templateName ?? d.template,
+        unplanned: !win.template, // no places found: there's nothing to edit yet, only a time or day to change
         farTrip: !!win.farTrip, needsApproval: !!win.needsApproval,
         locked: lockedReason(season, r.date),
         // A kept plan has no partner page, so its "How was it?" is asked here.

@@ -321,6 +321,30 @@ export const TEMPLATES = [
       { role: 'debate over dessert', categories: ['dessert_shop', 'ice_cream_shop', 'bakery', 'diner'], minutes: 40, spend: 'coffee-dessert' },
     ],
   },
+  // Free, and still possible after dark in winter, when parks are shut to us and galleries and thrift
+  // stores have closed. Without these, a free evening plan has nothing but the at-home recipes.
+  {
+    id: 'dream-room-dares',
+    name: 'Dream-room dares, then dessert',
+    mode: ['A', 'B'],
+    interests: ['shopping', 'games'],
+    minBudget: 'free',
+    slots: [
+      { role: 'dream-room dares, no buying', categories: ['furniture_store', 'home_goods_store', 'department_store'], minutes: 45, free: true },
+      { role: 'sweet stop', categories: ['dessert_shop', 'ice_cream_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'pick-for-each-other',
+    name: 'Pick a favorite for each other, then dessert',
+    mode: ['A', 'B'],
+    interests: ['shopping', 'learning', 'puzzles'],
+    minBudget: 'free',
+    slots: [
+      { role: 'browse and pick for each other, no buying', categories: ['book_store', 'game_store', 'comic_book_store', 'record_store'], minutes: 45, free: true },
+      { role: 'sweet stop', categories: ['dessert_shop', 'ice_cream_shop', 'bakery', 'coffee_shop'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
   {
     id: 'cook-for-each-other',
     name: 'Market dash, then cook for each other',

@@ -5,6 +5,7 @@
 import { endsTooLate } from '@date-season/engine/family';
 import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
 import { SYSTEM } from '@date-season/engine/prompt';
+import { NO_FIT } from '@date-season/engine/shortlist';
 import { store } from './store.js';
 import { scheduleFor } from './schedule.js';
 
@@ -27,6 +28,7 @@ export function revalidate(season) {
 // Validator messages, in words a planner would use.
 export function plain(e) {
   let m;
+  if (/^No template could be filled/.test(e)) return NO_FIT; // how plans made before 2026-12-27 stored it
   if ((m = e.match(/^leg (.+) -> (.+) is about (\d+) min/))) return `${m[2]} is about ${m[3]} minutes from ${m[1]}. Stops need to be within 20 minutes of each other.`;
   if ((m = e.match(/^only (\d+) min to get from (.+) to (.+), about (\d+) min needed/))) return `There are only ${m[1]} minutes to get from ${m[2]} to ${m[3]}; it takes about ${m[4]}.`;
   if ((m = e.match(/^(.+): (\d\d:\d\d)-(\d\d:\d\d) falls outside the date window/))) return `${m[1]} would run outside the date's time.`;
@@ -96,11 +98,21 @@ export async function editSeason(season, edit, { complete = null, now = new Date
   next.removed ??= [];
   const d = next.draft.dates.find((x) => x.date === date);
   const win = next.shortlist.dates.find((x) => x.date === date);
-  if (!d || !win) return fail('That date is not in this plan.');
+  // A day no places were found for has no draft yet: it can be planned (another time or day) or taken out.
+  if (!win || (!d && !['time', 'move', 'remove', 'restore'].includes(edit.kind))) return fail('That date is not in this plan.');
   const wasOk = next.results.find((r) => r.date === date)?.ok;
   let target = date; let message = '';
 
-  switch (edit.kind) {
+  let kind = edit.kind;
+  if (kind === 'time' && !d) { // nothing to shift, so look for places at the new time
+    if (!HHMM.test(edit.start ?? '')) return fail('Pick a start time.');
+    const newEnd = mins(win.end) + mins(edit.start) - mins(win.start);
+    if (newEnd > 23 * 60 + 59) return fail('That would run past midnight.');
+    edit = { ...edit, end: hhmm(newEnd) };
+    kind = 'move';
+  }
+
+  switch (kind) {
     case 'time': {
       if (!HHMM.test(edit.start ?? '')) return fail('Pick a start time.');
       const delta = mins(edit.start) - mins(win.start);
@@ -163,7 +175,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
     }
     case 'remove': {
       const left = next.draft.dates.filter((x) => !next.removed.includes(x.date) && x.date !== date);
-      if (!left.length) return fail('You need at least one date.');
+      if (d && !left.length) return fail('You need at least one date.');
       next.removed.push(date);
       message = 'Date removed. You can put it back.';
       break;
@@ -185,17 +197,18 @@ export async function editSeason(season, edit, { complete = null, now = new Date
       const end = HHMM.test(edit.end ?? '') ? edit.end : win.end;
       if (end <= start) return fail('The end time must be after the start.');
       if (endsTooLate(next.profile, end)) return fail(plain('ends too late for the youngest'));
-      const one = { ...next.profile, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
+      const usedTemplates = next.shortlist.dates.filter((x) => x.template && x.date !== date && !next.removed.includes(x.date)).map((x) => x.template);
+      const one = { ...next.profile, usedTemplates, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
       const sl = await shortlistFor(one);
       const slDate = sl.dates[0];
-      if (!slDate?.template) return fail(slDate?.error ?? 'No open, nearby places fit that day and time.');
+      if (!slDate?.template) return fail(`${slDate?.error ?? NO_FIT} Try an earlier start or another day.`);
       const { draft } = await draftSeason(one, sl, complete);
       const nd = draft?.dates?.find((x) => x.date === newDate);
       if (!nd) return fail('The planner could not build that day. Try another day or time.');
-      next.shortlist.dates = [...next.shortlist.dates.filter((x) => x.date !== date), slDate].sort((a, b) => a.date.localeCompare(b.date));
+      next.shortlist.dates = [...next.shortlist.dates.filter((x) => x.date !== date && x.date !== newDate), slDate].sort((a, b) => a.date.localeCompare(b.date));
       next.draft.dates = [...next.draft.dates.filter((x) => x.date !== date), nd].sort((a, b) => a.date.localeCompare(b.date));
-      next.profile.dates = [...next.profile.dates.filter((x) => x.date !== date), one.dates[0]].sort((a, b) => a.date.localeCompare(b.date));
-      next.removed = next.removed.filter((x) => x !== date);
+      next.profile.dates = [...next.profile.dates.filter((x) => x.date !== date && x.date !== newDate), one.dates[0]].sort((a, b) => a.date.localeCompare(b.date));
+      next.removed = next.removed.filter((x) => x !== date && x !== newDate);
       target = newDate;
       message = newDate === date ? 'Re-planned with new places and a new clue.' : 'Moved and re-planned.';
       break;
@@ -205,7 +218,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
 
   revalidate(next);
   const after = next.results.find((r) => r.date === target);
-  if (edit.kind !== 'remove' && after && !after.ok && (wasOk !== false || edit.kind === 'move')) {
+  if (!['remove', 'restore'].includes(kind) && after && !after.ok && (wasOk !== false || kind === 'move')) {
     return fail(['That change does not work.', ...after.errors.map(plain)]);
   }
   next.edits = (next.edits ?? 0) + 1;

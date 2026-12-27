@@ -858,3 +858,31 @@ test('family with anyone under 13: no names kept, one link, two teams on one pho
   const v = coupleView(s, { now: after });
   assert.equal(v.onePhone, 3); assert.deepEqual(v.names, { planner: 'Grown-ups', partner: 'Kids' });
 });
+
+// ---------- a day no places were found for ----------
+function withEmptyDay() {
+  const s = editable();
+  s.profile.keepDates = 2;
+  s.shortlist.dates.push({ date: '2027-01-09', start: '18:00', end: '22:00', template: null, error: 'No template could be filled with open, nearby, well-rated venues.' });
+  s.profile.dates.push({ date: '2027-01-09', start: '18:00', end: '22:00' });
+  return revalidate(s);
+}
+test('an unfilled day is in plain words, and hidden once the plan has all its dates', () => {
+  const s = withEmptyDay();
+  const d = plannerView(s).dates.find((x) => x.date === '2027-01-09');
+  assert.equal(d.unplanned, true);
+  assert.match(d.errors[0], /^Nothing good enough is open/);
+  s.profile.keepDates = 1;
+  assert.deepEqual(plannerView(s).dates.map((x) => x.date), ['2027-01-02']);
+});
+test('an unfilled day can be removed, put back and planned again, but has no text to edit', async () => {
+  const s = withEmptyDay();
+  assert.equal((await editSeason(s, { kind: 'text', date: '2027-01-09', field: 'clue', value: 'x' })).ok, false);
+  assert.equal((await editSeason(s, { kind: 'remove', date: '2027-01-02' })).ok, false, 'the only planned date stays');
+  assert.equal((await editSeason(s, { kind: 'remove', date: '2027-01-09' })).ok, true);
+  assert.equal((await editSeason(s, { kind: 'restore', date: '2027-01-09' })).ok, true);
+  // Both go on to look for places; with no clue writer here, that is where they stop.
+  for (const e of [{ kind: 'move', newDate: '2027-01-09' }, { kind: 'time', start: '17:00' }]) {
+    assert.match((await editSeason(s, { date: '2027-01-09', ...e })).errors[0], /clue writer is not connected/);
+  }
+});

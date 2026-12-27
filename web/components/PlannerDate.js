@@ -84,7 +84,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
         <span className="pdate-when"><strong>{fmtShort(d.date)}</strong><span className="muted">{t12(d.start)}–{t12(d.end)}</span></span>
         <span className="pdate-title">{d.template}</span>
         <span className="pdate-tags">
-          {!d.ok && <span className="pill bad">Needs a fix</span>}
+          {!d.ok && <span className="pill bad">{d.unplanned ? 'No plan yet' : 'Needs a fix'}</span>}
           {warn && <span className="pill warn">{warn.kind === 'wet' ? 'Rain likely' : warn.kind === 'hot' ? 'Very hot' : 'Freezing'}</span>}
           {!warn && w?.forecast && <span className="pill">{w.forecast.lowF}–{w.forecast.highF}°F{w.forecast.wet ? ', wet' : ''}</span>}
           {locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
@@ -112,7 +112,8 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               {busy && <p className="small muted" style={{ margin: '8px 0 0' }}>{busy}</p>}
             </section>
           )}
-          {!d.ok && d.errors.length > 0 && <div className="error small"><strong>{kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' · ')}</div>}
+          {d.unplanned && <div className="error small"><strong>{d.errors[0]}</strong> {!canRewrite ? `Remove this ${n.one} for now.` : len > 90 ? 'Try an earlier start or another day.' : 'Try another time or day.'}</div>}
+          {!d.unplanned && !d.ok && d.errors.length > 0 && <div className="error small"><strong>{kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' · ')}</div>}
           {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
           {!editing && errorBox}
 
@@ -122,7 +123,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
             <p style={{ margin: 0 }}>{fmtLong(d.date)}, {t12(d.start)} to {t12(d.end)}</p>
             {budget && <p className="small muted" style={{ margin: '4px 0 0' }}>Your budget: <strong>{budgetLabel(budget)}</strong> for two, at the places.</p>}
             {d.dress && <p className="small muted" style={{ margin: '4px 0 0' }}>What to wear: {d.dress}{!kept && ' Their page says this too, in the week before.'}</p>}
-            {d.times && !kept && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> <b>{when(r.at, tz)}{r.from && <small className="muted">or from {when(r.from, tz).split(' · ')[1]}, once the clue is solved</small>}</b></li>)}
+            {d.times && !kept && !d.unplanned && <ul className="release-list small">{releases(d).map((r) => <li key={r.key}><span>{r.label}</span> <b>{when(r.at, tz)}{r.from && <small className="muted">or from {when(r.from, tz).split(' · ')[1]}, once the clue is solved</small>}</b></li>)}
               {d.morning && <li className="muted">Morning date: the riddle goes out the evening before.</li>}</ul>}
             {editing === 'time' && (
               <div className="peditor">
@@ -130,8 +131,8 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                 <select id={`st-${d.date}`} value={form.start} onChange={(e) => setForm({ start: e.target.value })}>
                   {startTimes.map((t) => <option key={t} value={t}>{t12(t)} to {t12(hhmm(mins(t) + len))}</option>)}
                 </select>
-                <p className="small muted" style={{ margin: '6px 0 0' }}>Every stop moves with it. We check opening hours again before saving.</p>
-                <SaveCancel onSave={() => run({ kind: 'time', start: form.start }, 'Checking…')} disabled={form.start === d.start} />
+                <p className="small muted" style={{ margin: '6px 0 0' }}>{d.unplanned ? 'I look for places open at the new time. Takes about a minute.' : 'Every stop moves with it. We check opening hours again before saving.'}</p>
+                <SaveCancel onSave={() => run({ kind: 'time', start: form.start }, d.unplanned ? 'Planning… about a minute' : 'Checking…')} disabled={form.start === d.start} />
               </div>
             )}
             {editing === 'move' && (
