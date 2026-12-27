@@ -109,3 +109,23 @@ test('"Save my place" sends people somewhere "Find my dates" really is, with sig
   assert.equal(form.match(/<EmailLink api="\/api\/links" find [^>]*title="Find my dates"/g).length, 2);
   assert.match(form, /catch \{ setState\('Could not reach the server/);
 });
+
+test('an outage sends one email an hour, never a private link, even when the store is down', async () => {
+  const { alertOnce, alertServerError } = await import('../lib/alerts.js');
+  const flags = new Map(); const mail = [];
+  const db = { flag: async (n, id) => flags.set(n, [id]), flagged: async (n) => flags.get(n) ?? [] };
+  const opts = (h, d = db) => ({ db: d, now: new Date(Date.UTC(2031, 0, 5, h)), notify: async (...m) => mail.push(m) });
+  const err = Object.assign(new TypeError('bad /p/SECRETTOKEN'), { digest: 'd1' });
+  for (let i = 0; i < 3; i++) await alertServerError(err, { path: '/p/SECRETTOKEN?x=1', method: 'GET' }, {}, opts(1));
+  assert.equal(mail.length, 1);
+  assert.doesNotMatch(mail.flat().join(' '), /SECRETTOKEN/);
+  await alertServerError(err, { path: '/p/SECRETTOKEN' }, { routePath: '/p/[token]' }, opts(2));
+  assert.equal(mail.length, 2);
+  flags.set('alert-x-2031-01-05T03', ['sent']); // another server already sent it
+  assert.equal(await alertOnce('x', 'y', opts(3)), false);
+  const broken = { flag: async () => { throw new Error('down'); }, flagged: async () => { throw new Error('down'); } };
+  assert.equal(await alertOnce('store down', 'y', opts(3, broken)), true);
+  const plans = { flag: async (n, id) => flags.set(n, [...(flags.get(n) ?? []), id]), flagged: async (n) => flags.get(n) ?? [] };
+  for (let i = 0; i < 6; i++) await planRefused(`p${i}`, `visitor${i}`, { db: plans, max: 5, now: new Date(Date.UTC(2031, 1, 1, 1, i)) });
+  assert.deepEqual([...flags.keys()].filter((k) => k.includes('2031-02-01') && k.startsWith('alert')).sort(), ['alert-most-of-the-daily-plan-limit-is-used-2031-02-01', 'alert-the-daily-plan-limit-is-used-up-2031-02-01']);
+});
