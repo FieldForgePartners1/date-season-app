@@ -28,7 +28,7 @@ Rules: only touch dates that are not locked. Use only venueIds from the alternat
 export function seasonBrief(view) {
   return {
     today: new Date().toISOString().slice(0, 10),
-    settings: { clueStyle: view.profile.clueStyle ?? 'single', vibe: view.profile.vibe ?? 'romantic', ages: view.profile.ages ?? null, ageRanges: AGE_RANGES, mode: view.profile.mode },
+    settings: { clueStyle: view.profile.clueStyle ?? 'single', vibe: view.profile.vibe ?? 'romantic', ages: view.profile.ages ?? null, ...(view.profile.family ? { family: view.profile.family } : {}), ageRanges: AGE_RANGES, mode: view.profile.mode },
     names: view.names,
     dates: view.dates.map((d) => ({
       date: d.date, start: d.start, end: d.end, type: d.template, locked: !!d.locked, ok: d.ok,

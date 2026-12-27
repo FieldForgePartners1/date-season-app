@@ -2,6 +2,7 @@
 // same validator that checked the first plan (opening hours, travel between stops, sunset, show times,
 // no answer or venue named in the clue). A change that breaks a date that was passing is refused with the
 // reason, and nothing is saved. Dates whose clue has opened on a shared season are locked.
+import { endsTooLate } from '@date-season/engine/family';
 import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
 import { SYSTEM } from '@date-season/engine/prompt';
 import { store } from './store.js';
@@ -34,7 +35,10 @@ export function plain(e) {
   if ((m = e.match(/^(.+): leaves (.+), before the show ends/))) return `You'd have to leave ${m[1]} before the show ends.`;
   if ((m = e.match(/^the answer "(.+)" appears in the teaser or clue/))) return `The answer "${m[1]}" appears in the teaser or clue, which gives it away.`;
   if ((m = e.match(/^(teaser|clue) names a venue \("(.+)"\)/))) return `The ${m[1]} names ${m[2]}, which gives it away.`;
-  if (/friends season uses romantic language/.test(e)) return 'It uses romantic language, and these are friends dates.';
+  if (/friends season uses romantic language/.test(e)) return 'It uses romantic language, and this plan is platonic.';
+  if (/stranger/.test(e)) return 'It sends someone to talk to a stranger, and kids are coming.';
+  if (/adult language/.test(e)) return 'It isn’t right for the kids coming.';
+  if (/ends too late for the youngest/.test(e)) return 'That runs too late for the youngest person coming. Try an earlier time.';
   if (/mentions alcohol/.test(e)) return 'It mentions alcohol, which this app keeps out.';
   if ((m = e.match(/^(.+): (.*closed.*)$/i))) return `${m[1]} is closed then (${m[2]}).`;
   return e.charAt(0).toUpperCase() + e.slice(1) + (/[.!?]$/.test(e) ? '' : '.');
@@ -72,7 +76,7 @@ async function askJson(complete, season, win, d, instruction) {
   const others = season.draft.dates.filter((x) => x.date !== d.date).map((x) => x.keyword);
   const ctx = {
     theme: { name: theme.name, voice: theme.voice, motifs: theme.motifs, mascot: `Mallow, wearing ${theme.mascot.costume}` },
-    spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, vibe: season.profile.vibe ?? 'romantic', moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
+    spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, vibe: season.profile.vibe ?? 'romantic', ...(season.profile.family ? { family: { ...season.profile.family, budgetIs: 'total for the whole family' } } : {}), moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),
     current: { teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword },
@@ -102,6 +106,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
       const delta = mins(edit.start) - mins(win.start);
       const newEnd = mins(win.end) + delta;
       if (newEnd > 23 * 60 + 59) return fail('That would run past midnight.');
+      if (endsTooLate(next.profile, hhmm(newEnd))) return fail(plain('ends too late for the youngest'));
       win.start = edit.start; win.end = hhmm(newEnd);
       for (const s of d.stops) { s.arrive = hhmm(mins(s.arrive) + delta); s.leave = hhmm(mins(s.leave) + delta); }
       const pd = next.profile.dates.find((x) => x.date === date); if (pd) { pd.start = win.start; pd.end = win.end; }
@@ -179,6 +184,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
       const start = HHMM.test(edit.start ?? '') ? edit.start : win.start;
       const end = HHMM.test(edit.end ?? '') ? edit.end : win.end;
       if (end <= start) return fail('The end time must be after the start.');
+      if (endsTooLate(next.profile, end)) return fail(plain('ends too late for the youngest'));
       const one = { ...next.profile, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
       const sl = await shortlistFor(one);
       const slDate = sl.dates[0];

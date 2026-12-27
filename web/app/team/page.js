@@ -9,7 +9,7 @@ import QuoteApprove from './QuoteApprove';
 
 export const dynamic = 'force-dynamic';
 const KIND = { bug: 'Something broke', idea: 'Idea', confusing: 'Confusing', praise: 'Loved it', other: 'Note' };
-const BUYER = { 'me-for-partner': 'Mine, for my partner', together: 'Decided together', friends: 'For friends', gift: 'A gift' };
+const BUYER = { 'me-for-partner': 'Mine, for my partner', together: 'Decided together', friends: 'For friends', family: 'For family', gift: 'A gift' };
 export const metadata = { title: 'Team inbox · Mallow', robots: { index: false } };
 
 export default async function Team({ searchParams }) {

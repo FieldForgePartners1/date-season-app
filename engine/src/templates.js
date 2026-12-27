@@ -1,3 +1,5 @@
+import { familyTemplate, recipeBudget } from './family.js';
+
 // Date templates: the December playbook turned into recipes.
 // The AI fills these; it does not invent date formats freely.
 // Category ids are Google Maps category ids as DataForSEO returns them.
@@ -11,8 +13,56 @@
 // slot.spend: what kind of spending the stop involves, matched against profile.spendOn:
 //   restaurants | coffee-dessert | drinks | movies | museums | shows | shopping
 //   activities (games & competition) | active (climbing, karts, kayaks) | classes | wellness | attractions (zoo, aquarium)
-
+// t.family: only for family plans (see family.js, which also trims the recipes below when kids come).
 export const TEMPLATES = [
+  {
+    id: 'animals-and-ice-cream',
+    name: 'Animals, then ice cream',
+    family: true,
+    mode: ['A'],
+    interests: ['outdoors', 'learning', 'walking'],
+    minBudget: 'mid',
+    slots: [
+      { role: 'meet the animals', categories: ['zoo', 'aquarium'], minutes: 120, spend: 'attractions' },
+      { role: 'sweet stop', categories: ['ice_cream_shop', 'dessert_shop', 'bakery'], minutes: 30, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'play-and-pizza',
+    name: 'A game for everyone, then pizza',
+    family: true,
+    mode: ['A'],
+    interests: ['games', 'active', 'food'],
+    minBudget: 'low',
+    slots: [
+      { role: 'everyone plays', categories: ['bowling_alley', 'miniature_golf_course', 'amusement_center', 'video_arcade'], minutes: 75, spend: 'activities' },
+      { role: 'pizza or burgers', categories: ['pizza_restaurant', 'hamburger_restaurant', 'american_restaurant'], minutes: 45, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'museum-and-ice-cream',
+    name: 'Museum hunt, then ice cream',
+    family: true,
+    mode: ['A'],
+    interests: ['learning', 'arts', 'puzzles'],
+    minBudget: 'low',
+    slots: [
+      { role: 'museum hunt', categories: ['museum', 'art_museum'], minutes: 75, spend: 'museums' },
+      { role: 'sweet stop', categories: ['ice_cream_shop', 'dessert_shop', 'bakery'], minutes: 30, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
+  {
+    id: 'pick-a-story',
+    name: 'Pick a story for each other, then a treat',
+    family: true,
+    mode: ['A', 'B'],
+    interests: ['learning', 'shopping', 'puzzles'],
+    minBudget: 'free',
+    slots: [
+      { role: 'story hunt', categories: ['book_store'], minutes: 45, free: true },
+      { role: 'sweet stop', categories: ['ice_cream_shop', 'dessert_shop', 'bakery'], minutes: 30, optionalSpend: true, spend: 'coffee-dessert' },
+    ],
+  },
   {
     id: 'golden-hour-dessert',
     name: 'Golden hour and dessert',
@@ -302,19 +352,21 @@ export const TEMPLATES = [
 const BUDGET_RANK = { free: 0, low: 1, mid: 2, high: 3 };
 
 export function templatesFor(profile) {
-  return TEMPLATES.filter((t) => {
+  return TEMPLATES.map((t) => familyTemplate(t, profile)).filter((t) => {
+    if (!t) return false;
     if (!t.mode.includes(profile.mode)) return false;
     if (t.vibes && profile.vibe && !t.vibes.includes(profile.vibe)) return false;
     // Mode B promises a free experience: at least one required stop must cost nothing.
     if (profile.mode === 'B' && !t.slots.some((sl) => sl.free)) return false;
-    if (BUDGET_RANK[t.minBudget] > BUDGET_RANK[profile.budget]) return false;
+    if (BUDGET_RANK[t.minBudget] > BUDGET_RANK[recipeBudget(profile)]) return false;
     // Only plan paid stops in the categories the couple said they'll spend on.
     // Optional-spend stops are allowed regardless: they can always skip buying.
     const spendOn = profile.spendOn ?? null;
     if (spendOn && t.slots.some((sl) => sl.spend && !sl.optionalSpend && !spendOn.includes(sl.spend))) return false;
     return true;
   })
-    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length }))
+    // The recipes written for families go ahead of the general ones on a tie.
+    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }

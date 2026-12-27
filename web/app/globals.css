@@ -1048,7 +1048,8 @@ h1 { line-height: 1.06; }
 .reasons { margin-top: 56px; display: grid; gap: 6px; justify-items: start; }
 .reasons h2 { margin: 0; }
 .reasons ul { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; width: 100%; }
-@media (min-width: 1000px) { .reasons ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 999px) { .reasons li:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 1000px) { .reasons ul { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .reason { height: 100%; display: grid; grid-template-rows: 1fr auto auto; gap: 8px; padding: 18px; border-radius: var(--radius); text-decoration: none; color: inherit; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .2s var(--ease), box-shadow .2s; }
 .reason:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px var(--accent), var(--lift-1); }
 .reason:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }

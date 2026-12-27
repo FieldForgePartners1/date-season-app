@@ -39,7 +39,7 @@ export default function PlanCard({ v, token, onView, n }) {
           </p>}
       <div className="stack" style={{ gap: 6 }}>
         <p className="small" style={{ margin: 0 }}><strong>Change of plans?</strong></p>
-        <p className="small muted" style={{ margin: 0 }}>Open a {n.one} in <a href="#dates">your {n.many}</a> to move or remove it. A removed one can be put back.</p>
+        <p className="small muted" style={{ margin: 0 }}>Open any {n.one} in <a href="#dates">your {n.many}</a> to move or remove it. A removed one can be put back.</p>
       </div>
       {!v.group && (
         <div className="stack" style={{ gap: 6 }}>

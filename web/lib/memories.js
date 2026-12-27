@@ -7,6 +7,7 @@ import { mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { store } from './store.js';
 import { notifyDeveloper } from './mail.js';
+import { hasMinors } from '@date-season/engine/family';
 import { SITE_URL } from './site.js';
 
 export const MAX_MEMORIES = 40;
@@ -43,7 +44,7 @@ export async function addMemory(season, info, meta = {}) {
   const ci = Number.isInteger(meta.challenge) && d?.challenges?.[meta.challenge] ? meta.challenge : null;
   const memory = {
     id: randomBytes(6).toString('base64url'), pathname: info.pathname, kind, contentType: info.contentType, size: info.size,
-    date, challenge: ci, caption: clip(meta.caption, 200), shareWithTeam: !!meta.shareWithTeam, at: new Date().toISOString(),
+    date, challenge: ci, caption: clip(meta.caption, 200), shareWithTeam: !!meta.shareWithTeam && !hasMinors(season.profile), at: new Date().toISOString(),
   };
   season.memories.push(memory);
   // A photo or video for a capture challenge is the proof: tick it off once the date is unlocked.
@@ -67,6 +68,7 @@ export async function removeMemory(season, id) {
 export async function setShare(season, id, share) {
   const m = (season.memories ?? []).find((x) => x.id === id);
   if (!m) return false;
+  if (share && hasMinors(season.profile)) return false; // photos of kids stay with the family
   m.shareWithTeam = !!share;
   await store.put(season);
   if (share) await store.flag('feedback', season.id);
@@ -104,7 +106,7 @@ export async function addFeedback(season, from, input = {}) {
   if (season.feedback.length >= 100) return { ok: false, error: 'Thanks! We have plenty from you for now.' };
   const kind = ['bug', 'idea', 'confusing', 'praise', 'other'].includes(input.kind) ? input.kind : 'other';
   // "You can quote me": only with words to quote, and it still needs the developer's OK before it shows anywhere.
-  const quote = input.quote?.ok && text ? { ok: true, approved: false, name: clip(input.quote.name, 40) || null, town: clip(input.quote.town, 60) || null } : undefined;
+  const quote = input.quote?.ok && text && !(from !== 'planner' && hasMinors(season.profile)) ? { ok: true, approved: false, name: clip(input.quote.name, 40) || null, town: clip(input.quote.town, 60) || null } : undefined;
   season.feedback.push({ at: new Date().toISOString(), from, kind, page: clip(input.page, 80) || null, rating: rating >= 1 && rating <= 5 ? rating : null, text, ...(fix && { fix }), ...(quote && { quote }) });
   await store.put(season);
   await store.flag('feedback', season.id);
