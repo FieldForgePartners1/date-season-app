@@ -36,7 +36,7 @@ function Clamp({ children, lines = 2, className = '' }) {
   );
 }
 
-export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, kept, canRewrite, onEdit, onDismissWeather, defaultOpen, show }) {
+export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, tz, budget, surprised, kept, canRewrite, onEdit, onDismissWeather, defaultOpen, show, fixing, paused, live }) {
   const warn = w?.issue && !w.dismissed ? w.issue : null;
   const [open, setOpen] = useState(defaultOpen);
   const [replan, setReplan] = useState(false);
@@ -47,7 +47,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState('');
   const [errors, setErrors] = useState([]);
-  const locked = !!d.locked;
+  const locked = !!d.locked || paused; // nothing changes while a fix is running
 
   const start = (key, initial = {}) => { setEditing(key); setForm(initial); setErrors([]); };
   const cancel = () => { setEditing(null); setErrors([]); };
@@ -59,6 +59,10 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
     if (!r.ok) setErrors(r.errors ?? ['Something went wrong.']); else if (!keepOpen) setEditing(null);
     return r;
   }
+
+  const tried = d.fix?.outcome === 'failed';
+  // Offered once the automatic fix has failed. A shared plan is never fixed on its own, so there it's offered at once.
+  const canAccept = !d.ok && !locked && !fixing && (tried || live) && (d.canOverride === 'use' || (d.canOverride === 'farther' && canRewrite));
 
   const len = d.start && d.end ? mins(d.end) - mins(d.start) : 240;
   const startTimes = [];
@@ -84,10 +88,12 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
         <span className="pdate-when"><strong>{fmtShort(d.date)}</strong><span className="muted">{t12(d.start)}–{t12(d.end)}</span></span>
         <span className="pdate-title">{d.template}</span>
         <span className="pdate-tags">
-          {!d.ok && <span className="pill bad">{d.unplanned ? 'No plan yet' : 'Needs a fix'}</span>}
+          {fixing && <span className="pill warn">Fixing…</span>}
+          {d.override && <span className="pill warn">Your call</span>}
+          {!d.ok && !fixing && <span className="pill bad">{d.unplanned ? 'No plan yet' : 'Needs a fix'}</span>}
           {warn && <span className="pill warn">{warn.kind === 'wet' ? 'Rain likely' : warn.kind === 'hot' ? 'Very hot' : 'Freezing'}</span>}
           {!warn && w?.forecast && <span className="pill">{w.forecast.lowF}–{w.forecast.highF}°F{w.forecast.wet ? ', wet' : ''}</span>}
-          {locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
+          {!!d.locked && <span className="pill">{d.solved ? 'Solved' : 'Opened'}</span>}
           {!locked && d.ok && tasks > 0 && <span className="pill warn">{todo.reserve[0]?.label ?? 'Prep at home'}{tasks > 1 ? ` +${tasks - 1}` : ''}</span>}
           {d.farTrip && <span className="pill">Day trip</span>}
         </span>
@@ -112,9 +118,21 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
               {busy && <p className="small muted" style={{ margin: '8px 0 0' }}>{busy}</p>}
             </section>
           )}
-          {d.unplanned && <div className="error small"><strong>{d.errors[0]}</strong> {!canRewrite ? `Remove this ${n.one} for now.` : len > 90 ? 'Try an earlier start or another day.' : 'Try another time or day.'}</div>}
-          {!d.unplanned && !d.ok && d.errors.length > 0 && <div className="error small"><strong>{kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' · ')}</div>}
-          {locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
+          {fixing && <p className="note" role="status" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>{d.unplanned ? <><strong>I’m looking again.</strong> The first look found nothing good enough open near you.</> : <><strong>I’m planning this one again.</strong> The first plan didn’t pass: {d.errors.join(' ')}</>}</p>}
+          {d.ok && !live && d.fix?.outcome === 'fixed' && <p className="note" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}><strong>I fixed this one.</strong> The first plan didn’t pass: {d.fix.why.join(' ')}</p>}
+          {d.override && <p className="note" style={{ marginTop: 0, borderTop: 0, paddingTop: 0 }}>
+            {d.override.farther ? <><strong>You agreed to a longer drive:</strong> “{d.override.reason}”</> : <><strong>You’re using this one anyway:</strong> “{d.override.reason}” What didn’t pass: {d.override.accepted.join(' ')} {!locked && <button type="button" className="linkish small" disabled={!!busy} onClick={() => run({ kind: 'unoverride' }, 'Undoing…')}>Undo</button>}</>}</p>}
+          {d.unplanned && !fixing && <div className="error small"><strong>{d.errors[0]}</strong> {!canRewrite ? `Remove this ${n.one} for now.` : len > 90 ? 'Try an earlier start or another day.' : 'Try another time or day.'}</div>}
+          {!d.unplanned && !d.ok && !fixing && d.errors.length > 0 && <div className="error small"><strong>{tried ? 'I planned this again and it still didn’t pass.' : kept ? 'Needs a fix before you can use it.' : 'Needs a fix before it can be shared.'}</strong> {d.errors.join(' ')}{!d.canOverride && ' This check can’t be skipped, so re-plan or remove it.'}</div>}
+          {canAccept && (editing === 'override' ? (
+            <div className="peditor">
+              <label htmlFor={`why-${d.date}`}>{d.unplanned ? 'Why is a longer drive OK?' : 'Why is this OK?'}</label>
+              <input id={`why-${d.date}`} maxLength={200} value={form.reason ?? ''} onChange={(e) => setForm({ reason: e.target.value })} aria-describedby={`why-help-${d.date}`} />
+              <p id={`why-help-${d.date}`} className="small muted" style={{ margin: '6px 0 0' }}>{d.unplanned ? 'Like “We don’t mind driving”. I look about 15 minutes farther out. Takes about a minute.' : `Like “I called and they’re open late”. Only you see it.${live && !kept ? ` The ${n.one} goes on their page straight away.` : ''}`}</p>
+              <SaveCancel label={d.unplanned ? 'Look farther away' : 'Use it anyway'} onSave={() => run({ kind: 'override', reason: form.reason }, d.unplanned ? 'Looking… about a minute' : 'Saving…')} disabled={(form.reason ?? '').trim().length < 3} />
+            </div>
+          ) : <p style={{ margin: 0 }}><button type="button" className="btn ghost small" disabled={!!busy} onClick={() => start('override', { reason: '' })}>{d.unplanned ? 'Look farther away' : 'Use it anyway'}</button></p>)}
+          {!!d.locked && <p className="note" style={{ marginTop: 0 }}>{d.locked}</p>}
           {!editing && errorBox}
 
           {/* When */}

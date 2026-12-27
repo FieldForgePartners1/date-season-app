@@ -6,7 +6,7 @@ import { puzzleFor, PUZZLE_STYLES } from './puzzles.js';
 const PUZZLE_KEYS = Object.keys(PUZZLE_STYLES);
 import {
   geocode, profileFromSignup, shortlistFor, draftSeason,
-  validateSeason, seasonIcs, THEMES, spendSoFar, KEEP_DATES,
+  validateSeason, seasonIcs, THEMES, spendSoFar,
 } from '@date-season/engine';
 import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
@@ -16,7 +16,8 @@ import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
 import { offsetFor } from '@date-season/engine/tz';
 import { addSubscription, removeSubscription } from './reminders.js';
-import { lockedReason, swapOptions, plain, revalidate } from './edits.js';
+import { lockedReason, swapOptions, plain, problems, overrideKind, isFixing, revalidate } from './edits.js';
+import { shownResults, datesToFix, claimFix, autoFix } from './fix.js';
 import { sunsetLocalMinutes } from '@date-season/engine/sun';
 import { profileOffset } from '@date-season/engine/tz';
 import { shiftDays } from './schedule.js';
@@ -89,7 +90,13 @@ const note = (season, msg) => { season.log.push({ at: new Date().toISOString(), 
 export async function generate(id, { complete = completion() } = {}) {
   const season = await store.get(id);
   if (!season) throw new Error('No such season');
+  const startedAt = Date.now();
+  // One slip by the clue writer (a timeout, a busy server) shouldn't cost them the whole plan.
+  const writer = complete && (async (...a) => {
+    try { return await complete(...a); } catch (e) { note(season, `The clue writer didn’t answer (${e.message}). Trying once more`); return complete(...a); }
+  });
   try {
+    for (const k of ['fixing', 'fixes', 'overrides', 'removed']) delete season[k]; // they were about the plan being replaced
     season.status = 'shortlisting'; note(season, 'Finding open, well-rated places and real events near you'); await store.put(season);
     season.shortlist = await shortlistFor(season.profile, (m) => note(season, m.trim()));
     const usable = season.shortlist.dates.filter((d) => d.template).length;
@@ -102,8 +109,8 @@ export async function generate(id, { complete = completion() } = {}) {
       return await store.put(season);
     }
     season.status = 'drafting'; note(season, 'Writing the clues'); await store.put(season);
-    const { draft, results } = await draftSeason(season.profile, season.shortlist, complete, { log: (m) => note(season, m.trim()) });
-    return await finish(season, draft, results);
+    const { draft, results } = await draftSeason(season.profile, season.shortlist, writer, { log: (m) => note(season, m.trim()) });
+    await finish(season, draft, results);
   } catch (e) {
     season.status = 'failed'; season.error = e.message; note(season, `Failed: ${e.message}`);
     return await store.put(season);
@@ -112,15 +119,23 @@ export async function generate(id, { complete = completion() } = {}) {
     note(season, `Data spend so far this server run: DataForSEO $${s.dataforseoUsd}, Firecrawl ${s.firecrawlCredits} credits`);
     await store.put(season).catch(() => {});
   }
+  // Fix what didn't pass right away if there's time left. If not, the planner page asks for it.
+  if (Date.now() - startedAt < 150e3) {
+    const claim = await claimFix(season);
+    if (claim) { await autoFix(id, claim, { complete, startedAt }); return store.get(id); }
+  }
+  return season;
 }
 
 async function finish(season, draft, results) {
   season.draft = draft;
   season.results = results;
   const ok = results.filter((r) => r.ok).length;
-  season.status = ok === 0 ? 'failed' : 'ready';
+  // With something to repair, even a plan where nothing passed is worth showing: each date can be fixed or overridden.
+  const none = ok === 0 && !draft?.dates?.length;
+  season.status = none ? 'failed' : 'ready';
   const W = words(season.profile);
-  if (ok === 0) season.error = `No ${W.one} passed the checks.`;
+  if (none) season.error = `No ${W.one} passed the checks.`;
   note(season, `${ok} of ${results.length} ${W.many} ready`);
   return store.put(season);
 }
@@ -140,6 +155,8 @@ export const isStalled = (season, now = Date.now()) => season.status in STALLED_
 
 export async function approve(season) {
   if (season.status !== 'ready') throw new Error('Only a ready season can be approved.');
+  if (isFixing(season)) throw new Error('I’m still fixing a date. Try again in a minute.');
+  if (!liveDates(season).length) throw new Error('Nothing here is ready to share yet.');
   season.status = 'live';
   season.approvedAt = new Date().toISOString();
   note(season, season.kept ? 'Approved, kept to the planner' : 'Approved and shared');
@@ -258,6 +275,7 @@ export function shiftSeason(season, weeks) {
   next.draft.dates = next.draft.dates.map((d) => ({ ...d, date: map(d.date) }));
   next.removed = (next.removed ?? []).map(map);
   if (next.push?.sent) next.push.sent = {}; // reminders go out again for the new days
+  for (const m of ['overrides', 'fixes']) if (next[m]) next[m] = Object.fromEntries(Object.entries(next[m]).map(([d, x]) => [map(d), x]));
   delete next.weatherCheck; // old forecasts were for the old days
   revalidate(next);
   const was = new Map((season.results ?? []).map((r) => [shiftDays(r.date, by), r.ok]));
@@ -390,13 +408,14 @@ function learnedView(season) {
   return season.profile.mode === 'B' ? { moreOf: [], lessOf: [], been: false, hidden: true } : { moreOf: l.moreOf, lessOf: l.lessOf, been: l.been.length > 0, hidden: false };
 }
 
-// Days offered beyond the plan's size are options, so once the plan is full an unfilled one isn't shown as a
-// broken date. New plans never store them (pickBest); this covers plans made before that.
-function shownResults(season) {
-  const all = season.results ?? [];
-  const planned = (r) => !!windowFor(season, r.date)?.template;
-  const full = all.filter(planned).length >= (season.profile.keepDates ?? KEEP_DATES);
-  return full ? all.filter(planned) : all;
+// What was done about a date that failed: fixed automatically, or used anyway for the planner's own reason.
+function repairFields(season, r) {
+  const f = season.fixes?.[r.date], o = season.overrides?.[r.date];
+  return {
+    fix: f?.outcome ? { outcome: f.outcome, why: problems(season, f.why ?? []) } : null,
+    canOverride: overrideKind(season, r.date),
+    override: r.ok && o && (r.accepted || o.farther) ? { reason: o.reason, farther: !!o.farther, accepted: problems(season, r.accepted ?? []) } : null,
+  };
 }
 
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
@@ -409,6 +428,7 @@ export function plannerView(season) {
     log: season.log.slice(-12),
     startedAt: jobStart(season),
     stalled: isStalled(season),
+    restarted: !!season.restarted,
     profile: publicProfile(season.profile),
     learned: learnedView(season),
     names: season.names,
@@ -429,11 +449,15 @@ export function plannerView(season) {
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,
     surprised,
+    // Failed dates are fixed on their own: `fixing` names the ones being worked on, `needsFix` asks the page to start.
+    fixing: isFixing(season) ? season.fixing.dates.filter((d) => !season.fixes?.[d]?.outcome) : null,
+    needsFix: !isFixing(season) && !!completion() && datesToFix(season).length > 0,
     dates: shownResults(season).map((r) => {
       const d = season.draft.dates.find((x) => x.date === r.date) ?? {};
       const win = windowFor(season, r.date) ?? {};
       return {
-        date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: r.errors.map(plain), warnings: r.warnings,
+        date: r.date, start: win.start, end: win.end, ok: r.ok, ...releaseFields(season, r.date, win), errors: problems(season, r.errors), warnings: r.warnings,
+        ...repairFields(season, r),
         template: win.templateName ?? d.template,
         unplanned: !win.template, // no places found: there's nothing to edit yet, only a time or day to change
         farTrip: !!win.farTrip, needsApproval: !!win.needsApproval,

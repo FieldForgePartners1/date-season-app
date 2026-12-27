@@ -2,7 +2,7 @@
 // same validator that checked the first plan (opening hours, travel between stops, sunset, show times,
 // no answer or venue named in the clue). A change that breaks a date that was passing is refused with the
 // reason, and nothing is saved. Dates whose clue has opened on a shared season are locked.
-import { endsTooLate } from '@date-season/engine/family';
+import { endsTooLate, hasMinors } from '@date-season/engine/family';
 import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
 import { SYSTEM } from '@date-season/engine/prompt';
 import { NO_FIT } from '@date-season/engine/shortlist';
@@ -21,9 +21,38 @@ export function revalidate(season) {
   const removed = new Set(season.removed ?? []);
   const shortlist = { ...season.shortlist, dates: season.shortlist.dates.filter((d) => !removed.has(d.date)) };
   const draft = { ...season.draft, dates: season.draft.dates.filter((d) => !removed.has(d.date)) };
-  season.results = validateSeason(season.profile, shortlist, draft);
+  season.results = validateSeason(season.profile, shortlist, draft).map((r) => withOverride(season, r));
   return season;
 }
+
+// ---------- "Use it anyway" ----------
+// The planner may accept a failed check with a reason ("I called, they're open late"). It covers exactly the
+// problems they were shown: anything new that goes wrong on that date fails as usual.
+// Never accepted: a plan that is broken rather than risky, anything about kids coming, and in a both-surprised
+// plan, a booking nobody would be told to make.
+const BROKEN = /not in the shortlist|is not a candidate for|^expected \d+ stops|is not after arrive|must be one uppercase word|draft skipped this date|uses unknown spot|mode B date has booking tasks/;
+const KIDS = /family plan with kids|too late for the youngest|alcohol|romantic/;
+const canAccept = (season, e) => !BROKEN.test(e) && !(KIDS.test(e) && hasMinors(season.profile));
+function withOverride(season, r) {
+  const o = season.overrides?.[r.date];
+  if (!o || r.ok || !r.errors.every((e) => o.errors.includes(e) && canAccept(season, e))) return r;
+  return { ...r, ok: true, errors: [], accepted: r.errors };
+}
+// What an override could do for a failed date: 'use' it as it is, look 'farther' for a day with no places, or null.
+export function overrideKind(season, date) {
+  const r = season.results?.find((x) => x.date === date);
+  if (!r || r.ok) return null;
+  if (!season.shortlist.dates.find((x) => x.date === date)?.template) return 'farther';
+  return r.errors.length && r.errors.every((e) => canAccept(season, e)) ? 'use' : null;
+}
+const FARTHER_MIN = 15;
+
+// Is the wording all that's wrong? Then the places can stay.
+const WORDS = /appears in the teaser or clue|names a venue|must be one uppercase word|gives away the show/;
+export const onlyWords = (season, date) => {
+  const errors = season.results?.find((x) => x.date === date)?.errors ?? [];
+  return errors.length > 0 && errors.every((e) => WORDS.test(e));
+};
 
 // Validator messages, in words a planner would use.
 export function plain(e) {
@@ -41,9 +70,27 @@ export function plain(e) {
   if (/stranger/.test(e)) return 'It sends someone to talk to a stranger, and kids are coming.';
   if (/adult language/.test(e)) return 'It isn’t right for the kids coming.';
   if (/ends too late for the youngest/.test(e)) return 'That runs too late for the youngest person coming. Try an earlier time.';
+  if (/draft skipped this date/.test(e)) return 'I didn’t finish planning this one.';
   if (/mentions alcohol/.test(e)) return 'It mentions alcohol, which this app keeps out.';
+  if ((m = e.match(/^(.+): (\w+) hours (.+) don't cover (.+)$/))) return `${m[1]} is open ${m[3]} on ${m[2][0].toUpperCase()}${m[2].slice(1)}s, and the plan has you there ${m[4]}.`;
   if ((m = e.match(/^(.+): (.*closed.*)$/i))) return `${m[1]} is closed then (${m[2]}).`;
   return e.charAt(0).toUpperCase() + e.slice(1) + (/[.!?]$/.test(e) ? '' : '.');
+}
+
+// Problems as this planner may see them. In a both-surprised plan they name no place and no answer.
+export function problems(season, errors) {
+  if (season.profile.mode !== 'B') return errors.map(plain);
+  return [...new Set(errors.map((e) => {
+    if (/^No template could be filled/.test(e) || e === NO_FIT) return NO_FIT;
+    if (/after sunset/.test(e)) return 'An outdoor stop would run past sunset.';
+    if (/^leg |^only \d+ min to get|from home/.test(e)) return 'Some of the driving is too long for the plan.';
+    if (/ show$|before the show ends|show tickets/.test(e)) return 'The times don’t fit the show.';
+    if (/outside the date window/.test(e)) return 'A stop would run outside the date’s time.';
+    if (/teaser|clue|answer|keyword/.test(e)) return 'The clue gives too much away.';
+    if (/: closed |hours .+ don't cover/.test(e)) return 'One of the stops looks closed then.';
+    if (/alcohol|romantic/.test(e)) return plain(e);
+    return 'Part of the plan didn’t pass a check.';
+  }))];
 }
 
 // Which alternatives for a stop would pass every check? Pure: simulates each swap on a copy.
@@ -88,7 +135,20 @@ async function askJson(complete, season, win, d, instruction) {
   return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 }
 
-export async function editSeason(season, edit, { complete = null, now = new Date() } = {}) {
+// A failed date is being fixed in the background (see fix.js). That job may run for 5 minutes, so an older
+// marker belongs to one that was cut off. Edits wait: one that takes a minute would save over the fix.
+const FIX_STALE_MS = 5.5 * 6e4;
+export const isFixing = (season, now = Date.now()) => !!season.fixing && now - Date.parse(season.fixing.at) < FIX_STALE_MS;
+
+export async function editSeason(season, edit, opts = {}) {
+  if (isFixing(season)) return fail('I’m still fixing a date. Try again in a minute.');
+  const r = await applyEdit(season, edit, opts);
+  if (r.ok) await store.put(season);
+  return r;
+}
+
+// The edit itself, without saving. The season is changed only when the edit goes through.
+export async function applyEdit(season, edit, { complete = null, now = new Date() } = {}) {
   if (!['ready', 'live'].includes(season.status)) return fail('These dates cannot be edited right now.');
   const date = String(edit?.date ?? '');
   const lock = lockedReason(season, date, now);
@@ -99,7 +159,7 @@ export async function editSeason(season, edit, { complete = null, now = new Date
   const d = next.draft.dates.find((x) => x.date === date);
   const win = next.shortlist.dates.find((x) => x.date === date);
   // A day no places were found for has no draft yet: it can be planned (another time or day) or taken out.
-  if (!win || (!d && !['time', 'move', 'remove', 'restore'].includes(edit.kind))) return fail('That date is not in this plan.');
+  if (!win || (!d && !['time', 'move', 'remove', 'restore', 'override'].includes(edit.kind))) return fail('That date is not in this plan.');
   const wasOk = next.results.find((r) => r.date === date)?.ok;
   let target = date; let message = '';
 
@@ -112,7 +172,28 @@ export async function editSeason(season, edit, { complete = null, now = new Date
     kind = 'move';
   }
 
+  let reason = null;
+  if (kind === 'override') {
+    reason = clipText(String(edit.reason ?? '').replace(/\s+/g, ' '), 200);
+    if (reason.length < 3) return fail('Add a reason first.');
+    const can = overrideKind(next, date);
+    if (!can) return fail(wasOk ? 'That date already works.' : 'This check can’t be skipped. Re-plan or remove it.');
+    if (can === 'farther') kind = 'move'; // nothing to accept yet, so the reason buys a longer drive
+  }
+
   switch (kind) {
+    case 'override': {
+      next.overrides = { ...next.overrides, [date]: { reason, at: now.toISOString(), errors: next.results.find((r) => r.date === date).errors } };
+      message = 'You’re using it anyway.';
+      break;
+    }
+    case 'unoverride': {
+      if (!next.overrides?.[date]) return fail('There is nothing to undo.');
+      if (season.status === 'live' && !next.results.some((r) => r.ok && r.date !== date)) return fail('You need at least one date.');
+      delete next.overrides[date];
+      message = 'Undone.';
+      break;
+    }
     case 'time': {
       if (!HHMM.test(edit.start ?? '')) return fail('Pick a start time.');
       const delta = mins(edit.start) - mins(win.start);
@@ -199,9 +280,14 @@ export async function editSeason(season, edit, { complete = null, now = new Date
       if (endsTooLate(next.profile, end)) return fail(plain('ends too late for the youngest'));
       const usedTemplates = next.shortlist.dates.filter((x) => x.template && x.date !== date && !next.removed.includes(x.date)).map((x) => x.template);
       const one = { ...next.profile, usedTemplates, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
+      if (reason) {
+        const far = Math.max(one.travel.minutes, one.travel.farMinutes ?? 0) + FARTHER_MIN;
+        one.travel = { ...one.travel, minutes: far, farMinutes: far };
+      }
       const sl = await shortlistFor(one);
       const slDate = sl.dates[0];
-      if (!slDate?.template) return fail(`${slDate?.error ?? NO_FIT} Try an earlier start or another day.`);
+      if (!slDate?.template) return fail(`${slDate?.error ?? NO_FIT} ${reason ? 'I looked farther away too. ' : ''}Try an earlier start or another day.`);
+      if (reason) slDate.farApproved = true;
       const { draft } = await draftSeason(one, sl, complete);
       const nd = draft?.dates?.find((x) => x.date === newDate);
       if (!nd) return fail('The planner could not build that day. Try another day or time.');
@@ -210,7 +296,9 @@ export async function editSeason(season, edit, { complete = null, now = new Date
       next.profile.dates = [...next.profile.dates.filter((x) => x.date !== date && x.date !== newDate), one.dates[0]].sort((a, b) => a.date.localeCompare(b.date));
       next.removed = next.removed.filter((x) => x !== date && x !== newDate);
       target = newDate;
-      message = newDate === date ? 'Re-planned with new places and a new clue.' : 'Moved and re-planned.';
+      for (const m of ['overrides', 'fixes']) if (next[m]) { delete next[m][date]; delete next[m][newDate]; } // they were about the old plan
+      if (reason) next.overrides = { ...next.overrides, [newDate]: { reason, at: now.toISOString(), errors: [], farther: true } };
+      message = reason ? 'Planned a little farther away.' : newDate === date ? 'Re-planned with new places and a new clue.' : 'Moved and re-planned.';
       break;
     }
     default: return fail('Unknown change.');
@@ -218,12 +306,11 @@ export async function editSeason(season, edit, { complete = null, now = new Date
 
   revalidate(next);
   const after = next.results.find((r) => r.date === target);
-  if (!['remove', 'restore'].includes(kind) && after && !after.ok && (wasOk !== false || kind === 'move')) {
-    return fail(['That change does not work.', ...after.errors.map(plain)]);
+  if (!['remove', 'restore', 'unoverride'].includes(kind) && after && !after.ok && (wasOk !== false || kind === 'move')) {
+    return fail(['That change does not work.', ...problems(next, after.errors)]);
   }
   next.edits = (next.edits ?? 0) + 1;
   next.log.push({ at: now.toISOString(), msg: `Edit (${edit.kind}) ${date}${target !== date ? ` -> ${target}` : ''}: ${message}` });
   Object.assign(season, next);
-  await store.put(season);
   return { ok: true, message, date: target };
 }

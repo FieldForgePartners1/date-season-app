@@ -73,15 +73,28 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
     } catch { /* private mode */ }
   }, [v.status, token]);
 
-  // Poll while the season is being built.
+  // Poll while the season is being built, or a date is being fixed.
+  const fixing = v.fixing?.length > 0;
   useEffect(() => {
-    if (!BUSY.includes(v.status)) return;
+    if (!BUSY.includes(v.status) && !fixing) return;
     const t = setInterval(async () => {
       const r = await fetch(`/api/p/${token}`, { cache: 'no-store' });
       if (r.ok) setV(await r.json());
     }, 2500);
     return () => clearInterval(t);
-  }, [v.status, token]);
+  }, [v.status, fixing, token]);
+
+  // A date that failed its checks is fixed without being asked. The server decides what still needs it, and
+  // does each date once; the count only stops this page asking forever if the server can't answer.
+  const asks = useRef(0);
+  useEffect(() => {
+    if (!v.needsFix || fixing || asks.current >= 4) return;
+    asks.current++;
+    fetch(`/api/p/${token}/fix`, { method: 'POST' }).then(async (r) => { if (r.ok) setV(await r.json()); }).catch(() => {});
+  }, [v.needsFix, fixing, token]);
+  // What came of it, said once here. Each date's card keeps saying it.
+  const [worked, setWorked] = useState(null);
+  useEffect(() => { if (fixing) setWorked(v.fixing); }, [fixing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const post = async (path, bodyText) => {
     setErr('');
@@ -92,7 +105,9 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       return j;
     } catch { setErr('Could not reach the server. Check your connection and try again.'); return null; }
   };
-  const regenerate = async () => { const j = await post('generate', v.status === 'ready' ? JSON.stringify({ confirm: 'start-over' }) : undefined); if (j) setV({ ...v, status: j.status, error: null, stalled: false, startedAt: new Date().toISOString() }); };
+  const regenerate = async () => { const j = await post('generate', v.status === 'ready' ? JSON.stringify({ confirm: 'start-over' }) : undefined); if (j) setV({ ...v, status: j.status, error: null, stalled: false, restarted: v.restarted || v.stalled, startedAt: new Date().toISOString() }); };
+  // A job that was cut off starts again by itself, once. After that it's the planner's call.
+  useEffect(() => { if (v.stalled && !v.restarted) regenerate(); }, [v.stalled, v.restarted]); // eslint-disable-line react-hooks/exhaustive-deps
   // Send them the clues, or keep the plan to myself. Nothing goes out either way: this only decides whether a link exists.
   const setKeep = async (keep) => {
     setErr('');
@@ -146,6 +161,10 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const passed = v.dates.filter((d) => d.ok);
   const rate = v.dates.filter((d) => d.over);
   const n = words(v.profile);
+  const days = (list) => list.map(fmtShort).join(list.length > 2 ? '; ' : ' and ');
+  const settled = fixing ? [] : v.dates.filter((d) => worked?.includes(d.date) && d.fix);
+  const mended = settled.filter((d) => d.fix.outcome === 'fixed').map((d) => d.date);
+  const stuck = settled.filter((d) => d.fix.outcome === 'failed' && !d.ok).map((d) => d.date);
   const onPhone = ['kids', 'little'].includes(v.profile.family?.youngest); // under 13s play on the adult's phone: one link
   const other = onPhone ? 'the family' : v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
   const crew = v.profile.family ? 'the family' : 'the group';
@@ -167,10 +186,12 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         <div {...hold} title="Hold me to ask for a change" style={{ touchAction: 'manipulation', userSelect: 'none', WebkitUserSelect: 'none' }}><Mascot theme={theme.id} palette={theme.palette} interactive mood={askMood ?? (busy ? 'cheer' : v.status === 'failed' || v.stalled ? 'oops' : v.status === 'ready' ? 'wow' : 'idle')} /></div>
         <div className="speech">
           {busy && (v.kept ? 'I’m on it. This stays between us.' : 'I’m on it. No peeking at the clues!')}
-          {v.status === 'ready' && (v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} ${passed.length === 1 ? n.one : n.many}. ${v.kept ? 'Just between us.' : 'Have a look before you share it.'}`)}
+          {v.status === 'ready' && fixing && 'Something didn’t pass my checks, so I’m fixing it.'}
+          {v.status === 'ready' && !fixing && !passed.length && 'I’m stuck on this one. Have a look below.'}
+          {v.status === 'ready' && !fixing && passed.length > 0 && (passed.length < v.dates.length ? 'Nearly there. Something below needs you.' : v.surprised ? 'All set. I checked everything, and I am not telling you a thing.' : `I planned ${passed.length} ${passed.length === 1 ? n.one : n.many}. ${v.kept ? 'Just between us.' : 'Have a look before you share it.'}`)}
           {v.status === 'live' && (v.allOver ? 'That’s a wrap. How was it?' : v.kept ? 'It’s your idea now. Hold me if you want something changed.' : 'It’s live! Now act natural. Hold me if you want something changed.')}
           {v.status === 'failed' && (noFit ? 'I couldn’t make that fit. Let’s change something.' : 'That did not work. Let’s try again.')}
-          {v.stalled && 'I think I dropped my pencil. Shall I start again?'}
+          {v.stalled && v.restarted && 'I think I dropped my pencil. Shall I start again?'}
           {v.status === 'awaiting-draft' && 'I found the places. The clue writer is not connected on this server yet.'}
         </div>
       </div>
@@ -193,11 +214,12 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         </p>
       )}
 
+      {busy && v.restarted && <p className="note small" role="status" style={{ marginBottom: 16 }}>The last try stopped partway, so I started again.</p>}
       {busy && (
         <PlanningProgress status={v.status} startedAt={v.startedAt} area={v.profile.label?.split(',')[0]} kept={v.kept} />
       )}
 
-      {v.stalled && (
+      {v.stalled && v.restarted && (
         <div className="card stack">
           <p style={{ margin: 0 }}><strong>This stopped before it finished.</strong> Your answers are safe. Starting again takes about 2 minutes.</p>
           <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={regenerate}>Try again</button>
@@ -286,7 +308,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           ) : (<>
 
             <div className="card row" style={{ justifyContent: 'space-between', marginBottom: 20 }}>
-              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? crew : v.surprised ? 'you both' : other}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
+              <div style={{ flex: '1 1 320px' }}><ChecksPanel dates={v.dates} surprised={v.surprised} kept={v.kept} n={n} /><span className="muted small">Only {n.many} that pass{v.dates.some((d) => d.override?.accepted.length) ? ', or that you chose anyway,' : ''} {v.kept ? 'make your plan' : 'go to '}{v.kept ? '' : v.group ? crew : v.surprised ? 'you both' : other}. {v.dates.length - passed.length > 0 && 'The rest are left out.'}</span></div>
               <div className="row">
                 <button className="linkish small" onClick={() => setConfirming('start-over')}>Start over</button>
               </div>
@@ -307,6 +329,14 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <h2 id="dates" style={{ margin: 0, scrollMarginTop: 16 }}>{n.Many}</h2>
             <span className="small muted">Tap to edit</span>
           </div>
+          {fixing ? (
+            <p className="weather-banner" role="status"><strong>Fixing {days(v.fixing)}.</strong> {v.fixing.length > 1 ? 'They' : 'It'} didn’t pass a check, so I’m planning {v.fixing.length > 1 ? 'them' : 'it'} again. About a minute{v.fixing.length > 1 ? ' each' : ''}. You can leave this page.</p>
+          ) : mended.length + stuck.length > 0 && (
+            <p className={`weather-banner ${stuck.length ? '' : 'good'}`} role="status">
+              {mended.length > 0 && <><strong>Fixed {days(mended)}.</strong> {mended.length > 1 ? 'They pass' : 'It passes'} every check now. </>}
+              {stuck.length > 0 && <><strong>I couldn’t fix {days(stuck)}.</strong> {stuck.length > 1 ? 'They need' : 'It needs'} you: <button type="button" className="linkish" onClick={() => setShow({ date: stuck[0], at: Date.now() })}>see your options</button></>}
+            </p>
+          )}
           {weatherWarnings.length > 0 && (
             <p className="weather-banner" role="status">
               <strong>Weather check:</strong> {weatherWarnings.map(([date, w]) => <span key={date}>{w.issue.text.toLowerCase()} on {fmtShort(date)}. <button type="button" className="linkish" onClick={() => setShow({ date, at: Date.now() })}>See options for {fmtShort(date)}</button> </span>)}
@@ -314,7 +344,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
           )}
           <div className="pdates">
             {v.dates.map((d) => (
-              <PlannerDate key={d.date} d={d} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} kept={v.kept} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok} show={show?.date === d.date ? show.at : 0} />
+              <PlannerDate key={`${d.date}${d.fix?.outcome ?? ''}`} d={d} fixing={!!v.fixing?.includes(d.date)} paused={fixing} live={v.status === 'live'} tz={v.profile?.timezone} budget={v.surprised ? null : v.profile?.budget} w={v.weather?.[d.date]} onDismissWeather={dismissWeather} n={n} surprised={v.surprised} kept={v.kept} canRewrite={v.canRewrite} onEdit={edit} defaultOpen={!d.ok && !v.fixing?.includes(d.date) && !v.needsFix} show={show?.date === d.date ? show.at : 0} />
             ))}
           </div>
           {v.removed?.length > 0 && (
@@ -352,7 +382,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               {err && <div className="error small" role="alert">{err}</div>}
               <span className="small"><strong>{passed.length} of {v.dates.length}</strong> ready</span>
               {!v.kept && <a className="btn ghost small" href={`/p/${token}/preview`}>Preview</a>}
-              <button className="btn" onClick={approve} disabled={!passed.length}>{v.kept ? 'Use this plan' : v.group ? 'Approve and get the links' : 'Approve and get the link'}</button>
+              <button className="btn" onClick={approve} disabled={!passed.length || fixing}>{v.kept ? 'Use this plan' : v.group ? 'Approve and get the links' : 'Approve and get the link'}</button>
             </div>
           )}
           {['ready', 'live'].includes(v.status) && <AskMallow dates={v.dates} token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => { setAsking(false); setAskMood(null); }} onView={(nv) => setV({ ...nv, edits: (v.edits ?? 0) + 1 })} onMood={(m) => { setAskMood(m); if (m === 'cheer') setBurst((b) => b + 1); }} />}

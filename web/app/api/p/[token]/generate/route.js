@@ -13,6 +13,7 @@ export async function POST(req, { params }) {
   if (BUSY.has(s.status) && !isStalled(s)) return json({ status: s.status });
   if (s.status === 'live') return json({ error: 'These dates are already shared.' }, 409);
   if (s.status === 'ready' && (await body(req, 200))?.confirm !== 'start-over') return json({ error: 'This replaces your whole plan. Confirm with "start-over".' }, 400);
+  if (isStalled(s)) s.restarted = true; // the page restarts a cut-off job by itself, but only once
   s.status = 'shortlisting'; s.error = null; s.jobAt = new Date().toISOString();
   await store.put(s);
   after(() => generate(s.id)); // runs after the response is sent; the page polls for progress

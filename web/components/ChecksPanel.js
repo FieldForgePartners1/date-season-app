@@ -36,6 +36,7 @@ const plainWarning = (w) => w
 
 export default function ChecksPanel({ dates, surprised, kept, n = { one: 'date', many: 'dates' } }) {
   const passed = dates.filter((d) => d.ok);
+  const accepted = dates.filter((d) => d.override?.accepted.length).length; // failed a check, used anyway
   const fmt = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const confirm = [];
   for (const d of passed) {
@@ -52,8 +53,8 @@ export default function ChecksPanel({ dates, surprised, kept, n = { one: 'date',
     <div className="checks">
       <details>
         <summary>{passed.length === dates.length
-          ? <strong>{confirm.length ? `Your plan is ready. ${headline(confirm)}` : 'Your plan is ready. Every stop checked.'}</strong>
-          : <strong>{passed.length} of {dates.length} {n.many} are ready.{confirm.length ? ` ${headline(confirm)}` : ''}</strong>} <span className="muted small">What we checked</span></summary>
+          ? <strong>{confirm.length ? `Your plan is ready. ${headline(confirm)}` : accepted ? 'Your plan is ready.' : 'Your plan is ready. Every stop checked.'}</strong>
+          : <strong>{passed.length} of {dates.length} {n.many} are ready.{confirm.length ? ` ${headline(confirm)}` : ''}</strong>} {accepted > 0 && <>{accepted} {accepted > 1 ? n.many : n.one} on your say-so. </>}<span className="muted small">What we checked</span></summary>
         <ul className="small">{CHECKED.filter((c) => !kept || !/clue/.test(c)).map((c) => <li key={c}>✓ {c}</li>)}</ul>
         <p className="small muted" style={{ margin: 0 }}>{NOT_CHECKED}</p>
       </details>
