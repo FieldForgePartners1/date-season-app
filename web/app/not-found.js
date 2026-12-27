@@ -1,5 +1,7 @@
 import Mascot from '../components/Mascot';
 
+export const metadata = { title: 'Nothing here · Mallow' };
+
 export default function NotFound() {
   return (
     <main id="main" className="wrap">

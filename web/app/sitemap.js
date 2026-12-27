@@ -1,6 +1,6 @@
 import { SITE_URL } from '../lib/site.js';
+import { INDEXED } from '../lib/seo.js';
 
 export default function sitemap() {
-  const base = SITE_URL;
-  return ['', '/how-it-works', '/meet', '/the-legend', '/pricing', '/privacy', '/terms'].map((p) => ({ url: base + p, changeFrequency: 'monthly' }));
+  return INDEXED.map((p) => ({ url: SITE_URL + (p === '/' ? '' : p), changeFrequency: 'monthly' }));
 }

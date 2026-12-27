@@ -48,7 +48,7 @@ export default function PlanCard({ v, token, onView, n }) {
             {PICKS.map(([name, opts]) => (
               <div key={name || 'none'} className="pick-group"><span className="small muted">{name || '\u00a0'}</span>
                 <div className="chips">{opts.map(([id, label]) => (
-                  <button key={id} type="button" role="radio" className="chip" aria-checked={v.planPick === id} aria-pressed={v.planPick === id} onClick={() => pick(id)}>{label}</button>
+                  <button key={id} type="button" role="radio" className="chip" aria-checked={v.planPick === id} onClick={() => pick(id)}>{label}</button>
                 ))}</div>
               </div>
             ))}

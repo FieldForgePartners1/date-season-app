@@ -152,7 +152,7 @@ export default function DatesStep({ dates, onChange, dayTrip, max = MAX_DAYS, pl
                     <input type="time" aria-label={`End on ${long(d.date)}`} value={d.end} step={900} onChange={(e) => e.target.value && e.target.value > d.start && patch(d.date, { end: e.target.value })} />
                   </span>
                 ) : (
-                  <button type="button" className="picked-time" onClick={() => setEditing(d.date)} aria-label={`${t12(d.start)} to ${t12(d.end)} on ${long(d.date)}. Change times`}>
+                  <button type="button" className="picked-time" onClick={() => setEditing(d.date)} aria-label={`${t12(d.start)}–${t12(d.end)} on ${long(d.date)}. Change times`}>
                     {t12(d.start)}–{t12(d.end)}
                   </button>
                 )}

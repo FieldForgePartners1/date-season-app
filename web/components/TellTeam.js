@@ -14,7 +14,7 @@ export default function TellTeam({ url, page, initial = null, onSent }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="chips" role="radiogroup" aria-label="What kind of note">
-        {KINDS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} aria-pressed={kind === k} className="chip" onClick={() => setKind(k)}>{l}</button>)}
+        {KINDS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className="chip" onClick={() => setKind(k)}>{l}</button>)}
       </div>
       <textarea rows={3} value={text + (speech.interim ? ` ${speech.interim}` : '')} onChange={(e) => setText(e.target.value)} maxLength={2000} aria-label="Your note for the developer"
         placeholder={kind === 'bug' ? 'What were you doing, and what happened?' : kind === 'confusing' ? 'What did you expect instead?' : kind === 'idea' ? 'What would make this better?' : 'What did you love?'} />

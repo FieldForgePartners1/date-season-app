@@ -42,7 +42,7 @@ export function Chips({ label, options, value, onChange, fmt = (x) => x }) {
       <span className="lbl" id={id}>{label}</span>
       <div className="chips" role="radiogroup" aria-labelledby={id}>
         {options.map((o) => (
-          <button key={o} type="button" role="radio" className="chip" aria-checked={value === o} aria-pressed={value === o} onClick={() => onChange(o)}>{fmt(o)}</button>
+          <button key={o} type="button" role="radio" className="chip" aria-checked={value === o} onClick={() => onChange(o)}>{fmt(o)}</button>
         ))}
       </div>
     </div>
