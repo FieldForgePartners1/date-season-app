@@ -56,7 +56,8 @@ const CONTROL = [
   ['What do we wear?', 'In the week before, the clue page says what to wear for the weather and for what you’ll be doing: sturdy shoes, clothes that can get messy, something dressier. It never says why.'],
   ['How far will we have to go?', 'As far as you say: 10 to 45 minutes. A longer day trip only happens if you allow one.'],
   ['What if our plans change?', 'Move a date to another day, or drop it. Once its first clue is out, that date is set.'],
-  ['What if we can’t solve it?', 'On the day, once the last clue is out, tap “just tell us where we’re going.” If you do nothing, the place still opens 90 minutes before you start.'],
+  ['What if we can’t solve it?', 'On the day, once the last clue is out, tap “just tell us where we’re going.” If you do nothing, your first stop still opens 90 minutes before you start.'],
+  ['What if a stop is closed?', 'Tap “Closed, or a change of plan?” to find another place nearby, skip to the next stop or see the whole plan.'],
   ['Who makes the reservations?', 'You do. Mallow lists what to reserve. Or pick “Surprise us both”: nobody sees the plan ahead, the places are free, and there’s nothing to book.'],
 ];
 
@@ -138,7 +139,7 @@ export default function HowItWorks() {
               <Hint />
             </li>
             <li>
-              <div><h3>Discover where you’re going</h3><p><b>The Mallow Reveal</b> opens the evening: places, times and directions.</p></div>
+              <div><h3>Discover where you’re going</h3><p><b>The Mallow Reveal</b> opens your first stop, with directions and one thing to do there. The next stop stays sealed until you ask for it.</p></div>
               <Reveal />
             </li>
             <li>

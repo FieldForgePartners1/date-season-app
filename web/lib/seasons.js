@@ -25,6 +25,7 @@ import { profileOffset } from '@date-season/engine/tz';
 import { shiftDays } from './schedule.js';
 import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
+import { stepsView, stepAction, stopNudges, newSteps, challengeStops, namesLater } from './steps.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
 import { circleOf } from './again.js';
@@ -364,19 +365,21 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
     if (view.clue && !unlocked) { const pz = puzzleFor(season.profile.puzzleStyle, idx, d.keyword, d.date, !!season.profile.family); if (pz) view.puzzle = pz; }
     if (unlocked) {
       const r = resultFor(season, d.date);
-      view.stops = r.stops.map((s) => ({
-        slot: s.slot, name: s.name, address: s.address, arrive: s.arrive, leave: s.leave,
-        whatToDo: s.whatToDo, optionalSpend: !!s.optionalSpend, mapsUrl: s.mapsUrl ?? null,
-      }));
+      const { stops, step, reached } = stepsView(p.steps?.[d.date], r.stops, chosen(season, d.date), stepCtx(season, d.date, now, preview));
+      view.stops = stops;
+      view.step = step; // null: the whole plan is showing
       const spots = new Map((win.bonus ?? []).map((b) => [b.key, b]));
+      // A challenge or game for a later stop would give it away, so each waits for its stop. `index` is its saved number.
+      const cands = chosen(season, d.date);
+      const where = challengeStops(d.challenges, r.stops, cands.map((c) => c?.category));
       view.challenges = (d.challenges ?? []).map((c, i) => {
         const spot = c.bonusKey ? spots.get(c.bonusKey) : null;
         return {
-          text: c.text, points: c.points, capture: spot ? 'photo' : ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`],
+          index: i, stop: where[i], text: c.text, points: c.points, capture: spot ? 'photo' : ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`],
           ...(spot ? { bonus: { name: spot.name, mapsUrl: spot.mapsUrl ?? (spot.lat != null ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}` : null) } } : {}),
         };
-      });
-      view.guessOffs = guessOffs(season, d).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`], players(season).map((x) => x.id)));
+      }).filter((c) => !step || c.stop <= reached);
+      view.guessOffs = guessOffs(season, d).filter((g) => !step || (reached >= 0 && !namesLater(g.q, r.stops, reached))).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`], players(season).map((x) => x.id)));
       view.verdict = p.verdicts?.[d.date] ?? null;
       view.over = now >= localAt(d.date, win.end, season.profile.timezone);
     }
@@ -389,6 +392,28 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
   base.timezone = season.profile.timezone ?? null;
   if (isGroup(season)) { base.group = { size: season.profile.party.size, names: [season.names?.planner, ...(season.guests ?? []).map((g) => g.name)].filter(Boolean) }; base.viewer = season.viewer ?? null; }
   return { ...base, dates, finale: allDone ? season.draft.finale : null };
+}
+
+// The chosen place for each stop, as the shortlist describes it.
+function chosen(season, date) {
+  const slots = windowFor(season, date)?.slots ?? [];
+  return (resultFor(season, date)?.stops ?? []).map((st, i) => slots[i]?.candidates?.find((c) => c.key === st.venueId || c.venueId === st.venueId) ?? null);
+}
+const stepCtx = (season, date, now, free = false) => ({ date, tz: season.profile.timezone, now, free, solved: !!season.progress.unlocked[date], over: !free && isOver(season, date, now) });
+const placeOpen = (season, date, now) => {
+  const t = scheduleFor(date, windowFor(season, date).start, season.profile.timezone);
+  return now >= t.auto || (!!season.progress.unlocked[date] && now >= t.place);
+};
+
+// On the date: "We're here", "What's next?", skip a stop, or show the whole plan. See steps.js.
+export async function takeStep(season, date, input = {}, now = new Date()) {
+  const d = liveDates(season).find((x) => x.date === date);
+  if (season.status !== 'live' || !d || !placeOpen(season, date, now)) return { ok: false, reason: 'not-open' };
+  const was = season.progress.steps?.[date];
+  const r = stepAction(was, resultFor(season, date).stops, { act: input.act, stop: input.stop }, stepCtx(season, date, now));
+  if (!r.ok) return { ok: false, reason: r.reason };
+  if (r.rec !== was) { (season.progress.steps ??= {})[date] = r.rec; await store.put(season); }
+  return { ok: true, reason: null };
 }
 
 // Release times for a date, shaped like the couple view so both pages label them the same way.
@@ -536,6 +561,7 @@ export async function giveUp(season, date, now = new Date()) {
   const sched = scheduleFor(d.date, windowFor(season, d.date).start, season.profile.timezone);
   if (now < sched.place || !canAnswerAt(isSequence(season), stageOf(season, d, now))) return { ok: false, reason: 'not-yet' };
   season.progress.unlocked[d.date] = now.toISOString();
+  (season.progress.steps ??= {})[d.date] ??= newSteps(now);
   (season.progress.stage ??= {})[d.date] = 'revealed';
   await store.put(season);
   return { ok: true, reason: null, revealed: true };
@@ -558,6 +584,7 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
     right = norm(guess) === norm(d.keyword);
     if (right) {
       season.progress.unlocked[d.date] = now.toISOString();
+      (season.progress.steps ??= {})[d.date] ??= newSteps(now);
       if (season.viewer) (season.progress.solvedBy ??= {})[d.date] = season.viewer;
       (season.progress.stage ??= {})[d.date] = stage;
     }
@@ -570,19 +597,36 @@ export async function tryUnlock(season, which, guess, now = new Date()) {
   return { ok: right, reason: right ? null : 'wrong' };
 }
 
+// The page carries a preview's steps back and forth, so nothing in them is trusted.
+function cleanSteps(x, total) {
+  const n = Number(x?.open);
+  const open = Number.isInteger(n) && n > 0 ? Math.min(n, total - 1) : 0;
+  const t = new Date().toISOString();
+  return { ...newSteps(), open, here: x?.here?.[open] ? { [open]: t } : {}, skipped: (Array.isArray(x?.skipped) ? x.skipped : []).filter(Number.isInteger).slice(0, 10), ...(x?.all === true ? { all: true } : {}), ...(x?.done === true ? { done: true } : {}) };
+}
+
 // Preview: the planner tries the couple's view. Nothing is saved. A right answer (or Reveal anyway)
 // opens that date's itinerary in the returned view; when the planner is being surprised too (mode B)
 // the place stays hidden even in preview.
-export function previewGuess(season, date, guess, { reveal = false, revealed = [] } = {}) {
+export function previewGuess(season, date, guess, { reveal = false, revealed = [], steps = {}, step = null } = {}) {
   const d = liveDates(season).find((x) => x.date === date);
   if (!d) return { ok: false, reason: 'no-such-date' };
   const right = norm(guess) === norm(d.keyword);
   const surprised = season.profile.mode === 'B';
   const open = new Set(revealed.filter((x) => liveDates(season).some((y) => y.date === x)));
-  if ((right || reveal) && !surprised) open.add(date);
+  // A date they've really opened can be stepped through here too.
+  if ((right || reveal || (step && season.progress.unlocked[date])) && (!surprised || season.progress.unlocked[date])) open.add(date);
   const copy = structuredClone(season);
-  for (const x of open) { copy.progress.unlocked[x] = new Date().toISOString(); (copy.progress.stage ??= {})[x] = isSequence(season) ? 'easy' : 'cryptic'; }
-  return { ok: right, reason: right ? null : reveal ? 'revealed' : 'wrong', surprised, revealed: [...open], view: coupleView(copy, { preview: true }) };
+  copy.progress.steps = { ...season.progress.steps };
+  for (const x of open) {
+    copy.progress.steps[x] = cleanSteps(steps?.[x] ?? season.progress.steps?.[x], resultFor(season, x).stops.length);
+    if (step && x === date) {
+      const t = stepAction(copy.progress.steps[x], resultFor(season, x).stops, step, stepCtx(copy, x, new Date(), true));
+      if (t.ok) copy.progress.steps[x] = t.rec;
+    }
+    copy.progress.unlocked[x] = new Date().toISOString(); (copy.progress.stage ??= {})[x] = isSequence(season) ? 'easy' : 'cryptic';
+  }
+  return { steps: copy.progress.steps, ok: right, reason: right ? null : reveal ? 'revealed' : 'wrong', surprised, revealed: [...open], view: coupleView(copy, { preview: true }) };
 }
 
 export async function useHint(season, date, now = new Date()) {
@@ -768,7 +812,8 @@ export const reminderDates = (season, now = new Date()) => liveDates(season).map
   const w = windowFor(season, d.date);
   const w7 = wearFor(season, d, now);
   const wear = [w7?.text, w7?.dress].filter(Boolean).join(' ');
-  return { date: d.date, start: w.start, end: w.end, ...(wear ? { wear } : {}) };
+  return { date: d.date, start: w.start, end: w.end, ...(wear ? { wear } : {}),
+    ...(season.status === 'live' && placeOpen(season, d.date, now) ? { stopNudges: stopNudges(season.progress.steps?.[d.date], resultFor(season, d.date).stops, stepCtx(season, d.date, now)) } : {}) };
 });
 
 // list 'subs' = the couple's devices, 'plannerSubs' = the planner's.
