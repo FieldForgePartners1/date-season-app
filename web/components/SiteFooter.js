@@ -12,7 +12,6 @@ export default function SiteFooter() {
         <Link href="/pricing">Pricing</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Pilot terms</Link>
-        <Link href="/login">Sign in</Link>
         <a href={`mailto:${CONTACT_EMAIL}`}>Contact &amp; feedback</a>
       </nav>
     </footer>
