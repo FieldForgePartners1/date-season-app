@@ -49,9 +49,9 @@ export function Hint() {
         </form>
       )}
       <p id="hw-res" className="small" role="status">
-        {open === 'solved' ? <strong>Golf it is. The evening is open below.</strong>
-          : open === 'shown' ? 'It was golf. The evening is open below.'
-            : wrong ? 'Not that one. Read the easy clue again, or open the evening below.'
+        {open === 'solved' ? <strong>Golf it is. The first stop is open below.</strong>
+          : open === 'shown' ? 'It was golf. The first stop is open below.'
+            : wrong ? 'Not that one. Read the easy clue again, or open the first stop below.'
               : last ? '' : 'The answer box opens with the last clue.'}
       </p>
     </div>
@@ -61,20 +61,23 @@ export function Hint() {
 export function Reveal() {
   const { stops, open, setOpen, clues, setShown } = useContext(Demo);
   const card = useRef(null);
+  const [at, setAt] = useState(1);
+  const more = () => { setAt(at + 1); requestAnimationFrame(() => card.current?.querySelector('ol').lastElementChild.focus({ preventScroll: true })); };
   const show = () => { setShown(clues.length); setOpen('shown'); requestAnimationFrame(() => card.current?.focus({ preventScroll: true })); };
   if (!open) {
     return (
       <div className="card hw-sealed">
         <p className="serif">Still sealed.</p>
         <p className="small muted">Solve the clue above, or skip to the good part.</p>
-        <button type="button" className="btn ghost small" onClick={show}>Show me the evening</button>
+        <button type="button" className="btn ghost small" onClick={show}>Show me the first stop</button>
       </div>
     );
   }
   return (
     <div className="card hw-open" ref={card} tabIndex={-1}>
       <p className="small muted">Saturday, 6 to 10pm</p>
-      <ol>{stops.map(([t, name, note]) => <li key={t}><span className="small">{t}</span><div><strong>{name}</strong><p className="small muted">{note}</p></div></li>)}</ol>
+      <ol>{stops.slice(0, at).map(([t, name, note]) => <li key={t} tabIndex={-1}><span className="small">{t}</span><div><strong>{name}</strong><p className="small muted">{note}</p></div></li>)}</ol>
+      {at < stops.length && <button type="button" className="btn ghost small" onClick={more}>What’s next?</button>}
       <p className="small muted">Your plan names the real places, with directions.</p>
     </div>
   );
