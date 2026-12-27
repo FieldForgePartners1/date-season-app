@@ -19,6 +19,7 @@ import ConfirmDialog from '../../../components/ConfirmDialog';
 import useCopy from '../../../components/useCopy';
 import { ANSWERS, readAnswers, nextDateHref } from '../../../lib/draft';
 import { RememberMe, forget } from '../../../components/Remember';
+import VerdictChips from '../../../components/VerdictChips';
 
 const BUSY = ['new', 'shortlisting', 'drafting'];
 const STATUS = {
@@ -27,6 +28,8 @@ const STATUS = {
   failed: 'Something went wrong',
 };
 const fmtShort = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+const list = (names) => names.map((x) => `“${x}”`).join(', ');
 
 // One guest's personal link, with its own Copy button. Only the next one to send is filled.
 function GuestLink({ name, url, next, onCopied }) {
@@ -100,6 +103,16 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       if (!j.ok) setErr(j.error ?? 'Could not save.');
     } catch { setErr('Could not reach the server. Check your connection and try again.'); }
   };
+  // Kept plans only: shared ones are rated on the couple's page.
+  const setVerdict = async (date, verdict) => {
+    setErr('');
+    try {
+      const r = await fetch(`/api/p/${token}/verdict`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, verdict }) });
+      const j = await r.json();
+      if (j.view) setV(j.view);
+      if (!j.ok) setErr('Could not save that. Try again.');
+    } catch { setErr('Could not reach the server. Check your connection and try again.'); }
+  };
   const approve = async () => { const j = await post('approve'); if (j) { setV(j); setBurst((b) => b + 1); setTimeout(() => { shareRef.current?.scrollIntoView({ block: 'start' }); shareRef.current?.focus({ preventScroll: true }); }, 60); } };
   const removeAll = async () => {
     const r = await fetch(`/api/p/${token}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'delete' }) }).catch(() => null);
@@ -131,6 +144,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
   const weatherWarnings = Object.entries(v.weather ?? {}).filter(([, w]) => w.issue && !w.dismissed && !w.locked);
   const coupleUrl = v.coupleToken ? `${origin}/s/${v.coupleToken}` : '';
   const passed = v.dates.filter((d) => d.ok);
+  const rate = v.dates.filter((d) => d.over);
   const n = words(v.profile);
   const onPhone = ['kids', 'little'].includes(v.profile.family?.youngest); // under 13s play on the adult's phone: one link
   const other = onPhone ? 'the family' : v.names.partner || (v.profile.vibe === 'friends' ? 'your friend' : 'your partner');
@@ -168,6 +182,17 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
         {v.kept ? 'Only you see this plan.' : v.profile.mode === 'A' ? `You plan, ${v.group ? crew : other} is surprised.` : (v.group ? 'Everyone is surprised, you too.' : 'You are both surprised.')}
       </p>
 
+      {v.learned && !v.allOver && (
+        <p className="note small" style={{ marginBottom: 16 }}>
+          <strong>From last time:</strong>{' '}
+          {v.learned.hidden ? 'planned around what you’ve rated and where you’ve been. No spoilers.' : [
+            v.learned.moreOf.length > 0 && `more like ${list(v.learned.moreOf)}`,
+            v.learned.lessOf.length > 0 && `less like ${list(v.learned.lessOf)}`,
+            v.learned.been && 'new places first',
+          ].filter(Boolean).join('; ') + '.'}
+        </p>
+      )}
+
       {busy && (
         <PlanningProgress status={v.status} startedAt={v.startedAt} area={v.profile.label?.split(',')[0]} kept={v.kept} />
       )}
@@ -204,10 +229,23 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
       <div className="save-place"><EmailLink api={`/api/p/${token}/email`} compact title="🔖 Save my place" blurb="Email + a code to get back here on any device. Keep the code secret." /></div>
       {['ready', 'live'].includes(v.status) && (
         <>
+          {rate.length > 0 && (
+            <div className="card stack" style={{ marginBottom: 20 }}>
+              <h2 style={{ margin: 0 }}>How was it?</h2>
+              <p className="small muted" style={{ margin: 0 }}>Mallow leans that way next time you plan for the same people.</p>
+              {rate.map((d) => (
+                <div key={d.date} className="verdict">
+                  <p className="small" style={{ margin: 0 }}><strong>{fmtShort(d.date)}</strong> · {d.template}</p>
+                  <VerdictChips label={d.template} value={d.verdict} onPick={(verdict) => setVerdict(d.date, verdict)} />
+                </div>
+              ))}
+              {err && <div className="error small" role="alert">{err}</div>}
+            </div>
+          )}
           {v.allOver && <>
             <div className="card stack" style={{ marginBottom: 20 }}>
               <h2 style={{ margin: 0 }}>Ready for another?</h2>
-              <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.profile.label, !!v.profile.family)}>Plan our next {n.one} <span className="arrow" aria-hidden="true">→</span></a>
+              <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.profile.label, !!v.profile.family, { kind: 'planner', token })}>Plan our next {n.one} <span className="arrow" aria-hidden="true">→</span></a>
             </div>
             <div style={{ marginBottom: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>
           </>}

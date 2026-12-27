@@ -11,6 +11,7 @@ import { profileOffset } from './tz.js';
 import { eventsForDay } from './events.js';
 import { dayName } from './hours.js';
 import { hasMinors, recipeBudget, NOT_FOR_MINORS } from './family.js';
+import { liked, disliked } from './taste.js';
 
 // Most a couple would pay per ticket, by budget.
 const TICKET_CAP = { free: 0, low: 40, mid: 90, high: 300 };
@@ -89,7 +90,9 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
     || (wholeDay ? (b.fullDay ? 1 : 0) - (a.fullDay ? 1 : 0) : 0));
   // At most one at-home date a month: going out is the point; home is the change of pace.
   const homeUsed = [...usedTemplates].some((id) => HOME_TEMPLATES.has(id));
-  const order = [...pool.filter((t) => !usedTemplates.has(t.id)), ...pool.filter((t) => usedTemplates.has(t.id))]
+  // "Less of this" comes after even a repeat, except on whole days and day trips, where few recipes fit.
+  const avoid = (t) => !wholeDay && !minFirstStop && disliked(t, profile);
+  const order = [...pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), ...pool.filter((t) => usedTemplates.has(t.id) && !avoid(t)), ...pool.filter(avoid)]
     .filter((t) => !(homeUsed && t.atHome));
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);
@@ -130,7 +133,7 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
       if (pool.length === 0) { ok = false; log(`  ${t.id}: no candidates for "${slot.role}" on ${d.date} within ${travelLimit} min`); break; }
       slots.push({ role: slot.role, minutes: slot.minutes, free: !!slot.free, optionalSpend: !!slot.optionalSpend, eventDependent: !!slot.eventDependent, spend: slot.spend ?? null, candidates: pool });
     }
-    if (ok) return { template: t.id, templateName: t.name, sunset: fmtHHMM(sunset), slots };
+    if (ok) return { template: t.id, templateName: t.name, sunset: fmtHHMM(sunset), slots, ...(liked(t, profile) ? { liked: true } : disliked(t, profile) ? { disliked: true } : {}) };
   }
   return null;
 }
@@ -247,7 +250,10 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
   }
   out.length = 0; out.push(...deduped);
   const score = (c) => (c.rating - 4.0) * Math.log10(c.votes + 1);
-  return out.sort((a, b) => score(b) - score(a));
+  // Places they've already been go last: still there if a small town has nothing else.
+  const been = new Set(profile.been ?? []);
+  for (const c of out) if (been.has(c.venueId)) c.visited = true;
+  return out.sort((a, b) => (a.visited ? 1 : 0) - (b.visited ? 1 : 0) || score(b) - score(a));
 }
 
 function fmtHHMM(min) {

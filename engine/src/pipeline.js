@@ -99,6 +99,8 @@ export function dateScore(d) {
   if (d.farTrip) s -= 5;
   s += 6 * (d.slots ?? []).filter((x) => x.candidates?.some((c) => c.show)).length;
   if (d.weather?.wet) s -= 8;
+  if (d.liked) s += 15; // "More of this" shouldn't be the day that gets dropped
+  if (d.disliked) s -= 40;
   s += Math.min(10, (d.slots ?? []).reduce((n, x) => n + (x.candidates?.length ?? 0), 0)); // more choice = sturdier plan
   return s;
 }

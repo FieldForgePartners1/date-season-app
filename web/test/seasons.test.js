@@ -321,12 +321,14 @@ test('feedback reaches the team inbox; private memories do not', async () => {
 
 test('more of / less of feeds the profile, by date type', async () => {
   const s = season(); s.progress.opened = true;
-  assert.equal(await setVerdict(s, '2027-01-02', 'more'), false); // not done yet
+  assert.equal(await setVerdict(s, '2027-01-02', 'more', after), false); // not done yet
   s.progress.unlocked['2027-01-02'] = 'x';
   assert.equal(await setVerdict(s, '2027-01-02', 'more'), true);
   assert.deepEqual(s.profile.moreOf, ['T']);
   await setVerdict(s, '2027-01-02', 'less');
   assert.deepEqual(s.profile.moreOf, []); assert.deepEqual(s.profile.lessOf, ['T']);
+  const missed = season(); // nobody solved it, so it opened by itself: they still went
+  assert.equal(await setVerdict(missed, '2027-01-02', 'more', new Date('2027-01-03T12:00:00Z')), true);
 });
 
 test('vibe: a friends season rejects romantic language; settings switch the vibe', async () => {

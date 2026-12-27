@@ -24,6 +24,7 @@ import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
+import { circleOf } from './again.js';
 import { hasMinors, onePhone, FAMILY_MIN, FAMILY_MAX } from '@date-season/engine/family';
 import { PLAN_IDS, usageFor } from './plans.js';
 
@@ -41,7 +42,8 @@ const isGroup = (season) => season.profile?.party?.kind === 'group';
 const canKeep = (season) => season.profile?.mode === 'A' && !isGroup(season) && !season.gift
   && !season.progress?.opened && !Object.keys(season.progress?.unlocked ?? {}).length && !season.push?.subs?.length;
 
-export async function createSeason(input) {
+// learned: what the same people's earlier plan taught us (see learn.js), or null for a fresh start.
+export async function createSeason(input, { learned = null } = {}) {
   const place = input.area ? await geocode(input.area) : null;
   // Family: 1 to 5 names besides the planner. One name is a pair; two or more get a link each, like a group.
   // With anyone under 13, only a head count: any names sent are dropped here, never stored.
@@ -69,7 +71,9 @@ export async function createSeason(input) {
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
     ...(guests.length ? { guests } : {}),
     ...(input.keep === true && profile.mode === 'A' && !guests.length ? { kept: true } : {}), // see canKeep
-    profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...([1, 4].includes(Number(input.planCount)) ? { keepDates: Number(input.planCount) } : {}) },
+    profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...([1, 4].includes(Number(input.planCount)) ? { keepDates: Number(input.planCount) } : {}),
+      ...(learned ? { moreOf: learned.moreOf, lessOf: learned.lessOf, did: learned.did, been: learned.been } : {}) },
+    ...(learned ? { learned } : {}),
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
   };
@@ -376,6 +380,16 @@ function releaseFields(season, date, win) {
     times: seq ? { cipher: t.code.toISOString(), cryptic: t.riddle.toISOString(), easy: t.easy.toISOString() } : { cryptic: t.clue.toISOString() } };
 }
 
+// The planner page gets the signup answers, not the lists of what they liked and where they've been.
+const publicProfile = ({ moreOf, lessOf, did, been, ...rest }) => rest;
+// What this plan took from an earlier one. When the planner is surprised too, only that it did: a liked
+// kind of date is likely to be in the plan, so naming it would be a spoiler.
+function learnedView(season) {
+  const l = season.learned;
+  if (!l || !(l.moreOf.length || l.lessOf.length || l.been.length)) return null;
+  return season.profile.mode === 'B' ? { moreOf: [], lessOf: [], been: false, hidden: true } : { moreOf: l.moreOf, lessOf: l.lessOf, been: l.been.length > 0, hidden: false };
+}
+
 // The planner's view. Mode B: the buyer is surprised too, so no venues or answers here.
 export function plannerView(season) {
   const surprised = season.profile.mode === 'B';
@@ -386,7 +400,8 @@ export function plannerView(season) {
     log: season.log.slice(-12),
     startedAt: jobStart(season),
     stalled: isStalled(season),
-    profile: season.profile,
+    profile: publicProfile(season.profile),
+    learned: learnedView(season),
     names: season.names,
     kept: !!season.kept,
     canKeep: canKeep(season),
@@ -413,6 +428,8 @@ export function plannerView(season) {
         template: win.templateName ?? d.template,
         farTrip: !!win.farTrip, needsApproval: !!win.needsApproval,
         locked: lockedReason(season, r.date),
+        // A kept plan has no partner page, so its "How was it?" is asked here.
+        ...(season.kept && season.status === 'live' && r.ok ? { over: isOver(season, r.date), verdict: season.progress?.verdicts?.[r.date] ?? null } : {}),
         solved: !!season.progress?.unlocked?.[r.date],
         ...(surprised ? {} : {
           teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword, teaserMayBeStale: !!d.teaserMayBeStale,
@@ -575,12 +592,27 @@ export async function toggleChallenge(season, date, index) {
   return true;
 }
 
+export const isOver = (season, date, now = new Date()) => now >= localAt(date, windowFor(season, date).end, season.profile.timezone);
+const kindOf = (season, d) => windowFor(season, d.date)?.templateName ?? d.template;
+// Dates behind them, oldest first: the kind of date, where they went, and what they said about it.
+export function pastDates(season, now = new Date()) {
+  if (season.status !== 'live') return [];
+  return liveDates(season).filter((d) => isOver(season, d.date, now) || season.progress?.verdicts?.[d.date]).map((d) => {
+    const over = isOver(season, d.date, now);
+    const slots = windowFor(season, d.date).slots ?? [];
+    const venues = over ? (d.stops ?? []).map((st, i) => slots[i]?.candidates?.find((c) => c.key === st.venueId || c.venueId === st.venueId)?.venueId) : [];
+    return { date: d.date, over, kind: kindOf(season, d), verdict: season.progress?.verdicts?.[d.date] ?? null, venues: venues.filter((v) => v && v !== 'home') };
+  });
+}
+
 // After a date: more of this, or less? Feeds the next plans (profile.moreOf / lessOf, by date type).
-export async function setVerdict(season, date, verdict) {
+// A date nobody solved opens by itself, so being over counts too.
+export async function setVerdict(season, date, verdict, now = new Date()) {
   const d = liveDates(season).find((x) => x.date === date);
-  if (!d || !season.progress.unlocked[date] || !['more', 'less', null].includes(verdict)) return false;
+  if (!d || season.status !== 'live' || !['more', 'less', null].includes(verdict)) return false;
+  if (!season.progress.unlocked[date] && !isOver(season, date, now)) return false;
   (season.progress.verdicts ??= {})[date] = verdict;
-  const kind = windowFor(season, date)?.templateName ?? d.template;
+  const kind = kindOf(season, d);
   const pr = season.profile;
   pr.moreOf = (pr.moreOf ?? []).filter((k) => k !== kind);
   pr.lessOf = (pr.lessOf ?? []).filter((k) => k !== kind);
@@ -645,7 +677,15 @@ export async function updateSettings(season, input = {}) {
     if (!['friends', 'playful', 'romantic'].includes(input.vibe)) return { ok: false, error: 'Unknown vibe.' };
     if (season.profile.family && input.vibe !== 'friends') return { ok: false, error: 'Family adventures stay platonic.' };
     if (isGroup(season) && input.vibe !== 'friends') return { ok: false, error: 'Group adventures stay platonic.' };
-    season.profile.vibe = input.vibe; if (input.vibe === 'friends') season.profile.spice = 'sweet'; changed.push(`vibe: ${input.vibe}`);
+    const was = circleOf(season.profile);
+    season.profile.vibe = input.vibe; if (input.vibe === 'friends') season.profile.spice = 'sweet';
+    // A partner's tastes don't follow into a friends plan, or the other way round.
+    if (season.learned && circleOf(season.profile) !== was) {
+      const said = (v) => [...new Set(pastDates(season).filter((x) => x.verdict === v).map((x) => x.kind))];
+      delete season.learned;
+      Object.assign(season.profile, { moreOf: said('more'), lessOf: said('less'), did: [], been: [] });
+    }
+    changed.push(`vibe: ${input.vibe}`);
   }
   if ('ages' in input) {
     const pick = (v) => (AGE_RANGES.includes(v) ? v : null);

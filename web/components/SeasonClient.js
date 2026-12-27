@@ -19,6 +19,7 @@ import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
 import { words } from '../lib/labels';
 import { nextDateHref } from '../lib/draft';
+import VerdictChips from './VerdictChips';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 const CHEERS = ['You cracked it!', 'Ha! Too clever.', 'Seal broken. Go on, look.', 'High five!'];
@@ -181,7 +182,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           ))}
           {!preview && allBehind(v) && <section className="card stack" aria-labelledby="nx-h">
             <h2 id="nx-h" style={{ margin: 0 }}>Ready for another?</h2>
-            <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.town, v.family)}>Plan our next {words(v).one} <span className="arrow" aria-hidden="true">→</span></a>
+            <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.town, v.family, { kind: 'couple', token })}>Plan our next {words(v).one} <span className="arrow" aria-hidden="true">→</span></a>
           </section>}
           <section className="card" aria-label="Your points"><ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} /></section>
           {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
@@ -324,10 +325,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         {d.over && (
           <div className="verdict">
             <p className="small" style={{ margin: 0 }}><strong>How was it?</strong> {d.verdict ? <span className="muted">Thanks, noted.</span> : `Shall Mallow plan more ${n.many} like this one?`}</p>
-            <div className="row" style={{ gap: 8 }}>
-              <button type="button" className="chip" aria-pressed={d.verdict === 'more'} onClick={() => onVerdict(d.verdict === 'more' ? null : 'more')}>More of this</button>
-              <button type="button" className="chip" aria-pressed={d.verdict === 'less'} onClick={() => onVerdict(d.verdict === 'less' ? null : 'less')}>Less of this</button>
-            </div>
+            <VerdictChips value={d.verdict} onPick={onVerdict} />
           </div>
         )}
         <div className="stack">{d.stops.map((s, i) => (
