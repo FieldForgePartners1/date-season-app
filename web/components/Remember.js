@@ -7,6 +7,8 @@ import { DRAFT, readDraft } from '../lib/draft';
 const KEY = 'mallow:places';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
+export const places = read;
+
 export function remember({ kind, token, title, label }) {
   try {
     const list = read().filter((x) => x.token !== token);

@@ -41,6 +41,9 @@ export default function Privacy() {
       <h2>Children</h2>
       <p>Mallow is for adults to set up. On a family plan we ask for the age range of the youngest person. If anyone is under 13, we ask only how many people are coming, not the children’s names, and we make one link, for the adult’s phone. Please don’t hand that link to a child or type a child’s name or details into a free-text box. Photos on plans with anyone under 18 can’t be shared with our team. If you think a child has given us information, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll delete it.</p>
 
+      <h2>Learning what you like</h2>
+      <p>When you start a new plan, we check whether this phone or your account already has one, and ask if it’s for the same people. If you say yes, the new plan gets a copy of which kinds of dates you rated “More of this” or “Less of this”, which kinds you’ve done, and which places you’ve been. It doesn’t copy your clues, photos or notes. If you don’t pick them, nothing carries over, so what you like with a partner never shapes a plan with a friend. Your ratings, and which nearby places you’ve already been to, are sent to the AI with the rest of your answers. The copy stays with the new plan until you delete that plan.</p>
+
       <h2>Your plan’s links</h2>
       <p>Plans live at private links. Anyone with a link can open it, so share it only with the people coming. Plan pages are kept out of search engines.</p>
 

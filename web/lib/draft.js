@@ -1,3 +1,5 @@
+import { againHash } from './again.js';
+
 // A half-finished signup, kept on this phone only. Opening /start and leaving isn't an answer, so it isn't
 // saved, and nobody who only looked is greeted with "Welcome back".
 export const DRAFT = 'mallow:signup';
@@ -22,4 +24,5 @@ export function readAnswers(raw, token, now = Date.now()) {
   } catch { return null; }
 }
 
-export const nextDateHref = (town, family = false) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}${family ? '&for=family' : ''}`;
+// from: { kind, token } of the plan being left, so signup can offer the same people.
+export const nextDateHref = (town, family = false, from = null) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}${family ? '&for=family' : ''}${from ? againHash(from.kind, from.token) : ''}`;

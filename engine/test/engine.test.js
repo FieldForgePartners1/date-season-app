@@ -352,3 +352,30 @@ test('family: the clue writer is told who is coming, and that the budget covers 
   assert.match(msg, /"family":\{"size":4,"youngest":"little","budgetIs":"total for the whole family"\}/);
   assert.ok(!msg.includes('per person'));
 });
+
+test('taste: liked recipes lead, similar ones move up, disliked come last, unrated repeats wait', () => {
+  const p = { mode: 'A', budget: 'mid', interests: ['food', 'outdoors', 'romance'], vibe: 'romantic' };
+  const names = (x) => templatesFor({ ...p, ...x }).map((t) => t.name);
+  const plain = names({});
+  assert.equal(names({ moreOf: ['Culture hour and coffee'] })[0], 'Culture hour and coffee');
+  const similar = 'Game night out', near = 'Friendly rivalry, then the loser buys the drinks';
+  assert.ok(names({ moreOf: [similar] }).indexOf(near) < plain.indexOf(near));
+  assert.equal(names({ lessOf: [plain[0]] }).at(-1), plain[0]);
+  assert.notEqual(names({ did: [plain[0]] })[0], plain[0]);
+  // Two they liked: the one done longest ago comes first.
+  assert.deepEqual(names({ moreOf: ['Game night out', 'Culture hour and coffee'], did: ['Culture hour and coffee', 'Game night out'] }).slice(0, 2), ['Culture hour and coffee', 'Game night out']);
+  // Liking something never gets past what they'll pay for or who it's for.
+  assert.ok(!names({ vibe: 'friends', moreOf: ['Candlelit dinner at home'] }).includes('Candlelit dinner at home'));
+  assert.deepEqual(names({ moreOf: ['A recipe we renamed'] }), plain);
+});
+
+test('taste: a liked day survives the pick, and the AI is told where they have been', async () => {
+  const { pickBest } = await import('../src/pipeline.js');
+  const { userMessage } = await import('../src/prompt.js');
+  const day = (date, x = {}) => ({ date, template: 't', slots: [{ role: 'r', candidates: [{ key: 'v1', name: 'N', visited: true }, { key: 'v2', name: 'M' }] }], ...x });
+  const kept = pickBest({ dates: [day('2027-02-01', { disliked: true }), day('2027-02-08'), day('2027-02-15', { liked: true })] }, 2);
+  assert.deepEqual(kept.dates.map((d) => d.date), ['2027-02-08', '2027-02-15']);
+  const msg = userMessage({ mode: 'A', theme: 'snow', home: { label: 'X' }, been: ['secret-venue-id'] }, kept);
+  assert.equal(msg.match(/beenBefore/g).length, 2);
+  assert.ok(!msg.includes('secret-venue-id'));
+});

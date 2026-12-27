@@ -11,7 +11,8 @@ import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
 import { YOUNGEST, NO_SPEND, onePhone, endsTooLate, latestEnd } from '../../../engine/src/family.js';
 import { DRAFT, ANSWERS, readDraft, readAnswers, worthKeeping } from '../../lib/draft';
-import { forget } from '../../components/Remember';
+import { forget, places } from '../../components/Remember';
+import { circleOf, samePeople, readAgain } from '../../lib/again';
 
 const INTERESTS = ['food', 'outdoors', 'walking', 'live music', 'arts', 'theater', 'comedy', 'movies', 'games', 'active', 'puzzles', 'learning', 'shopping', 'romance'];
 // [id, label, examples]. Examples answer "where would Topgolf go?" without a separate help page.
@@ -48,6 +49,12 @@ const familyTheme = (month = new Date().getMonth()) => (month >= 10 || month <= 
 // What picking (or leaving) Family changes. Romance goes, big days out come in, and the group flag is worked out from the names.
 const toFamily = (x) => ({ ...x, family: true, group: false, vibe: 'friends', interests: x.interests.filter((i) => i !== 'romance'),
   spendOn: x.family || x.spendOn.includes('attractions') ? x.spendOn : [...x.spendOn, 'attractions'], theme: !x.family && x.theme === 'valentines' ? familyTheme() : x.theme });
+// Same people as an earlier plan: bring back who they are, and nothing else they might want to change.
+const withPeople = (x, p) => {
+  if (p.circle === 'family') return { ...toFamily(x), again: p.token, youngest: p.youngest ?? '', familySize: p.familySize ?? '', guests: p.guests ?? [] };
+  const y = { ...x, again: p.token, family: false, group: p.circle === 'group', vibe: p.vibe, interests: x.family ? [...new Set([...x.interests, 'romance'])] : x.interests };
+  return p.circle === 'group' ? { ...y, guests: p.guests ?? [] } : y;
+};
 
 const t12 = (t) => { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 const shortDay = (s) => new Date(`${s}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -104,7 +111,7 @@ export default function StartWizard({ themes }) {
     area: '', travelMinutes: 25, travelMode: 'car', dayTrip: false, farMinutes: 75, farTripsPerMonth: 1,
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
-    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', puzzleStyle: 'riddle', vibe: 'romantic', spice: 'flirty',
+    interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', puzzleStyle: 'riddle', vibe: 'romantic', spice: 'flirty', again: '',
     theme: themes[0].id,
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -112,6 +119,7 @@ export default function StartWizard({ themes }) {
   // Answers are saved on this phone as they go, so leaving halfway isn't starting over.
   const [resumed, setResumed] = useState(''); // '', 'draft' or 'again'
   const [loaded, setLoaded] = useState(false);
+  const [past, setPast] = useState([]); // earlier plans to learn from
   const replaces = useRef(null); // the failed plan these answers came from
   useEffect(() => {
     try {
@@ -138,11 +146,22 @@ export default function StartWizard({ themes }) {
       const why = FOR[params.get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
-        setF((x) => { const y = { ...x, vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return why.family ? toFamily({ ...y, family: x.family }) : y; });
+        setF((x) => { const y = { ...x, again: '', vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return why.family ? toFamily({ ...y, family: x.family }) : y; });
         setStep(0);
       }
     } catch { /* nothing saved */ }
     setLoaded(true);
+    // Plans this phone (or account) knows, to offer "same people as last time". A plan's own "Plan our next
+    // date" button names itself after the #, and is picked for them. It can be changed like any answer.
+    const from = readAgain(window.location.hash);
+    if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const items = [...(from ? [from] : []), ...places()].map(({ kind, token }) => ({ kind, token }));
+    fetch('/api/again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => {
+        setPast(j?.plans ?? []);
+        const mine = from && j?.plans?.find((p) => p.tokens.includes(from.token));
+        if (mine) setF((x) => withPeople(x, mine));
+      }).catch(() => { /* no offer, nothing lost */ });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
@@ -189,6 +208,8 @@ export default function StartWizard({ themes }) {
   ].filter(Boolean);
   const mode = minors ? 'A' : f.mode; // with kids along, an adult always sees the plan first
   const canNext = blockers.length === 0;
+  // The earlier plan this one learns from. Changing who's coming quietly lets go of it, and the screen shows that.
+  const again = past.find((p) => p.tokens.includes(f.again) && p.circle === circleOf(f) && samePeople(p.names, young ? [] : f.group || f.family ? f.guests : [f.partnerName])) ?? null;
   const keep = f.keep && mode === 'A' && (!group || young); // a group always gets links
 
   async function submit() {
@@ -200,6 +221,7 @@ export default function StartWizard({ themes }) {
       dates: f.dates.map((d) => ({ ...d, farOk: f.dayTrip && d.farOk })),
       spendOn: f.budget === 'free' ? [] : f.spendOn.filter((x) => !noSpend.includes(x)),
       ages: minors ? null : f.ages,
+      again: again ? { kind: again.kind, token: again.token } : null,
     };
     try {
       const res = await fetch('/api/seasons', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -250,6 +272,7 @@ export default function StartWizard({ themes }) {
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {f.family && <li>A family adventure for {coming}{young ? '' : `: you and ${f.guests.join(', ')}`}. Youngest: {YOUNGEST[f.youngest]?.label.toLowerCase()}.</li>}
             {!f.family && group && <li>A group adventure for {f.guests.length + 1}: you, {f.guests.join(', ')}. Everyone gets their own link.</li>}
+            {again && <li>Learning from last time: {again.who}.</li>}
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} ${f.dates.length === 1 ? W.one : W.many}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
             <li>Budget: {budgetLabel(f.budget)} {f.family ? 'for everyone' : group ? 'per person' : 'for two'}, per {W.one}{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
@@ -278,6 +301,13 @@ export default function StartWizard({ themes }) {
             {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, 'A month: 4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
           </div>
           <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
+          {past.length > 0 && <div className="field"><span className="lbl" id="ag-l">Same people as last time?</span>
+            <div className="chips" role="radiogroup" aria-labelledby="ag-l">
+              {past.map((p) => <button key={p.token} type="button" role="radio" className="chip" aria-checked={again === p} aria-pressed={again === p} onClick={() => setF((x) => withPeople(x, p))}>{p.who}</button>)}
+              <button type="button" role="radio" className="chip" aria-checked={!again} aria-pressed={!again} onClick={() => set('again', '')}>Someone else</button>
+            </div>
+            <p className="small muted" style={{ margin: '8px 0 0' }}>{again ? 'Mallow leans on what you rated, and looks for new places first.' : 'Pick them and Mallow uses what you rated. Otherwise it starts fresh.'}</p>
+          </div>}
           <div className="grid2">
             <Choice on={!f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: false, family: false, interests: x.family ? [...new Set([...x.interests, 'romance'])] : x.interests, vibe: x.vibe === 'friends' && (x.group || x.family) && x.buyer !== 'friends' ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
             <Choice on={f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: true, family: false, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>

@@ -1,4 +1,5 @@
 import { familyTemplate, recipeBudget } from './family.js';
+import { lean } from './taste.js';
 
 // Date templates: the December playbook turned into recipes.
 // The AI fills these; it does not invent date formats freely.
@@ -366,7 +367,7 @@ export function templatesFor(profile) {
     return true;
   })
     // The recipes written for families go ahead of the general ones on a tie.
-    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) }))
+    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) + lean(t, profile, TEMPLATES) }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }
