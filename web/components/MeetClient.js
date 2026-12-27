@@ -122,9 +122,9 @@ function Invited({ v, act, busy, err }) {
       <div className="field">
         <span className="lbl" id="l-time">{win ? 'When should you meet?' : 'Does that time work?'}</span>
         <div className="chips" role="radiogroup" aria-labelledby="l-time">
-          {win ? win.map((t) => <button key={t} type="button" role="radio" className="chip" aria-checked={timeOk && start === t} aria-pressed={timeOk && start === t} onClick={() => { setTimeOk(true); setStart(t); }}>{clock(t)}</button>)
-            : <button type="button" role="radio" className="chip" aria-checked={timeOk} aria-pressed={timeOk} onClick={() => setTimeOk(true)}>That works</button>}
-          <button type="button" role="radio" className="chip" aria-checked={!timeOk} aria-pressed={!timeOk} onClick={() => setTimeOk(false)}>{win ? 'None of these work' : 'Suggest another'}</button>
+          {win ? win.map((t) => <button key={t} type="button" role="radio" className="chip" aria-checked={timeOk && start === t} onClick={() => { setTimeOk(true); setStart(t); }}>{clock(t)}</button>)
+            : <button type="button" role="radio" className="chip" aria-checked={timeOk} onClick={() => setTimeOk(true)}>That works</button>}
+          <button type="button" role="radio" className="chip" aria-checked={!timeOk} onClick={() => setTimeOk(false)}>{win ? 'None of these work' : 'Suggest another'}</button>
         </div>
         {!timeOk && (
           <div className="row" style={{ flexWrap: 'nowrap', marginTop: 10 }}>
@@ -185,7 +185,7 @@ function Card({ v, children }) {
         <span className="pill">{p.kindLabel}</span>
       </div>
       <div>
-        <h2 id="pk-h" className="meet-venue">{p.venue.name}</h2>
+        <h1 id="pk-h" className="meet-venue">{p.venue.name}</h1>
         <p className="small muted" style={{ margin: '4px 0 0' }}>{p.venue.address}</p>
       </div>
       <dl className="meet-facts">

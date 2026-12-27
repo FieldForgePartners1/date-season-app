@@ -1,6 +1,8 @@
 // The Legend of Mallow: the brand story. Wes wrote it, then asked for it shorter: keep it that way, in American spelling.
 // It must never sell a feature that doesn't exist yet: the Memory Jar section keeps what works today apart from what is
 // "coming later", so move something across only when the app really does it.
+import { publicPage, crumbs } from '../../lib/seo.js';
+import JsonLd from '../../components/JsonLd';
 import Link from 'next/link';
 import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
@@ -10,14 +12,10 @@ import MallowPin from '../../components/MallowPin';
 import './legend.css';
 
 const about = 'Mallow was born from a marshmallow nobody ate. The story of a trail of clues, a fire on Christmas Eve, and making time for the people who matter.';
-export const metadata = {
-  title: 'The Legend of Mallow',
-  description: about,
-  robots: { index: true, follow: true },
-  alternates: { canonical: '/the-legend' }, // resolved against metadataBase in app/layout.js
-  openGraph: { title: 'The Legend of Mallow', description: about, url: '/the-legend', type: 'article', images: [{ url: '/the-legend/share.jpg', width: 1200, height: 630, alt: 'Mallow, a small marshmallow in a red scarf, beside a campfire under the stars' }] },
-  twitter: { card: 'summary_large_image' },
-};
+export const metadata = publicPage({
+  path: '/the-legend', title: 'The Legend of Mallow', description: about, type: 'article',
+  image: { url: '/the-legend/share.jpg', width: 1200, height: 630, alt: 'Mallow, a small marshmallow in a red scarf, beside a campfire under the stars' },
+});
 
 // Every picture has a fixed size, so nothing jumps while it loads. Pictures 1024 wide also come in 640 for phones.
 function Art({ name, alt, w = 1024, h = 768, sizes = '100vw', first, className }) {
@@ -72,6 +70,7 @@ const JOURNEY = [
 export default function TheLegend() {
   return (
     <main className="lg" id="main">
+      <JsonLd data={crumbs('/the-legend', 'The Legend of Mallow')} />
       <div className="lg-in">
         <SiteHeader here="/the-legend" />
       </div>

@@ -10,6 +10,7 @@ import { BUDGETS, BUDGET_NOTE, FAMILY_BUDGET_NOTE, words, budgetLabel, DIFFICULT
 import { count } from '../../components/Visit';
 import SpeakAbout from './SpeakAbout';
 import { YOUNGEST, NO_SPEND, onePhone, endsTooLate, latestEnd } from '../../../engine/src/family.js';
+import { FAMILY_OPEN, withoutFamily } from '../../lib/family-open';
 import { DRAFT, ANSWERS, readDraft, readAnswers, worthKeeping } from '../../lib/draft';
 import { forget, places } from '../../components/Remember';
 import { circleOf, samePeople, readAgain } from '../../lib/again';
@@ -35,7 +36,7 @@ const STEPS = ['Where', 'When', 'Budget', 'Review'];
 
 
 // Pilot research: is the buyer one person planning for a partner, or a couple deciding together?
-const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ['family', 'For family'], ['gift', 'It’s a gift for someone']];
+const BUYERS = [['me-for-partner', 'Mine, for my partner'], ['together', 'We decided together'], ['friends', 'For friends'], ...(FAMILY_OPEN ? [['family', 'For family']] : []), ['gift', 'It’s a gift for someone']];
 
 // Homepage cards: /start?for=... fills in what the card already told us. Anything here can still be changed.
 const FOR = {
@@ -131,7 +132,7 @@ export default function StartWizard({ themes }) {
       if (saved) {
         const today = localIso(new Date());
         const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
-        setF((x) => ({ ...x, ...saved.f, theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
+        setF((x) => ({ ...x, ...(FAMILY_OPEN ? saved.f : withoutFamily(saved.f)), theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
         setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
         setResumed(again ? 'again' : 'draft');
       }
@@ -146,7 +147,7 @@ export default function StartWizard({ themes }) {
       const why = FOR[params.get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
-        setF((x) => { const y = { ...x, again: '', vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return why.family ? toFamily({ ...y, family: x.family }) : y; });
+        setF((x) => { const y = { ...x, again: '', vibe: x.vibe === 'friends' ? 'romantic' : x.vibe, ...why }; return !why.family ? y : FAMILY_OPEN ? toFamily({ ...y, family: x.family }) : withoutFamily(y); });
         setStep(0);
       }
     } catch { /* nothing saved */ }
@@ -158,8 +159,9 @@ export default function StartWizard({ themes }) {
     const items = [...(from ? [from] : []), ...places()].map(({ kind, token }) => ({ kind, token }));
     fetch('/api/again', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
       .then((r) => (r.ok ? r.json() : null)).then((j) => {
-        setPast(j?.plans ?? []);
-        const mine = from && j?.plans?.find((p) => p.tokens.includes(from.token));
+        const plans = (j?.plans ?? []).filter((p) => FAMILY_OPEN || p.circle !== 'family');
+        setPast(plans);
+        const mine = from && plans.find((p) => p.tokens.includes(from.token));
         if (mine) setF((x) => withPeople(x, mine));
       }).catch(() => { /* no offer, nothing lost */ });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -247,6 +249,7 @@ export default function StartWizard({ themes }) {
 
   return (
     <main id="main" className="wrap">
+      <h1 className="sr-only">Plan your dates</h1>
       <ThemeVars palette={S === 'Review' ? theme.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
         <Brand theme={f.theme} palette={S === 'Review' ? theme.palette : undefined} />
@@ -290,7 +293,7 @@ export default function StartWizard({ themes }) {
           </div>
           <div className="field"><label id="who-l">Whose idea? <span className="muted">(optional)</span></label>
             <div className="chips" role="radiogroup" aria-labelledby="who-l">
-              {BUYERS.map(([k, l]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.buyer === k} aria-pressed={f.buyer === k} onClick={() => set('buyer', f.buyer === k ? '' : k)}>{l}</button>)}
+              {BUYERS.map(([k, l]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.buyer === k} onClick={() => set('buyer', f.buyer === k ? '' : k)}>{l}</button>)}
             </div></div>
           <p className="muted small" style={{ margin: 0 }}>Names never go to the AI.</p>
         </>}
@@ -298,25 +301,26 @@ export default function StartWizard({ themes }) {
         {S === 'Where' && <>
           <h2>One date or a month?</h2>
           <div className="chips" role="radiogroup" aria-label="How many dates">
-            {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, 'A month: 4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} aria-pressed={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
+            {[[1, 'One date'], [PLAN_DATES, `A month: ${PLAN_DATES} dates`], [4, 'A month: 4 dates']].map(([n, l]) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.planCount === n} onClick={() => set('planCount', n)}>{l}</button>)}
           </div>
           <h2 style={{ marginTop: 8 }}>Who’s coming?</h2>
           {past.length > 0 && <div className="field"><span className="lbl" id="ag-l">Same people as last time?</span>
             <div className="chips" role="radiogroup" aria-labelledby="ag-l">
-              {past.map((p) => <button key={p.token} type="button" role="radio" className="chip" aria-checked={again === p} aria-pressed={again === p} onClick={() => setF((x) => withPeople(x, p))}>{p.who}</button>)}
-              <button type="button" role="radio" className="chip" aria-checked={!again} aria-pressed={!again} onClick={() => set('again', '')}>Someone else</button>
+              {past.map((p) => <button key={p.token} type="button" role="radio" className="chip" aria-checked={again === p} onClick={() => setF((x) => withPeople(x, p))}>{p.who}</button>)}
+              <button type="button" role="radio" className="chip" aria-checked={!again} onClick={() => set('again', '')}>Someone else</button>
             </div>
             <p className="small muted" style={{ margin: '8px 0 0' }}>{again ? 'Mallow leans on what you rated, and looks for new places first.' : 'Pick them and Mallow uses what you rated. Otherwise it starts fresh.'}</p>
           </div>}
           <div className="grid2">
             <Choice on={!f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: false, family: false, interests: x.family ? [...new Set([...x.interests, 'romance'])] : x.interests, vibe: x.vibe === 'friends' && (x.group || x.family) && x.buyer !== 'friends' ? 'romantic' : x.vibe }))} title="Just us two">A date for a couple, or two friends</Choice>
             <Choice on={f.group && !f.family} onClick={() => setF((x) => ({ ...x, group: true, family: false, vibe: 'friends' }))} title="A group">An adventure for 4 to 6 friends</Choice>
-            <Choice on={!!f.family} onClick={() => setF(toFamily)} title="Family">An adventure for 2 to 6: siblings, parents, kids</Choice>
+            {FAMILY_OPEN ? <Choice on={!!f.family} onClick={() => setF(toFamily)} title="Family">An adventure for 2 to 6: siblings, parents, kids</Choice>
+              : <div className="choice soon"><strong>Family</strong><span className="muted small">Coming soon</span></div>}
           </div>
           {f.family && <>
             <div className="field"><span className="lbl" id="yng-l">How old is the youngest?</span>
               <div className="chips" role="radiogroup" aria-labelledby="yng-l">
-                {Object.entries(YOUNGEST).map(([k, y]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.youngest === k} aria-pressed={f.youngest === k} onClick={() => setF((x) => ({ ...x, youngest: k, ...(onePhone({ family: { youngest: k } }) ? { familySize: x.familySize || (x.guests.length ? x.guests.length + 1 : ''), guests: [] } : {}), difficulty: k === 'kids' || k === 'little' ? 'easy' : x.difficulty }))}>{y.label}</button>)}
+                {Object.entries(YOUNGEST).map(([k, y]) => <button key={k} type="button" role="radio" className="chip" aria-checked={f.youngest === k} onClick={() => setF((x) => ({ ...x, youngest: k, ...(onePhone({ family: { youngest: k } }) ? { familySize: x.familySize || (x.guests.length ? x.guests.length + 1 : ''), guests: [] } : {}), difficulty: k === 'kids' || k === 'little' ? 'easy' : x.difficulty }))}>{y.label}</button>)}
               </div>
               {minors && <p className="small muted" style={{ margin: '8px 0 0' }}>No bars or late nights: done by {t12(latestEnd({ family: f }))}. {young ? 'The kids solve the clues on your phone, so we don’t ask for their names.' : ''}</p>}
             </div>
@@ -326,7 +330,7 @@ export default function StartWizard({ themes }) {
             </div>}
             {young && <div className="field"><span className="lbl" id="size-l">How many of you, counting yourself?</span>
               <div className="chips" role="radiogroup" aria-labelledby="size-l">
-                {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.familySize === n} aria-pressed={f.familySize === n} onClick={() => set('familySize', n)}>{n}</button>)}
+                {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" role="radio" className="chip" aria-checked={f.familySize === n} onClick={() => set('familySize', n)}>{n}</button>)}
               </div>
             </div>}
           </>}
@@ -337,7 +341,7 @@ export default function StartWizard({ themes }) {
           </div>}
           {!f.group && !f.family && <div className="field"><span className="lbl" id="vibe-l">What kind of date?</span>
             <div className="chips" role="radiogroup" aria-labelledby="vibe-l">
-              {[['romantic', 'Romantic'], ['playful', 'Fun and playful'], ['friends', 'Just friends']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={f.vibe === v} aria-pressed={f.vibe === v} onClick={() => set('vibe', v)}>{l}</button>)}
+              {[['romantic', 'Romantic'], ['playful', 'Fun and playful'], ['friends', 'Just friends']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={f.vibe === v} onClick={() => set('vibe', v)}>{l}</button>)}
             </div></div>}
           <h2 style={{ marginTop: 8 }}>Where are you?</h2>
           <div className="field">
@@ -416,7 +420,7 @@ export default function StartWizard({ themes }) {
           </div></div>
           <div className="field"><label id="pz-l">The riddle comes as</label>
             <div className="chips" role="radiogroup" aria-labelledby="pz-l">
-              {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} aria-pressed={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
+              {[['riddle', 'A riddle'], ['wordsearch', 'Word search'], ['crossword', 'Mini crossword'], ['mix', 'Mix it up']].map(([v, l]) => <button key={v} type="button" role="radio" className="chip" aria-checked={(f.puzzleStyle ?? 'riddle') === v} onClick={() => set('puzzleStyle', v)}>{l}</button>)}
             </div></div>
           </>}
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}

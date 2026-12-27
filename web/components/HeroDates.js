@@ -46,7 +46,8 @@ export default function HeroDates() {
       <ul className="hd-row" ref={row} onScroll={onScroll}>
         {HERO_DATES.map((d, i) => (
           <li key={d.title} className="hd-card" data-on={i === at || undefined} data-sealed={d.sealed || undefined}>
-            {d.src && <img src={d.src} alt={d.alt} width="960" height="640" style={{ objectPosition: d.focus }} fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" />}
+            {d.pic && <img src={`/hero/${d.pic}-960.webp`} srcSet={`/hero/${d.pic}-640.webp 640w, /hero/${d.pic}-960.webp 960w`} sizes="(min-width: 760px) 460px, 86vw"
+              alt={d.alt} width="960" height="640" style={{ objectPosition: d.focus }} loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : undefined} decoding="async" />}
             {d.sealed && <span className="hd-q serif" aria-hidden="true">?</span>}
             <button type="button" className="hd-open" aria-label={`Show ${d.title}`} aria-pressed={i === at} onClick={() => go(i)} />
             <span className="hd-when">{d.when}</span>

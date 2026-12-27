@@ -3,12 +3,13 @@
 // and send the links to the address they just typed.
 import { createHmac } from 'node:crypto';
 import { store } from './store.js';
+import { pepper } from './session.js';
 import { SITE_URL } from './site.js';
 import { sendMail, mailConfigured } from './mail.js';
 
 export const EMAIL_RE = /^[^\s@<>()",;:]{1,64}@[^\s@<>()",;:]{1,190}\.[a-z]{2,}$/i;
 const norm = (e) => String(e ?? '').trim().toLowerCase();
-export const emailHash = (e) => createHmac('sha256', process.env.EMAIL_PEPPER || 'mallow-local').update(norm(e)).digest('hex').slice(0, 40);
+export const emailHash = (e) => createHmac('sha256', pepper()).update(norm(e)).digest('hex').slice(0, 40);
 
 // Light per-instance limits: 3 sends an hour per address, 10 per visitor.
 const hits = new Map();
@@ -29,7 +30,7 @@ function render(origin, items) {
   const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#2B1A22">
 <img src="${SITE_URL}/logo-email.png?v=4" alt="Mallow" width="180" style="display:block;margin:0 0 8px">
 <p>Here ${items.length === 1 ? 'is your link' : 'are your links'}. Anyone with a link can open it, so keep ${items.length === 1 ? 'it' : 'them'} to yourself.</p>
-${items.map((x) => `<p style="margin:20px 0"><strong>${esc(x.title)}</strong><br><a href="${esc(origin + x.path)}" style="display:inline-block;margin-top:8px;background:#D9466F;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none">Open ${esc(LABEL[x.kind].toLowerCase())}</a></p>`).join('')}
+${items.map((x) => `<p style="margin:20px 0"><strong>${esc(x.title)}</strong><br><a href="${esc(origin + x.path)}" style="display:inline-block;margin-top:8px;background:#C84267;color:#fff;padding:10px 16px;border-radius:999px;text-decoration:none">Open ${esc(LABEL[x.kind].toLowerCase())}</a></p>`).join('')}
 <p style="color:#7a6a70;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`;
   return { text, html };
 }
@@ -38,7 +39,7 @@ ${items.map((x) => `<p style="margin:20px 0"><strong>${esc(x.title)}</strong><br
 // email is switched on; they come back by typing the address and code on the home page.
 // The code matters: a partner who knows the planner's email must not be able to open the planner page.
 export const CODE_RE = /^\d{4}$/;
-const codeHash = (email, code) => createHmac('sha256', process.env.EMAIL_PEPPER || 'mallow-local').update(`${norm(email)}#${code}`).digest('hex').slice(0, 40);
+const codeHash = (email, code) => createHmac('sha256', pepper()).update(`${norm(email)}#${code}`).digest('hex').slice(0, 40);
 
 export async function emailLink(season, kind, email, code, origin) {
   if (!EMAIL_RE.test(norm(email))) return { ok: false, error: 'That email doesn’t look right.' };

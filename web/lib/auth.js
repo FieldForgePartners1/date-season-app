@@ -1,4 +1,4 @@
-// Sign in with email, no password: we email a one-time link (15 minutes). Opening it sets a signed,
+// Sign in with email, no password: we email a link that works for 15 minutes. Opening it sets a signed,
 // httpOnly session cookie for 60 days. Like everywhere else, we keep only a keyed hash of the address,
 // plus a masked version ("we***@gmail.com") to show who's signed in.
 import { cookies } from 'next/headers';
@@ -20,7 +20,7 @@ export async function startLogin(email, origin, visitor = 'x') {
   await sendMail({
     to: e, subject: 'Your Mallow sign-in link',
     text: `Tap to sign in to Mallow:\n${link}\n\nThe link works for 15 minutes. Didn't ask for this? Ignore it.`,
-    html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#2B1A22"><img src="${SITE_URL}/logo-email.png?v=4" alt="Mallow" width="180" style="display:block;margin:0 0 8px"><p>Tap to sign in. The link works for 15 minutes.</p><p><a href="${link}" style="display:inline-block;background:#D9466F;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none">Sign in to Mallow</a></p><p style="color:#7a6a70;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`,
+    html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;color:#2B1A22"><img src="${SITE_URL}/logo-email.png?v=4" alt="Mallow" width="180" style="display:block;margin:0 0 8px"><p>Tap to sign in. The link works for 15 minutes.</p><p><a href="${link}" style="display:inline-block;background:#C84267;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none">Sign in to Mallow</a></p><p style="color:#7a6a70;font-size:13px">Didn't ask for this? You can ignore it.</p></div>`,
   });
   return { ok: true };
 }

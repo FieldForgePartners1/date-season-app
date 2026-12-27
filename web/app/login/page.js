@@ -17,7 +17,7 @@ export default async function Login({ searchParams }) {
       <header className="topbar"><Brand /><Link className="signin-link" href="/">← Back to home</Link></header>
       <section className="card stack">
         <h1 style={{ margin: 0 }}>Sign in</h1>
-        {expired && <p className="note small" role="status">That link has expired or was already used. Send a fresh one.</p>}
+        {expired && <p className="note small" role="status">That link has expired or isn’t complete. Send a fresh one.</p>}
         <LoginForm mailOn={mailConfigured()} />
       </section>
       <p className="small" style={{ margin: 0 }}>New here? <Link href="/start">Plan your month</Link>. Free during the pilot, no card.</p>

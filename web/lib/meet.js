@@ -632,7 +632,7 @@ export function reminderEmail(m, role, origin) {
   const subject = `How did it go at ${venue}?`;
   const text = `${name ? `Hi ${name},` : 'Hi,'}\n\nYou were meeting ${them ?? 'up'} at ${venue}. Did it happen? Two taps tell Mallow, and you can say how Mallow did:\n\n${url}\n\nThis is the only email about it. We've now deleted your address.\n\nMallow`;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;color:#2B1A22;line-height:1.5"><p>${esc(name ? `Hi ${name},` : 'Hi,')}</p><p>You were meeting ${esc(them ?? 'up')} at <strong>${esc(venue)}</strong>. Did it happen? Two taps tell Mallow, and you can say how Mallow did.</p><p><a href="${esc(url)}" style="display:inline-block;background:#D9466F;color:#fff;padding:11px 18px;border-radius:999px;text-decoration:none">Tell Mallow how it went</a></p><p style="font-size:13px;color:#6b5a62">This is the only email about it. We've now deleted your address.</p></div>`;
+  const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;color:#2B1A22;line-height:1.5"><p>${esc(name ? `Hi ${name},` : 'Hi,')}</p><p>You were meeting ${esc(them ?? 'up')} at <strong>${esc(venue)}</strong>. Did it happen? Two taps tell Mallow, and you can say how Mallow did.</p><p><a href="${esc(url)}" style="display:inline-block;background:#C84267;color:#fff;padding:11px 18px;border-radius:999px;text-decoration:none">Tell Mallow how it went</a></p><p style="font-size:13px;color:#6b5a62">This is the only email about it. We've now deleted your address.</p></div>`;
   return { subject, text, html };
 }
 

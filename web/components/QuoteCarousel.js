@@ -26,11 +26,13 @@ export default function QuoteCarousel({ items }) {
       <span className="quote-mark" aria-hidden="true">“</span>
       <div className="quote-stage" aria-live={still ? 'polite' : 'off'}>
         {items.map((q, i) => (
-          <figure key={q.quote} className="quote-slide" data-on={i === at || undefined} aria-hidden={i !== at} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`}>
-            {q.theme && <p className="eyebrow accent" style={{ margin: 0 }}>{q.theme}</p>}
-            <blockquote className="serif">{q.quote}</blockquote>
-            {q.who && <figcaption className="small muted">— {q.who}{q.where ? `, ${q.where}` : ''}{q.month ? ` · ${q.month}` : ''}</figcaption>}
-          </figure>
+          <div key={q.quote} className="quote-slide" data-on={i === at || undefined} aria-hidden={i !== at} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${n}`}>
+            <figure>
+              {q.theme && <p className="eyebrow accent" style={{ margin: 0 }}>{q.theme}</p>}
+              <blockquote className="serif">{q.quote}</blockquote>
+              {q.who && <figcaption className="small muted">— {q.who}{q.where ? `, ${q.where}` : ''}{q.month ? ` · ${q.month}` : ''}</figcaption>}
+            </figure>
+          </div>
         ))}
       </div>
       {n > 1 && (

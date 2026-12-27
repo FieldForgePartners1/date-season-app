@@ -1,8 +1,8 @@
 # Moving from mallowdates.com to meetmallow.com
 
-Wes chose and registered meetmallow.com on 2026-12-26. The same day it was added to Vercel, its DNS records were saved and
-SendGrid verified it for sending. Nothing was switched: mallowdates.com is still the address in use. Don't switch
-while a couple has a live date.
+Wes chose and registered meetmallow.com on 2026-12-26. It went live the same day: meetmallow.com is the
+address in use, and mallowdates.com only forwards public pages and keeps old private links working. Still to do: Google
+Search Console (add both domains, submit the sitemap, then Change of Address).
 
 ## What happens to people already using Mallow
 
