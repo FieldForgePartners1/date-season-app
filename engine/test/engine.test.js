@@ -392,31 +392,35 @@ test('days offered beyond the plan size are never shown as failed dates', async 
 
 // Listings served from a stand-in for the places search: `open` maps a category to the hour it closes.
 async function shortlistWith(open, profile) {
-  const { mkdtempSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
   const { buildShortlist } = await import('../src/shortlist.js');
-  process.env.ENGINE_CACHE_DIR ??= mkdtempSync(`${tmpdir()}/engine-test-`); // read once, on first import
   const real = globalThis.fetch;
   globalThis.fetch = async (_url, { body }) => {
     const [{ categories: [c], location_coordinate }] = JSON.parse(body);
     const [lat, lng] = location_coordinate.split(',').map(Number);
     const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const timetable = Object.fromEntries(days.map((d) => [d, [{ open: { hour: 10, minute: 0 }, close: { hour: open[c], minute: 0 } }]]));
-    const items = open[c] ? [{ place_id: c, title: `Test ${c}`, category: c, category_ids: [c], latitude: lat, longitude: lng, rating: { value: 4.7, votes_count: 300 }, work_time: { work_hours: { timetable } } }] : [];
+    const items = open[c] ? [{ place_id: c, title: `Test ${c}${c === 'pet_store' ? ' aquarium' : ''}`, category: c, category_ids: [c], latitude: lat, longitude: lng, rating: { value: 4.7, votes_count: 300 }, work_time: { work_hours: { timetable } } }] : [];
     return new Response(JSON.stringify({ tasks: [{ status_code: 20000, result: [{ items }] }] }));
   };
   try { return await buildShortlist(profile); } finally { globalThis.fetch = real; }
 }
 const sundays = ['2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31'].map((date) => ({ date, start: '18:00', end: '22:00' }));
-const freeSurprise = (lat) => ({ id: 'x', areaType: 'suburb', home: { lat, lng: -95.4, label: 'Test' }, timezone: 'America/Chicago', travel: { minutes: 25, mode: 'car' }, mode: 'B', budget: 'free', spendOn: [], interests: ['food', 'outdoors', 'romance'], vibe: 'playful', dates: sundays });
+// Listings are cached on disk by place, so each run uses its own spot and never reads an older run's answers.
+const nudge = Math.random() / 10;
+const freeSurprise = (lat) => ({ id: 'x', areaType: 'suburb', home: { lat: lat + nudge, lng: -95.4, label: 'Test' }, timezone: 'America/Chicago', travel: { minutes: 25, mode: 'car' }, mode: 'B', budget: 'free', spendOn: [], interests: ['food', 'outdoors', 'romance'], vibe: 'playful', dates: sundays });
 
 test('a free, both-surprised plan of four winter Sunday evenings is filled, home first and only once', async () => {
-  const sl = await shortlistWith({ supermarket: 22, furniture_store: 20, book_store: 19, dessert_shop: 21, park: 23 }, freeSurprise(30.1));
+  const sl = await shortlistWith({ supermarket: 22, furniture_store: 20, book_store: 19, pet_store: 20, dessert_shop: 21, park: 23 }, freeSurprise(30.1));
   assert.ok(sl.dates.every((d) => d.template), JSON.stringify(sl.dates.map((d) => d.error)));
-  assert.equal(sl.dates.filter((d) => /cook|candlelit/.test(d.template)).length, 1);
+  assert.equal(sl.dates.filter((d) => /cook|candlelit/.test(d.template)).length, 1, sl.dates.map((d) => d.template).join());
 });
 
-test('a second at-home date is used only when nothing else is open', async () => {
+test('a second, different at-home date comes after fresh outings and before a repeat', async () => {
+  const sl = await shortlistWith({ supermarket: 22, department_store: 21, dessert_shop: 21, diner: 22 }, freeSurprise(33.1));
+  assert.deepEqual(sl.dates.map((d) => d.template), ['cook-for-each-other', 'style-each-other', 'candlelit-at-home', 'style-each-other']);
+});
+
+test('at-home dates fill the month when nothing else is open', async () => {
   const sl = await shortlistWith({ supermarket: 22, bakery: 21 }, freeSurprise(31.1));
   assert.ok(sl.dates.every((d) => /cook|candlelit/.test(d.template)));
 });
@@ -428,4 +432,26 @@ test('a day with no places does not send the draft back for a rewrite', async ()
   const { results } = await draftSeason({ ...freeSurprise(30.1), theme: 'snow' }, sl, async () => { calls++; return '{"dates":[]}'; });
   assert.equal(calls, 1);
   assert.equal(results[0].ok, false);
+});
+
+test('a month of free winter evenings is four different kinds of date', async () => {
+  const open = { supermarket: 22, furniture_store: 20, book_store: 19, pet_store: 20, public_library: 20, department_store: 21, toy_store: 20, music_store: 19, dessert_shop: 21, coffee_shop: 21, diner: 22 };
+  const sl = await shortlistWith(open, freeSurprise(32.1));
+  assert.equal(new Set(sl.dates.map((d) => d.template)).size, 4);
+});
+
+test('meeting the animals needs a store that has some, not a dog bakery', async () => {
+  const { TEMPLATES } = await import('../src/templates.js');
+  const { needs } = TEMPLATES.find((t) => t.id === 'name-the-animals').slots[0];
+  for (const yes of ['Petco', 'Awesome Axolotls', 'Paws fish tanks']) assert.ok(needs.test(yes), yes);
+  for (const no of ['Idaho Barkery dog treats', 'Woof Gang grooming']) assert.ok(!needs.test(no), no);
+});
+
+test('standby evenings come after every other recipe, unless they were liked', async () => {
+  const { templatesFor } = await import('../src/templates.js');
+  const p = { mode: 'A', budget: 'mid', vibe: 'romantic', spendOn: null, interests: ['shopping', 'games', 'puzzles', 'arts', 'learning'] };
+  const list = templatesFor(p);
+  const first = list.findIndex((t) => t.standby);
+  assert.ok(first > 0 && list.slice(first).every((t) => t.standby));
+  assert.equal(templatesFor({ ...p, moreOf: ['Library treasure hunt, then something warm'] })[0].id, 'library-hunt');
 });
