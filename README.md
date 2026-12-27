@@ -29,6 +29,10 @@ date and when each clue opens (local time). The text never names a place, clue o
 and `CRON_SECRET`. On iPhone, push works only after the season is added to the Home Screen (iOS 16.4+); the page
 walks people through it.
 
+### Backups
+Once a day every plan is copied to a second private Blob store, and each copy is test-restored. How it works and how
+to put plans back: [docs/BACKUPS.md](docs/BACKUPS.md).
+
 ## Run it
 
 ```bash

@@ -50,8 +50,11 @@ export default function Privacy() {
       <h2>Your plan’s links</h2>
       <p>Plans live at private links. Anyone with a link can open it, so share it only with the people coming. Plan pages are kept out of search engines.</p>
 
+      <h2>Backups</h2>
+      <p>Once a day we copy your plan to a second private store on Vercel, so we can put it back if something breaks. Each copy is erased after about two weeks, so something you change in your plan can stay in an older copy until then. Photos, videos and their captions aren’t copied. If you delete one, it’s gone, so save the ones you love to your phone. “Pick a spot for us” links aren’t copied either.</p>
+
       <h2>Deleting</h2>
-      <p>You can delete your dates from your plan page, which removes the plan and its photos for good. We don’t keep a backup of them. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
+      <p>You can delete your dates from your plan page, which removes the plan, its photos and any backup copies of the plan for good. Or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we’ll do it for you.</p>
       <SiteFooter />
     </main>
   );

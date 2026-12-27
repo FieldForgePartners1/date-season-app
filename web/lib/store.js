@@ -27,6 +27,7 @@ const fileStore = {
     }
     return null;
   },
+  async ids() { return (await readdir(DIR).catch(() => [])).map((f) => f.replace(/\.json$/, '')); },
   // A small named index of season ids (e.g. 'push': seasons with reminder subscribers).
   async flag(name, id) {
     await mkdir(path.join(FLAGS, name), { recursive: true });
@@ -64,6 +65,16 @@ function supabaseStore(url, key) {
     },
     get: (id) => one(`id=eq.${encodeURIComponent(id)}`),
     byToken: (field, token) => one(`${field === 'plannerToken' ? 'planner_token' : 'couple_token'}=eq.${encodeURIComponent(token)}`),
+    async ids() {
+      const ids = [];
+      for (;;) {
+        const res = await fetch(`${base}?select=id&order=id&limit=1000&offset=${ids.length}`, { headers, cache: 'no-store' });
+        if (!res.ok) throw new Error(`Supabase HTTP ${res.status}`);
+        const page = await res.json();
+        if (!page.length) return ids;
+        ids.push(...page.map((r) => r.id));
+      }
+    },
     async flag() {}, // the doc itself is the index here
     async unflag() {},
     async remove(s) {
@@ -99,6 +110,17 @@ function blobStore() {
     await put(pathname, JSON.stringify(data), { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', cacheControlMaxAge: 60 });
   };
   const kind = (field) => (field === 'plannerToken' ? 'planner' : 'couple');
+  // The <name> of every <prefix><name>.json
+  const names = async (prefix) => {
+    const { list } = await blob();
+    const found = []; let cursor;
+    do {
+      const page = await list({ prefix, cursor, limit: 1000 });
+      for (const b of page.blobs) found.push(b.pathname.split('/').pop().replace(/\.json$/, ''));
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor);
+    return found;
+  };
   return {
     async put(s) {
       await write(`seasons/${s.id}.json`, s);
@@ -116,16 +138,8 @@ function blobStore() {
     },
     async flag(name, id) { await write(`flags/${name}/${id}.json`, { id }); },
     async unflag(name, id) { const { del } = await blob(); await del([`flags/${name}/${id}.json`]).catch(() => {}); },
-    async flagged(name) {
-      const { list } = await blob();
-      const ids = []; let cursor;
-      do {
-        const page = await list({ prefix: `flags/${name}/`, cursor, limit: 1000 });
-        for (const b of page.blobs) ids.push(b.pathname.split('/').pop().replace(/\.json$/, ''));
-        cursor = page.hasMore ? page.cursor : undefined;
-      } while (cursor);
-      return ids;
-    },
+    flagged: (name) => names(`flags/${name}/`),
+    ids: () => names('seasons/'),
     async remove(s) {
       const { list, del } = await blob();
       const paths = [`seasons/${s.id}.json`, `tokens/planner/${s.plannerToken}.json`, `tokens/couple/${s.coupleToken}.json`, `flags/push/${s.id}.json`, `flags/feedback/${s.id}.json`, `flags/signups/${s.id}.json`, `flags/plans/${s.id}.json`,

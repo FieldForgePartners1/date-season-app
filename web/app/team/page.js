@@ -4,6 +4,7 @@ import { teamInbox, signupStats, planStats } from '../../lib/memories.js';
 import { funnel } from '../../lib/meet.js';
 import { visitStats } from '../../lib/visits.js';
 import { TeamBrowser } from '../../components/Visit';
+import { backupStatus } from '../../lib/backup.js';
 import { teamOk } from '../../lib/team.js';
 import QuoteApprove from './QuoteApprove';
 
@@ -15,7 +16,7 @@ export const metadata = { title: 'Team inbox · Mallow', robots: { index: false 
 export default async function Team({ searchParams }) {
   const { key } = await searchParams;
   if (!teamOk(key)) notFound();
-  const [inbox, stats, plans, meets, home] = await Promise.all([teamInbox(), signupStats(), planStats(), funnel(), visitStats().catch((e) => { console.error('visits:', e.message); return null; })]);
+  const [inbox, stats, plans, meets, home, backup] = await Promise.all([teamInbox(), signupStats(), planStats(), funnel(), visitStats().catch((e) => { console.error('visits:', e.message); return null; }), backupStatus().catch(() => ({ on: true, failed: true }))]);
   const all = inbox.flatMap((s) => s.feedback);
   const rated = all.filter((f) => f.rating);
   return (
@@ -53,6 +54,7 @@ export default async function Team({ searchParams }) {
             <div className="row" style={{ gap: 8 }}>{Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => <span key={k} className="pill">{names[k] ?? k}: {n}</span>)}</div></div>
         ))}
       </section>
+      <p className="muted">{!backup.on ? 'Plan backups are off.' : backup.failed ? 'Could not check the plan backups.' : backup.last ? `Plan backups: ${backup.plans} plans, last copied ${new Date(backup.last).toLocaleString('en-US', { timeZone: 'America/Chicago' })} Central.` : 'Plan backups are on. No copy yet.'}</p>
       <p className="muted">{all.length} notes from {inbox.length} plans{rated.length ? ` · average ${(rated.reduce((a, f) => a + f.rating, 0) / rated.length).toFixed(1)} of 5` : ''}.</p>
       {all.length > 0 && <div className="row" style={{ gap: 8 }}>{Object.entries(KIND).map(([k, l]) => { const n = all.filter((f) => (f.kind ?? 'other') === k).length; return n ? <span key={k} className="pill">{l}: {n}</span> : null; })}</div>}
       {inbox.length === 0 && <p>Nothing yet.</p>}
