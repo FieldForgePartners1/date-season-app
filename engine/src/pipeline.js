@@ -106,7 +106,12 @@ export function dateScore(d) {
 }
 export function pickBest(sl, keep = KEEP_DATES, log = () => {}) {
   const usable = sl.dates.filter((d) => d.template);
-  if (usable.length <= keep) return sl;
+  if (usable.length <= keep) {
+    // Days offered beyond the plan's size were only options: one that couldn't be filled isn't a broken date.
+    const short = new Set(sl.dates.filter((d) => !d.template).slice(0, keep - usable.length).map((d) => d.date));
+    const kept = sl.dates.filter((d) => d.template || short.has(d.date));
+    return kept.length === sl.dates.length ? sl : { ...sl, dates: kept, spareDates: sl.dates.filter((d) => !kept.includes(d)).map((d) => d.date) };
+  }
   const chosen = [];
   const pool = [...usable];
   while (chosen.length < keep && pool.length) {
@@ -148,7 +153,9 @@ export async function draftSeason(profile, shortlist, complete, { attempts = 2, 
     try {
       draft = { shortlistVersion: shortlist.version, ...parseJson(raw) };
       results = validateSeason(profile, shortlist, draft);
-      errors = results.flatMap((r) => r.errors.map((e) => `${r.date}: ${e}`));
+      // A day with no places can't be fixed by rewriting, so it isn't a reason to ask again.
+      const empty = new Set(shortlist.dates.filter((d) => !d.template && !d.slots).map((d) => d.date));
+      errors = results.filter((r) => !empty.has(r.date)).flatMap((r) => r.errors.map((e) => `${r.date}: ${e}`));
     } catch (e) {
       errors = [`reply was not valid JSON: ${e.message}`];
     }

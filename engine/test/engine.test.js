@@ -379,3 +379,53 @@ test('taste: a liked day survives the pick, and the AI is told where they have b
   assert.equal(msg.match(/beenBefore/g).length, 2);
   assert.ok(!msg.includes('secret-venue-id'));
 });
+
+test('days offered beyond the plan size are never shown as failed dates', async () => {
+  const { pickBest } = await import('../src/pipeline.js');
+  const full = (date) => ({ date, template: 't', slots: [] }), empty = (date) => ({ date, template: null, error: 'x' });
+  const one = pickBest({ dates: [full('2027-01-10'), empty('2027-01-17'), empty('2027-01-24'), empty('2027-01-31')] }, 1);
+  assert.deepEqual(one.dates.map((d) => d.date), ['2027-01-10']);
+  assert.equal(one.spareDates.length, 3);
+  const two = pickBest({ dates: [empty('2027-01-10'), full('2027-01-17'), empty('2027-01-24')] }, 2);
+  assert.deepEqual(two.dates.map((d) => d.date), ['2027-01-10', '2027-01-17'], 'they are owed two, so one gap still shows');
+});
+
+// Listings served from a stand-in for the places search: `open` maps a category to the hour it closes.
+async function shortlistWith(open, profile) {
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { buildShortlist } = await import('../src/shortlist.js');
+  process.env.ENGINE_CACHE_DIR ??= mkdtempSync(`${tmpdir()}/engine-test-`); // read once, on first import
+  const real = globalThis.fetch;
+  globalThis.fetch = async (_url, { body }) => {
+    const [{ categories: [c], location_coordinate }] = JSON.parse(body);
+    const [lat, lng] = location_coordinate.split(',').map(Number);
+    const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const timetable = Object.fromEntries(days.map((d) => [d, [{ open: { hour: 10, minute: 0 }, close: { hour: open[c], minute: 0 } }]]));
+    const items = open[c] ? [{ place_id: c, title: `Test ${c}`, category: c, category_ids: [c], latitude: lat, longitude: lng, rating: { value: 4.7, votes_count: 300 }, work_time: { work_hours: { timetable } } }] : [];
+    return new Response(JSON.stringify({ tasks: [{ status_code: 20000, result: [{ items }] }] }));
+  };
+  try { return await buildShortlist(profile); } finally { globalThis.fetch = real; }
+}
+const sundays = ['2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31'].map((date) => ({ date, start: '18:00', end: '22:00' }));
+const freeSurprise = (lat) => ({ id: 'x', areaType: 'suburb', home: { lat, lng: -95.4, label: 'Test' }, timezone: 'America/Chicago', travel: { minutes: 25, mode: 'car' }, mode: 'B', budget: 'free', spendOn: [], interests: ['food', 'outdoors', 'romance'], vibe: 'playful', dates: sundays });
+
+test('a free, both-surprised plan of four winter Sunday evenings is filled, home first and only once', async () => {
+  const sl = await shortlistWith({ supermarket: 22, furniture_store: 20, book_store: 19, dessert_shop: 21, park: 23 }, freeSurprise(30.1));
+  assert.ok(sl.dates.every((d) => d.template), JSON.stringify(sl.dates.map((d) => d.error)));
+  assert.equal(sl.dates.filter((d) => /cook|candlelit/.test(d.template)).length, 1);
+});
+
+test('a second at-home date is used only when nothing else is open', async () => {
+  const sl = await shortlistWith({ supermarket: 22, bakery: 21 }, freeSurprise(31.1));
+  assert.ok(sl.dates.every((d) => /cook|candlelit/.test(d.template)));
+});
+
+test('a day with no places does not send the draft back for a rewrite', async () => {
+  const { draftSeason } = await import('../src/pipeline.js');
+  let calls = 0;
+  const sl = { version: 'v', dates: [{ date: '2027-01-17', start: '18:00', end: '22:00', template: null, error: 'x' }] };
+  const { results } = await draftSeason({ ...freeSurprise(30.1), theme: 'snow' }, sl, async () => { calls++; return '{"dates":[]}'; });
+  assert.equal(calls, 1);
+  assert.equal(results[0].ok, false);
+});
