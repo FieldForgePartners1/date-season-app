@@ -8,6 +8,7 @@ import config from '../next.config.mjs';
 import { INDEXED, publicPage, siteGraph, crumbs } from '../lib/seo.js';
 import { pepper } from '../lib/session.js';
 import { planRefused, HOURLY_PER_VISITOR } from '../lib/plan-budget.js';
+import { FAMILY_OPEN, withoutFamily } from '../lib/family-open.js';
 
 const src = (p) => readFile(new URL(`../app${p === '/' ? '' : p}/page.js`, import.meta.url), 'utf8');
 
@@ -74,4 +75,14 @@ test('white text never sits on the raw accent, which is too pale to read', async
     const css = await readFile(new URL(`../app/${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(css, /background: var\(--accent[^-][^;]*;\s*color: #fff/, f);
   }
+});
+
+test('family plans are paused: the server refuses them, and old answers fall back to a platonic pair', async () => {
+  assert.equal(FAMILY_OPEN, false);
+  const route = await readFile(new URL('../app/api/seasons/route.js', import.meta.url), 'utf8');
+  assert.match(route, /input\.family && !FAMILY_OPEN\) return json\(\{ error: \[FAMILY_SOON\] \}, 400\)/);
+  const f = withoutFamily({ family: true, buyer: 'family', youngest: 'kids', familySize: 4, guests: ['Ann'], vibe: 'friends', area: 'Austin' });
+  assert.deepEqual([f.family, f.buyer, f.youngest, f.guests, f.vibe, f.area], [false, '', '', [], 'friends', 'Austin']);
+  const couple = { family: false, buyer: 'together', vibe: 'romantic' };
+  assert.equal(withoutFamily(couple), couple);
 });
