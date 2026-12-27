@@ -226,6 +226,40 @@ test('cipher: every kind decodes back to the answer, and never shows it plainly'
   assert.equal(Object.keys(KINDS).length, 5);
 });
 
+test('codes, newer set: always solvable, never plain, and a new kind each time', async () => {
+  const { PUZZLES, ORDER2 } = await import('../lib/cipher.js');
+  const { MORSE, PAIRS, MIDDLES, FIRSTS, LINES } = await import('../lib/codeWords.js');
+  const { shiftDays } = await import('../lib/schedule.js');
+  const AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  for (const L of AZ) {
+    for (const [a, b] of PAIRS[L]) assert.deepEqual([...new Set(a.toUpperCase())].filter((c) => !b.toUpperCase().includes(c)), [L], `${a} and ${b}`);
+    for (const m of MIDDLES[L]) assert.ok(m.length === 5 && m[2] === L, m);
+    for (const [, a] of FIRSTS[L]) assert.equal(a[0], L, a);
+    for (const l of LINES[L]) assert.equal(l[0], L, l);
+  }
+  // Solve each one from its text alone.
+  const body = (t) => t.split('\n').slice(1);
+  const answers = new Map(Object.values(FIRSTS).flat());
+  const solve = {
+    morse: (t) => t.split(' / ').map((x) => { const m = x.replace(/•/g, '.').replace(/—/g, '-'); return AZ.split('').find((c) => MORSE[c] === m); }).join(''),
+    riddle: (t) => body(t).slice(0, -1).map((l) => { const [, a, b] = l.match(/is in (\w+) but not in (\w+)/); return [...a].find((c) => !b.includes(c)); }).join('').toUpperCase(),
+    trivia: (t) => body(t).map((l) => answers.get(l.replace(/^\d+\. /, ''))[0]).join(''),
+    note: (t) => body(t).map((l) => l[0]).join(''),
+    middle: (t) => body(t).map((l) => l[2]).join(''),
+    missing: (t) => body(t).map((l) => { const r = l.split(' ').map((c) => AZ.indexOf(c)); const i = r.findIndex((x, k) => k && (x - r[k - 1] + 26) % 26 === 2); return AZ[(r[i] + 25) % 26]; }).join(''),
+  };
+  assert.deepEqual(Object.keys(solve).sort(), Object.keys(PUZZLES).sort());
+  for (const w of [AZ, 'PIZZA', 'COCOA', 'LEMON', 'MOON', 'ANSWER', 'BANANA', 'ZZ', 'AB']) for (let i = 0; i < 22; i++) {
+    const c = cipherFor(w, shiftDays('2027-01-02', i), 2);
+    assert.equal(KINDS[c.kind] ? KINDS[c.kind].decode(c.text, c.n) : solve[c.kind](c.text), w, `${c.kind} ${w}`);
+    assert.ok(!c.text.toUpperCase().replace(/[^A-Z]/g, '').includes(w), `${c.kind} shows ${w}`);
+  }
+  for (const step of [1, 7]) assert.equal(new Set(Array.from({ length: 11 }, (_, i) => cipherFor('LANTERN', shiftDays('2027-01-02', i * step), 2).kind)).size, ORDER2.length, `every ${step} days`);
+  // A plan made before this keeps the code it was already sent.
+  assert.deepEqual(cipherFor('LANTERN', '2027-01-02'), cipherFor('LANTERN', '2027-01-02', 1));
+  assert.ok(['shift', 'keypad', 'mirror', 'zigzag', 'numbers'].includes(cipherFor('LANTERN', '2027-01-02').kind));
+});
+
 test('sequence: code 2 days before, cryptic at 7am, easy 3h before start', () => {
   const t = stageTimes('2027-01-02', '18:00', 'America/Chicago');
   assert.equal(t.cipher.toISOString(), '2026-12-31T13:00:00.000Z');
@@ -507,13 +541,90 @@ test('guess-offs: closest wins, ties score both, nothing is revealed early', asy
   assert.deepEqual(winners({ guesses: { planner: 300, partner: 700 } }, 650), ['partner']);
   assert.deepEqual(winners({ guesses: { planner: 600, partner: 700 } }, 650), ['planner', 'partner']);
   assert.equal(winners({ guesses: { planner: 600 } }, 650), null);
-  const [fact] = guessOffsFor('2027-01-09', 0, [{ venueId: 'v1' }], [{ key: 'v1', name: 'Kleb Woods', votes: 685 }]);
-  assert.match(fact.q, /Kleb Woods/);
+  const [fact] = guessOffsFor('2027-01-09');
   const half = guessView(fact, { guesses: { planner: 500 } });
   assert.equal(half.guesses, null); assert.equal(half.answer, null); assert.equal(half.in.planner, true);
-  const done = guessView(fact, { guesses: { planner: 500, partner: 900 } });
-  assert.equal(done.answer, 685); assert.deepEqual(done.winners, ['planner']);
-  assert.equal(guessOffsFor('2027-01-09', 0, [{ venueId: 'v1' }], [{ key: 'v1', name: 'Tiny', votes: 3 }]).length, 1, 'skips places with too few reviews');
+  const done = guessView(fact, { guesses: { planner: fact.answer + 1, partner: fact.answer + 900 } });
+  assert.equal(done.answer, fact.answer); assert.deepEqual(done.winners, ['planner']);
+});
+
+test('guess-offs: general knowledge only, and no repeats for 60 days or 60 Saturdays', async () => {
+  const { guessOffsFor } = await import('../lib/guessoff.js');
+  const { BANK } = await import('../lib/guessBank.js');
+  assert.equal(new Set(BANK.map((b) => b.id)).size, BANK.length); assert.equal(new Set(BANK.map((b) => b.q)).size, BANK.length);
+  for (const b of BANK) {
+    assert.ok(Number.isFinite(b.answer) && b.answer >= 0 && b.answer <= 1e7 && b.unit && b.source, b.id);
+    assert.doesNotMatch(b.q, /\$|\b(cost|price|dollars?|spend|paid|worth|cents?|money|tonight|today)\b/i, b.id);
+  }
+  const { shiftDays } = await import('../lib/schedule.js');
+  for (const step of [1, 7]) {
+    const seen = Array.from({ length: 60 }, (_, i) => guessOffsFor(shiftDays('2027-01-02', i * step))).flat().map((g) => g.qid);
+    assert.equal(new Set(seen).size, 120, `every ${step} days`);
+  }
+});
+
+test('guess-offs: a guess pins its question, and old settled ones keep their winner', async () => {
+  const { guessOff, guessScore } = await import('../lib/seasons.js');
+  const { guessOffsFor } = await import('../lib/guessoff.js');
+  const s = season(), D = '2027-01-02';
+  s.progress.unlocked[D] = 'x';
+  assert.equal((await guessOff(s, D, 'g1', { who: 'planner', value: 4 })).ok, true);
+  const rec = s.progress.guessOffs[`${D}:g1`];
+  assert.equal(rec.q, guessOffsFor(D)[0].qid);
+  rec.q = 'jenga'; // as if the bank had been reordered since
+  assert.equal(guessOffsFor(D, s.progress.guessOffs)[0].answer, 54);
+  assert.equal((await guessOff(s, D, 'g1', { who: 'partner', value: 50 })).ok, true);
+  assert.deepEqual(guessScore(s).tally, { planner: 0, partner: 1 });
+  // The money question goes unless it was already settled.
+  const both = { planner: 40, partner: 90 };
+  assert.equal(guessOffsFor(D, { [`${D}:later`]: { guesses: both } })[1].id, 'g2');
+  s.progress.guessOffs[`${D}:later`] = { guesses: both, actual: 45 };
+  assert.deepEqual(guessScore(s).tally, { planner: 1, partner: 1 });
+});
+
+test('guess-offs: a plan’s own area and day questions come first, then distance, then general', async () => {
+  const { guessOffsFor, guessView } = await import('../lib/guessoff.js');
+  const D = '2027-01-02', home = { label: 'The Woodlands, Texas', lat: 30.1658, lng: -95.4613 };
+  const own = [{ id: 'own-a', kind: 'area', date: D, q: 'How deep is the lake?', unit: 'feet', answer: 75, source: 'Lake Conroe', url: 'https://en.wikipedia.org/wiki/Lake_Conroe' }];
+  const [a, b] = guessOffsFor(D, {}, { own, home });
+  assert.equal(a.qid, 'own-a'); assert.match(b.qid, /^(?!own|miles)/);
+  assert.equal(guessView(a, { guesses: { planner: 5 } }).source, undefined, 'the source would give the answer away');
+  assert.equal(guessView(a, { guesses: { planner: 5, partner: 70 } }).source.title, 'Lake Conroe');
+  const [m] = guessOffsFor(D, {}, { home });
+  assert.match(m.q, /^How many miles is it from The Woodlands to /); assert.ok(m.answer >= 100);
+  assert.deepEqual(guessOffsFor('2027-01-05', { '2027-01-05:g1': { q: m.qid, guesses: {} } }, { home })[0].answer, m.answer, 'a guess pins its distance too');
+  const { haversineKm } = await import('@date-season/engine/geo');
+  assert.ok(Math.abs(haversineKm({ lat: 40.7128, lng: -74.006 }, { lat: 34.0522, lng: -118.2437 }) / 1.609344 - 2446) < 5, 'New York to Los Angeles');
+});
+
+test('guess-offs: only quoted, double-checked, harmless facts that name no stop get in', async () => {
+  const { localFacts, plainText } = await import('../lib/localFacts.js');
+  const pages = {
+    'Town, Texas': 'The [[Lake One]] is {{convert|75|ft|m}} deep at its lowest point, near the dam.<ref>x 99</ref>\nThe zoo opened in 1922 as a park attraction housing 40 animals.\nIt was the 116th store of its kind to open anywhere on Earth.\nIn 1950 a battle here killed 12 people in the old town square.\nThe Secret Bistro opened with 14 tables in the old post office.\nThe town has a population of 5,000 people living inside its limits.',
+    'January 2': '==Events==\n*[[1959]] &ndash; [[Luna 1]] is launched toward the Moon.\n*[[1900]] &ndash; A war begins somewhere.\n==Births==\n*[[1920]] &ndash; Someone',
+  };
+  assert.match(plainText(pages['Town, Texas']), /^The Lake One is 75 ft deep/);
+  const lake = { q: 'How many feet deep is Lake One at its lowest point?', unit: 'feet', answer: 75, quote: 'The Lake One is 75 ft deep at its lowest point, near the dam.' };
+  const luna = { date: '2027-01-02', q: 'On this day, what year was Luna 1 launched?', unit: 'year', answer: 1959, quote: '1959 – Luna 1 is launched toward the Moon.' };
+  const run = async (area, day, second) => localFacts({ label: 'Town, Texas', dates: ['2027-01-02'], names: ['Secret Bistro'], avoid: ['Old one?'] }, {
+    read: async (t) => (pages[t] ? { title: t, url: `https://en.wikipedia.org/wiki/${t}`, text: pages[t] } : null),
+    complete: async (sys, m) => (sys.startsWith('Name 6') ? '["Nowhere Hall"]' : sys.startsWith('You check') ? JSON.stringify(JSON.parse(m[0].content).map((x, i) => ({ n: second ? second[i] : [...area, ...day].find((f) => f.q === x.question).answer }))) : JSON.stringify({ area, day })),
+  });
+  const good = await run([lake], [luna]);
+  assert.deepEqual(good.map((f) => [f.kind, f.date, f.answer]), [['area', '2027-01-02', 75], ['day', '2027-01-02', 1959]]);
+  assert.deepEqual(await run([lake], [], [80]), [], 'the second read disagrees');
+  const bad = [
+    { ...lake, answer: 76 }, // not in the quote
+    { ...lake, quote: 'Lake One is 75 ft deep and very blue.' }, // not in the article
+    { q: 'How many people fell in the old town square in 1950?', unit: 'people', answer: 12, quote: 'In 1950 a battle here killed 12 people in the old town square.' },
+    { q: 'How many tables did Secret Bistro open with?', unit: 'tables', answer: 14, quote: 'The Secret Bistro opened with 14 tables in the old post office.' },
+    { q: 'How many people live here?', unit: 'people', answer: 5000, quote: 'The town has a population of 5,000 people living inside its limits.' },
+    { ...lake, q: 'Is Lake One 75 feet deep?' }, // gives it away
+  ];
+  for (const f of bad) assert.deepEqual(await run([f], []), [], f.q);
+  assert.deepEqual(await run([], [{ ...luna, date: '2027-01-03' }]), [], 'the wrong day');
+  assert.equal((await run([{ q: 'What number store was it?', unit: 'stores', answer: 116, quote: 'It was the 116th store of its kind to open anywhere on Earth.' }], []))[0].answer, 116);
+  assert.deepEqual(await localFacts({ label: 'X', dates: ['2027-01-02'] }, { read: async () => { throw new Error('down'); }, complete: async () => { throw new Error('down'); } }), [], 'never throws');
 });
 
 test('favor shop: earn by winning, cannot overspend, friends get friendly favors', async () => {

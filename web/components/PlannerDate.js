@@ -196,7 +196,7 @@ export default function PlannerDate({ d, w, n = { one: 'date', many: 'dates' }, 
                   <details className="pz-more">
                     <summary>{d.times?.easy ? 'Easy clue' : 'Hint'}{d.cipher ? ' and code' : ''}</summary>
                     <p className="small" style={{ margin: '6px 0 0' }}><strong>{d.times?.easy ? 'Easy clue' : 'Hint'}:</strong> {d.hint}</p>
-                    {d.cipher && <p className="small" style={{ margin: '6px 0 0' }}><strong>Code</strong> <span className="muted">(goes out 2 days before)</span>: <span className="mono">{d.cipher.text}</span></p>}
+                    {d.cipher && <p className="small" style={{ margin: '6px 0 0' }}><strong>Code</strong> <span className="muted">(goes out 2 days before)</span>: <span className={d.cipher.text.includes('\n') ? 'cipher-block' : 'mono'}>{d.cipher.text}</span><br /><span className="muted">How it works: {d.cipher.how}</span></p>}
                   </details>
                 </>
               )}
