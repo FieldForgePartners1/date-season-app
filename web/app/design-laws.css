@@ -87,3 +87,15 @@
 .mem-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .mem-share .btn { min-height: 44px; }
 .mem-share p { flex: 1 1 240px; margin: 0; }
+/* One stop at a time: the stop they're on is the big thing on the card, its one thing to do the biggest. */
+.one-stop h3 { margin: 4px 0; font-size: 1.5rem; }
+.one-stop :is(h3, .do):focus { outline: none; }
+.one-stop .stop.is::before { background: var(--accent); box-shadow: none; }
+.one-stop .do { margin: 14px 0 16px; padding: 16px 18px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--soft) 55%, #fff); }
+.one-stop .do-text { margin: 6px 0 0; font: 500 1.5rem/1.35 var(--serif); text-wrap: pretty; }
+.one-stop .btn { min-height: 48px; }
+.plan-b { margin-top: 16px; }
+.plan-b > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.plan-b > div { padding: 6px 0; }
+.plan-b :is(.linkish, a:not(.btn)) { display: inline-flex; align-items: center; min-height: 32px; }
+.stop-do { margin-top: 4px; font-size: 1.0625rem; line-height: 1.45; }

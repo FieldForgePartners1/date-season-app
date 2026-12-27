@@ -19,12 +19,15 @@ Curated date "seasons" for couples: themed date nights hidden behind cryptic clu
 3. **Planner review** (`/p/<secret>`): every stop, answer and booking task (mode A), or status only (mode B).
    Only dates that pass every check can be shared.
 4. **Couple** (`/s/<secret>`): solve the opener, then each date's clues arrive one by one (times in `web/lib/schedule.js`). The answer box opens with the last one. The right word
-   reveals the plan; hints cost 2 points; challenges earn points. Answers and venues never reach the browser early.
+   opens the first stop; hints cost 2 points; challenges earn points. Answers and venues never reach the browser early.
+   On the date, stops open one at a time (`web/lib/steps.js`): the place, then its one thing to do on "We're here" or
+   around the planned arrival, then the next stop on "What's next?", never by the clock. Everything shows once it's over.
 5. **Calendar**: couple version ("somewhere secret") and planner version (places, bookings), DST-correct.
 
 ### Reminders
 Each partner can tap **Nudge this phone** on the couple page. They then get a push at 6pm the evening before each
-date and when each clue opens (local time). The text never names a place, clue or answer. A Vercel cron job
+date, when each clue opens, and at each stop with its one thing to do (local time). The text never gives away a clue,
+an answer or a stop they haven't opened. A Vercel cron job
 (`web/vercel.json`, every 15 minutes) sends them; it needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 and `CRON_SECRET`. On iPhone, push works only after the season is added to the Home Screen (iOS 16.4+); the page
 walks people through it.

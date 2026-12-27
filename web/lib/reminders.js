@@ -1,7 +1,8 @@
-// Push reminders for the couple. Two nudges per date:
+// Push reminders for the couple. For each date:
 //   eve:  6pm local the evening before ("keep tomorrow free")
 //   open: when the riddle opens (see lib/schedule.js)
-// The text never names a place, a clue or an answer: a lock screen is not a secret.
+//   do/go: at each stop, the one thing to do there; then, when it's time, that the next stop is ready (see steps.js)
+// The text never gives away a clue, an answer or a stop they haven't opened: a lock screen is not a secret.
 // Subscriptions live on the season (season.push.subs); sent reminders are recorded in season.push.sent,
 // so a reminder goes out once even if the cron job runs late or twice.
 import { scheduleFor } from './schedule.js';
@@ -51,6 +52,10 @@ export function dueReminders(season, dates, now = new Date()) {
       if (now < it.at || now - it.at > GRACE_MS) continue;
       if (it.kind !== 'eve' && season.progress?.unlocked?.[d.date]) continue;
       out.push({ key, date: d.date, kind: it.kind, title: it.title, body: it.body });
+    }
+    for (const it of d.stopNudges ?? []) {
+      const key = `${d.date}:${it.kind}`;
+      if (!sent[key] && now >= it.at && now < it.until) out.push({ key, date: d.date, kind: it.kind, title: it.title, body: it.body });
     }
   }
   return out;

@@ -11,6 +11,7 @@ import { RememberMe } from './Remember';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import useCopy from './useCopy';
+import Stops from './Stops';
 import AddToCalendar from './AddToCalendar';
 import GuessOff from './GuessOff';
 import ToastMeter from './ToastMeter';
@@ -52,9 +53,30 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   useEffect(() => {
     const since = checked.current; checked.current = now.getTime();
     if (preview || !token) return;
-    const due = v.dates.flatMap((d) => [...Object.values(d.times ?? {}), d.placeAt, d.autoAt]).some((t) => { const at = Date.parse(t); return at > since && at <= now.getTime(); });
-    if (due) fetch(`/api/s/${token}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((nv) => { if (nv) { setV(nv); react('wow', 'Something new just opened. Have a look.'); } }).catch(() => { checked.current = since; });
+    const due = v.dates.flatMap((d) => [...Object.values(d.times ?? {}), d.placeAt, d.autoAt, d.step?.promptAt]).some((t) => { const at = Date.parse(t); return at > since && at <= now.getTime(); });
+    if (due) catchUp().then((got) => got && react('wow', 'Something new just opened. Have a look.')).catch(() => { checked.current = since; });
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On the date itself two phones share one plan: when the page comes back into view, and once a minute, catch up with
+  // the other one. Taps made with no signal are sent first, so catching up never moves anyone back a stop.
+  const unsent = useRef([]);
+  const catchUp = async () => {
+    while (unsent.current.length) {
+      const r = await fetch(`/api/s/${token}/step`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(unsent.current[0]) });
+      if (!r.ok) return false;
+      unsent.current.shift();
+    }
+    const r = await fetch(`/api/s/${token}`, { cache: 'no-store' });
+    if (r.ok) { const nv = await r.json(); if (!unsent.current.length) { setV(nv); return true; } }
+    return false;
+  };
+  const under = !preview && !!token && v.dates.some((d) => d.unlocked && d.step && !d.over);
+  useEffect(() => {
+    if (!under) return;
+    const go = () => { if (document.visibilityState === 'visible') catchUp().catch(() => {}); };
+    const t = setInterval(go, 60000);
+    document.addEventListener('visibilitychange', go); window.addEventListener('online', go);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); window.removeEventListener('online', go); };
+  }, [under]); // eslint-disable-line react-hooks/exhaustive-deps
   const palette = v.theme.palette;
 
   const react = (m, line, ms = 1900) => {
@@ -72,14 +94,39 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   // Preview: checked on the server without saving. Returns what to show under the clue.
   async function previewTry(date, word, reveal = false) {
     try {
-      const r = await fetch(`/api/p/${plannerToken}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, guess: word, reveal, revealed }) });
+      const r = await fetch(`/api/p/${plannerToken}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date, guess: word, reveal, revealed, steps }) });
       if (!r.ok) return { kind: 'err', text: 'Couldn’t check that. Try again?' };
-      const j = await r.json(); setV(j.view); setRevealed(j.revealed);
-      if (j.ok) { react('cheer', CHEERS[0], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: j.surprised ? 'Correct! The place stays hidden because you’re being surprised too.' : 'Correct! Here’s the sample itinerary they’ll see on the day.' }; }
+      const j = await r.json(); setV(j.view); setRevealed(j.revealed); setSteps(j.steps);
+      if (j.ok) { react('cheer', CHEERS[0], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: j.surprised ? 'Correct! The place stays hidden because you’re being surprised too.' : 'Correct! This is the first stop, as they’ll see it on the day. Tap through the rest.' }; }
       if (reveal) return { kind: 'ok', clear: true, text: j.surprised ? 'Revealing is off: you’re being surprised too.' : 'Revealed. On the real link this only opens with the right answer.' };
       react('oops', OOPS[0]); setShake(date); setTimeout(() => setShake(''), 450);
       return { kind: 'wrong', text: `“${word.trim()}” isn’t it.` };
     } catch { return { kind: 'err', text: 'Couldn’t check that. Try again?' }; }
+  }
+
+  // "We're here", "What's next?", skip, or the whole plan.
+  const [steps, setSteps] = useState({}); // a preview's own place in each date; nothing is saved
+  async function step(d, act, stop) {
+    const cheer = () => react(act === 'here' ? 'wow' : 'cheer', act === 'here' ? 'You made it! One thing to do.' : act === 'next' ? 'Off we go!' : 'All right. Here you are.', 2200);
+    try {
+      const r = preview
+        ? await fetch(`/api/p/${plannerToken}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: d.date, guess: '', revealed, steps, step: { act, stop } }) })
+        : await fetch(`/api/s/${token}/step`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: d.date, act, stop }) });
+      if (!r.ok) return { error: 'That didn’t go through. Try again?' };
+      const j = await r.json(); setV(j.view);
+      if (preview) { setSteps(j.steps); cheer(); return null; }
+      if (!j.ok) return { error: j.reason === 'too-early' ? 'A little early. This opens an hour before you start.' : 'That didn’t go through. Try again?' };
+      cheer(); return null;
+    } catch {
+      // No signal. The page already holds this one step, sealed: open it here and send the tap later.
+      const a = preview ? null : unseal(d.step?.ahead);
+      if (a?.act !== act) return { error: 'No signal. Try again when you have a bar or two.' };
+      unsent.current.push({ date: d.date, act, stop });
+      setV((x) => ({ ...x, dates: x.dates.map((y) => (y.date !== d.date ? y : act === 'here'
+        ? { ...y, stops: y.stops.map((s, i) => (i === stop ? { ...s, whatToDo: a.whatToDo } : s)), step: { ...y.step, here: true, ahead: null } }
+        : { ...y, stops: [...y.stops, { ...a.stop, whatToDo: null }], step: { ...y.step, i: stop + 1, here: false, last: stop + 2 === y.step.total, hereFrom: null, nearby: null, ahead: null } })) }));
+      cheer(); return null;
+    }
   }
 
   // Every guess gets an answer shown right under the clue, plus Mallow's reaction.
@@ -91,7 +138,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
     if (!r.ok) return { kind: 'err', text: 'Hmm, that didn’t go through. Try again?' };
     const j = await r.json(); setV(j.view);
     if (j.ok && j.early) { const placeAt = j.view.dates.find((x) => x.date === which)?.placeAt; react('wow', `Code cracked! +${j.points} points.`, 3200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: `Cracked! +${j.points} points. The place stays secret until ${placeAt ? when(placeAt, j.view.timezone) : 'the day'}.` }; }
-    if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: which === 'opener' ? 'You’re in!' : 'Correct! Scroll down: here’s where you’re going.' }; }
+    if (j.ok) { react(which === 'opener' ? 'cheer' : Math.random() < 0.5 ? 'love' : 'cheer', which === 'opener' ? 'You’re in! Your first letter is waiting.' : CHEERS[Math.floor(Math.random() * CHEERS.length)], 2200); setBurst((b) => b + 1); return { kind: 'ok', clear: true, text: which === 'opener' ? 'You’re in!' : 'Correct! Scroll down: here’s your first stop.' }; }
     if (j.reason === 'slow-down') { react('oops', 'Whoa, lots of guesses.'); return { kind: 'err', text: 'Lots of guesses! Take a breath and try again in a few minutes.' }; }
     if (j.reason === 'not-open') return { kind: 'err', text: 'Not open yet. Check the times above.' };
     react('oops', OOPS[Math.floor(Math.random() * OOPS.length)]); setShake(which); setTimeout(() => setShake(''), 450);
@@ -162,8 +209,9 @@ export default function SeasonClient({ token, initial, preview = false, backHref
             <DateCard d={d} n={words(v)} now={now} tz={v.timezone} shake={shake === d.date} isNext={next?.date === d.date}
               onGuess={(w) => guess(d.date, w)}
               onReveal={preview && plannerToken ? () => previewTry(d.date, '', true) : null}
-              onStuck={preview ? null : async () => { const j = await call('unlock', { which: d.date, stuck: true }); if (j?.ok) react('love', 'No shame. Here’s where you’re going!', 2600); else if (j) react('oops', 'Not yet: the last clue comes first.'); }}
+              onStuck={preview ? null : async () => { const j = await call('unlock', { which: d.date, stuck: true }); if (j?.ok) react('love', 'No shame. Here’s your first stop!', 2600); else if (j) react('oops', 'Not yet: the last clue comes first.'); }}
               onHint={async () => { if (preview) { setV((x) => ({ ...x, dates: x.dates.map((y) => y.date === d.date ? { ...y, hint: y.hint ?? y.previewHint ?? 'Hints stay hidden while you’re being surprised too.' } : y) })); return; } const j = await call('hint', { date: d.date }); if (j?.ok) react('think', 'Fine, fine. A little nudge.', 2400); }}
+              onStep={preview && !plannerToken ? null : (act, stop) => step(d, act, stop)}
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
               onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }}
               onProof={async (i, file) => { react('think', 'Ooh, let me see...', 4000); const m = await mem.add(file, { date: d.date, challenge: i }); if (m) { react('wow', 'Proof accepted! Points!', 2200); setBurst((b) => b + 1); const r = await fetch(`/api/s/${token}`); if (r.ok) setV(await r.json()); } else react('oops', 'That upload didn’t go through.'); }}
@@ -207,6 +255,9 @@ export default function SeasonClient({ token, initial, preview = false, backHref
   );
 }
 
+function unseal(x) {
+  try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(x), (c) => c.charCodeAt(0)))); } catch { return null; }
+}
 const LADDER_NAMES = { cipher: 'coded message', cryptic: 'riddle', easy: 'easy clue' };
 const weekday = (iso) => new Date(`${iso}T12:00`).toLocaleDateString('en-US', { weekday: 'long' });
 // Times shown in the season's own time zone, so "7am" means 7am where the date happens.
@@ -270,12 +321,12 @@ function Stuck({ d, tz, onStuck }) {
       {d.canGiveUp && onStuck && (sure
         ? <span className="row" style={{ gap: 10 }}>No points for this one. <button type="button" className="btn small" onClick={onStuck}>Yes, show us</button><button type="button" className="linkish small" onClick={() => setSure(false)}>Keep trying</button></span>
         : <button type="button" className="linkish small" onClick={() => setSure(true)}>We’re stuck. Just tell us where we’re going</button>)}
-      <p className="muted" style={{ margin: '4px 0 0' }}>Still stuck by {when(d.autoAt, tz)}? The place opens on its own, in time to leave.</p>
+      <p className="muted" style={{ margin: '4px 0 0' }}>Still stuck by {when(d.autoAt, tz)}? Your first stop opens on its own, in time to leave.</p>
     </div>
   );
 }
 
-function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, preview, playUrl, onVerdict, names, players, me, onGuessOff }) {
+function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, preview, playUrl, onVerdict, names, players, me, onGuessOff, onStep }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
@@ -329,26 +380,20 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
             <VerdictChips value={d.verdict} onPick={onVerdict} />
           </div>
         )}
-        <div className="stack">{d.stops.map((s, i) => (
-          <div className="stop" key={i}>
-            <strong>{t12(s.arrive)} · {s.name}</strong>
-            <div className="small muted">{s.address}{s.mapsUrl && <> · <a href={s.mapsUrl} target="_blank" rel="noreferrer">Directions</a></>}</div>
-            <div className="small">{s.whatToDo}{s.optionalSpend && <em className="muted"> Buying something here is up to you.</em>}</div>
-          </div>
-        ))}</div>
+        <Stops d={d} now={now} tz={tz} onStep={onStep} />
         {(d.challenges.length > 0 || d.guessOffs?.length > 0) && <details className="extras">
           <summary><span><strong>Challenges and games</strong><span className="small muted"> · {d.challenges.filter((c) => c.done).length} of {d.challenges.length} done{d.guessOffs?.length ? ` · ${d.guessOffs.length} guess-off${d.guessOffs.length > 1 ? 's' : ''}` : ''}</span></span><span className="pill">+{d.challenges.reduce((a, c) => a + (c.done ? 0 : c.points), 0)} pts left</span></summary>
           <div className="stack" style={{ marginTop: 12 }}>
         {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
-          <div className="stack">{d.challenges.map((c, i) => (
+          <div className="stack">{d.challenges.map((c) => (
             c.capture ? (
-              <div className={`check capture${c.bonus ? ' bonus' : ''}`} key={i}>
+              <div className={`check capture${c.bonus ? ' bonus' : ''}`} key={c.index}>
                 <span>{c.bonus && <span className="pill bonus-pill">Bonus spot</span>} {c.text} <span className="pill">{c.points} pts</span>
                   {c.bonus?.mapsUrl && <> <a className="small" href={c.bonus.mapsUrl} target="_blank" rel="noreferrer">Map</a></>}</span>
                 {c.done ? <span className="pill ok">Proof in</span>
-                  : canProof && <PickFile accept={c.capture === 'video' ? 'video/*' : 'image/*'} onFile={(f) => onProof(i, f)} disabled={proofBusy}>{proofBusy ? 'Uploading…' : c.capture === 'video' ? 'Add the video' : 'Add the photo'}</PickFile>}
+                  : canProof && <PickFile accept={c.capture === 'video' ? 'video/*' : 'image/*'} onFile={(f) => onProof(c.index, f)} disabled={proofBusy}>{proofBusy ? 'Uploading…' : c.capture === 'video' ? 'Add the video' : 'Add the photo'}</PickFile>}
               </div>
-            ) : <label className="check" key={i}><input type="checkbox" checked={c.done} onChange={() => onChallenge(i)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
+            ) : <label className="check" key={c.index}><input type="checkbox" checked={c.done} onChange={() => onChallenge(c.index)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
           ))}</div></div>}
         {d.guessOffs?.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Guess-offs · closest wins</p>
           <div className="stack">{d.guessOffs.map((g) => <GuessOff key={g.id} g={g} players={players} me={me} preview={preview} playUrl={playUrl}
