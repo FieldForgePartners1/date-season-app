@@ -1,11 +1,10 @@
 // Runs every 15 minutes (web/vercel.json). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // Only seasons with at least one subscribed device are read.
-import * as webpushModule from 'web-push';
-const webpush = webpushModule.default ?? webpushModule;
 import { store } from '../../../../lib/store.js';
 import { reminderDates } from '../../../../lib/seasons.js';
 import { deliver, deliverTo, plannerReminders } from '../../../../lib/reminders.js';
 import { refreshWeather, weatherNotes } from '../../../../lib/weather.js';
+import { pushSender } from '../../../../lib/push.js';
 import { json } from '../../../../lib/http.js';
 import { deliverMeetReminders } from '../../../../lib/meet.js';
 import { sendMail, mailConfigured } from '../../../../lib/mail.js';
@@ -19,10 +18,8 @@ export async function GET(req) {
   const origin = (process.env.SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
   // "Pick a spot for us": the one how-did-it-go email, for people who asked for it.
   const meets = mailConfigured() ? await deliverMeetReminders({ send: sendMail, origin }).catch((e) => ({ error: e.message })) : { off: true };
-  const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT: subject = 'mailto:reminders@example.invalid' } = process.env;
-  if (!pub || !priv) return json({ error: 'Push keys are not set.', meets }, 503);
-  webpush.setVapidDetails(subject, pub, priv);
-  const send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 6 * 3600, urgency: 'normal' });
+  const send = pushSender();
+  if (!send) return json({ error: 'Push keys are not set.', meets }, 503);
 
   const now = new Date();
   const report = { seasons: 0, sent: 0, dropped: 0, errors: 0 };

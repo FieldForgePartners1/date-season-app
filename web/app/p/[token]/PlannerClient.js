@@ -12,6 +12,7 @@ import ChecksPanel from '../../../components/ChecksPanel';
 import AboutUs from '../../../components/AboutUs';
 import AskMallow, { useHold } from '../../../components/AskMallow';
 import { Feedback } from '../../../components/Memories';
+import AddToCalendar from '../../../components/AddToCalendar';
 import Nudges from '../../../components/Nudges';
 import EmailLink from '../../../components/EmailLink';
 import PlanningProgress from '../../../components/PlanningProgress';
@@ -277,8 +278,8 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               <h2>This one’s your idea</h2>
               <p style={{ margin: 0 }}>{them} gets no link, no clues and no messages. Book what needs booking, then tell them when to be ready.</p>
               <p className="small muted" style={{ margin: 0 }}>The calendar entries say “Our {n.one}” and list your stops, so skip this if they can see your calendar.</p>
-              <div className="row"><a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a></div>
-              <Nudges token={token} pushKey={pushKey} who="planner" />
+              <AddToCalendar items={[{ token, label: 'My calendar' }]} dates={passed.map((d) => d.date)} />
+              <Nudges token={token} pushKey={pushKey} who="planner" left={v.remindersLeft} />
               <p className="small" style={{ margin: 0 }}>Rather they had clues to solve? <button type="button" className="linkish" onClick={() => setKeep(false)}>{onPhone ? 'Turn the clues on' : 'Get a link to send them'}</button></p>
             </div>
           ) : v.status === 'live' ? (
@@ -298,11 +299,9 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
               {(copied || copyFailed) && <p className="small" role="status">{copied ? onPhone ? 'Copied. Paste it into your phone’s browser.' : 'Copied. Paste it into a message to them.' : 'Your browser blocked copying. Press and hold the link to copy it.'}</p>}
               </>}
               <p className="small muted" style={{ margin: 0 }}>Add to calendars. {onPhone ? 'The family one' : 'Theirs'} just says “somewhere secret”.</p>
-              <div className="row">
-                <a suppressHydrationWarning className="btn ghost small" href={webcal(v.coupleToken)}>📅 {v.surprised ? 'Our calendar' : onPhone ? 'Family calendar' : 'Their calendar'}</a>
-                {!v.surprised && <a suppressHydrationWarning className="btn ghost small" href={webcal(token)}>📅 My calendar</a>}
-              </div>
-              <Nudges token={token} pushKey={pushKey} who="planner" />
+              <AddToCalendar dates={passed.map((d) => d.date)} items={[{ token: v.coupleToken, label: v.surprised ? 'Our calendar' : onPhone ? 'Family calendar' : 'Their calendar' },
+                ...(v.surprised ? [] : [{ token, label: 'My calendar' }])]} />
+              <Nudges token={token} pushKey={pushKey} who="planner" left={v.remindersLeft} />
               {v.canKeep && <p className="small" style={{ margin: 0 }}>{onPhone ? 'Rather skip the clues?' : 'Not sent it?'} <button type="button" className="linkish" onClick={() => setConfirming('keep')}>Keep it to myself instead</button></p>}
             </div>
           ) : (<>
@@ -391,5 +390,3 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
     </main>
   );
 }
-
-const webcal = (t) => (typeof window === 'undefined' ? `/cal/${t}.ics` : `webcal://${window.location.host}/cal/${t}.ics`);

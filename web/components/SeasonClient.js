@@ -11,6 +11,7 @@ import { RememberMe } from './Remember';
 import EmailLink from './EmailLink';
 import Brand from './Brand';
 import useCopy from './useCopy';
+import AddToCalendar from './AddToCalendar';
 import GuessOff from './GuessOff';
 import ToastMeter from './ToastMeter';
 import { GiftWrapped, GiftNote, GiftNoteFolded } from './Gift';
@@ -166,12 +167,12 @@ export default function SeasonClient({ token, initial, preview = false, backHref
               onThink={() => mood === 'idle' && react('think', 'Ooh, what could it be...', 2600)}
               onChallenge={async (i) => { const j = await call('challenge', { date: d.date, index: i }); if (j?.ok) react('cheer', 'Points!', 1200); }}
               onProof={async (i, file) => { react('think', 'Ooh, let me see...', 4000); const m = await mem.add(file, { date: d.date, challenge: i }); if (m) { react('wow', 'Proof accepted! Points!', 2200); setBurst((b) => b + 1); const r = await fetch(`/api/s/${token}`); if (r.ok) setV(await r.json()); } else react('oops', 'That upload didn’t go through.'); }}
-              proofBusy={!!mem.busy} canProof={!preview && !!token} names={v.names} players={v.players} me={v.me}
-              onGuessOff={async (id, payload) => { const j = await call('guessoff', { date: d.date, id, ...payload }); if (!j) return false; if (!j.ok) { react('oops', j.error ?? 'Hmm, try again.'); return false; }
+              proofBusy={!!mem.busy} canProof={!preview && !!token} preview={preview} playUrl={shareUrl} names={v.names} players={v.players} me={v.me}
+              onGuessOff={async (id, payload) => { const j = await call('guessoff', { date: d.date, id, ...payload }); if (!j) return 'That didn’t save. Check your connection and try again.'; if (!j.ok) return j.error ?? 'That didn’t save. Try again.';
                 const g = j.view.dates.find((x) => x.date === d.date)?.guessOffs?.find((x) => x.id === id);
                 const nm = (k) => j.view.players?.find((p) => p.id === k)?.name || 'Someone';
                 if (g?.winners) { react('wow', g.winners.length > 1 ? 'A tie! Points all round.' : `${nm(g.winners[0])} takes it!`, 2600); setBurst((b) => b + 1); }
-                else react('think', j.view.group ? 'Locked in. Waiting on the others!' : v.vibe === 'friends' ? 'Locked in. Your turn!' : 'Locked in. Your turn, other half!', 2000); return true; }}
+                else react('think', j.view.group ? 'Locked in. Waiting on the others!' : v.vibe === 'friends' ? 'Locked in. Your turn!' : 'Locked in. Your turn, other half!', 2000); return null; }}
               onVerdict={async (verdict) => { const j = await call('verdict', { date: d.date, verdict }); if (j?.ok) react(verdict === 'more' ? 'love' : 'think', verdict === 'more' ? 'Noted! More of that coming up.' : 'Got it. I’ll steer away from that.', 2400); }} />
             {/* Right after the date they came for, never in front of it. */}
             {i === 0 && !preview && token && <>
@@ -199,7 +200,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           {!preview && token && <Memories mem={mem} dates={v.dates.filter((d) => d.unlocked)} n={words(v)} theme={v.themeId} minors={v.minors} />}
           {!preview && token && v.dates.some((d) => d.solved) && <Feedback url={`/api/s/${token}/feedback`} who={v.onePhone ? "your family" : v.group ? "the crew" : "you two"} minors={v.minors} />}
           {!preview && token && <CoupleAsk token={token} open={asking} onOpen={() => setAsking(true)} onClose={() => setAsking(false)} onMood={(m) => react(m, m === 'love' ? 'Thank you! The team will see that.' : m === 'think' ? 'Hmm, let me think…' : '', 2000)} />}
-          {!preview && token && <p className="small muted" style={{ textAlign: 'center' }}><a suppressHydrationWarning href={typeof window === 'undefined' ? `/cal/${token}.ics` : `webcal://${window.location.host}/cal/${token}.ics`}>📅 Add to my calendar</a></p>}
+          {!preview && token && <AddToCalendar items={[{ token, label: 'Add to my calendar' }]} dates={v.dates.map((d) => d.date)} />}
         </div>
       )}
     </main>
@@ -274,7 +275,7 @@ function Stuck({ d, tz, onStuck }) {
   );
 }
 
-function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, onVerdict, names, players, me, onGuessOff }) {
+function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, preview, playUrl, onVerdict, names, players, me, onGuessOff }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
     <section className={`card stack envelope date ${isNext ? 'next' : ''} ${!isNext && !d.unlocked ? 'later' : ''} ${d.unlocked ? 'reveal' : 'locked'} ${shake ? 'shake' : ''}`} aria-label={fmtDate(d.date)}>
@@ -350,7 +351,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
             ) : <label className="check" key={i}><input type="checkbox" checked={c.done} onChange={() => onChallenge(i)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
           ))}</div></div>}
         {d.guessOffs?.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Guess-offs · closest wins</p>
-          <div className="stack">{d.guessOffs.map((g) => <GuessOff key={g.id} g={g} players={players} me={me}
+          <div className="stack">{d.guessOffs.map((g) => <GuessOff key={g.id} g={g} players={players} me={me} preview={preview} playUrl={playUrl}
             onGuess={(who, value) => onGuessOff(g.id, { who, value })} onSettle={(value) => onGuessOff(g.id, { settle: true, value })}
             onClose={me != null ? () => onGuessOff(g.id, { close: true }) : null} />)}</div></div>}
           </div>
