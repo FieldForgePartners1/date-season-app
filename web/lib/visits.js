@@ -7,7 +7,7 @@ import { store } from './store.js';
 export const ROUTES = {
   top: 'Header: Plan a date', hero: 'Hero: Plan a date', 'hero-spot': 'Hero: pick a spot', sample: 'Sample clue: Plan our date',
   'card-first': 'Card: first date', 'card-surprise': 'Card: surprise someone', 'card-night': 'Card: date night', 'card-friends': 'Card: friends',
-  gift: 'Gift link', how: 'How it works: Plan a date', legend: 'Legend: read the story', closer: 'Bottom: Plan a date',
+  gift: 'Gift link', how: 'How it works: Plan a date', 'how-page': 'How it works: see every step', legend: 'Legend: read the story', closer: 'Bottom: Plan a date',
 };
 // planned: finished the signup. spot: made a "Pick a spot for us" link.
 export const EVENTS = ['view', ...Object.keys(ROUTES), 'planned', 'spot'];

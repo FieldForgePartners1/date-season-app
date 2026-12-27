@@ -1,7 +1,7 @@
 import LegendTeaser from '../components/LegendTeaser';
 import Link from 'next/link';
 import Mascot from '../components/Mascot';
-import Brand from '../components/Brand';
+import SiteHeader from '../components/SiteHeader';
 import Reasons from '../components/Reasons';
 import TextThreads from '../components/TextThreads';
 import VisitCounter from '../components/Visit';
@@ -50,16 +50,12 @@ export default async function Home({ searchParams }) {
   const quotes = [{ quote: 'This was the best date I’ve ever had.', who: 'H.', where: 'on the hand-planned Christmas date hunt that started Mallow', theme: 'The best date' }, ...TESTIMONIALS, ...(await approvedQuotes())];
   return (
     <main className="wrap wide" id="main">
-      <header className="topbar">
-        <Brand />
-        <div className="topbar-right">
-          <Link className="signin-link legend-link" href="/the-legend">The Legend of Mallow</Link>
-          {!deleted && <WelcomeBack />}
-          {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
-          <Link className="btn small ghost top-cta" href="/start?dates=1" data-track="top">Plan a date</Link>
-          <span className="pill pilot-pill">Private pilot</span>
-        </div>
-      </header>
+      <SiteHeader>
+        {!deleted && <WelcomeBack />}
+        {!deleted && (user ? <a className="signin-link" href="/me">My dates</a> : <a className="signin-link" href="/login">Sign in</a>)}
+        <Link className="btn small ghost top-cta" href="/start?dates=1" data-track="top">Plan a date</Link>
+        <span className="pill pilot-pill">Private pilot</span>
+      </SiteHeader>
       {deleted && <p className="note small" role="status" style={{ marginTop: -24, marginBottom: 24 }}>Your dates are deleted.</p>}
 
       <section className="hero-dates">
@@ -96,7 +92,7 @@ export default async function Home({ searchParams }) {
         </ol>
         <div className="how-cta">
           <Link className="btn" href="/start?dates=1" data-track="how">Plan a date <span className="arrow" aria-hidden="true">→</span></Link>
-          <span className="small muted">Free during the pilot · No card required · <Link href="/pricing">Prices after the pilot</Link></span>
+          <span className="small muted">Free during the pilot · No card required · <Link href="/how-it-works" data-track="how-page">See every step, and try a clue</Link></span>
         </div>
       </section>
 

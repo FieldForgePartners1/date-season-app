@@ -1,4 +1,4 @@
-import Brand from '../../components/Brand';
+import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import { CONTACT_EMAIL } from '../../lib/site.js';
 
@@ -8,7 +8,7 @@ export const metadata = { title: 'Privacy · Mallow', description: 'What Mallow 
 export default function Privacy() {
   return (
     <main className="wrap narrow stack prose" id="main">
-      <header className="topbar"><Brand /></header>
+      <SiteHeader />
       <h1>Privacy</h1>
       <p className="muted">Mallow is a small private pilot. This page says what we collect, what it’s for, and who else touches it. Last updated December 2026.</p>
 

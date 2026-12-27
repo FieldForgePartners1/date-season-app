@@ -2,7 +2,7 @@
 // It must never sell a feature that doesn't exist yet: the Memory Jar section keeps what works today apart from what is
 // "coming later", so move something across only when the app really does it.
 import Link from 'next/link';
-import Brand from '../../components/Brand';
+import SiteHeader from '../../components/SiteHeader';
 import SiteFooter from '../../components/SiteFooter';
 import Embers from './Embers';
 import HelloMallow from './HelloMallow';
@@ -73,13 +73,7 @@ export default function TheLegend() {
   return (
     <main className="lg" id="main">
       <div className="lg-in">
-        <header className="topbar">
-          <Brand />
-          <nav className="topbar-right" aria-label="Main">
-            <Link className="signin-link legend-link lg-here" href="/the-legend" aria-current="page">The Legend of Mallow</Link>
-            <Link className="btn small ghost top-cta" href="/start">Plan an adventure</Link>
-          </nav>
-        </header>
+        <SiteHeader here="/the-legend"><Link className="btn small ghost top-cta" href="/start">Plan an adventure</Link></SiteHeader>
       </div>
 
       <section className="lg-hero" aria-labelledby="lg-title">

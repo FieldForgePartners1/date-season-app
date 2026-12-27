@@ -7,7 +7,7 @@ export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || `toast@${FIRST_HOST}`;
 // Once SITE_URL is a new address, public pages on the first address forward to it. Private links, sign-in,
 // calendars and the API are deliberately left out: they keep working where they were opened, because saved
 // progress, reminders and calendar subscriptions belong to the address they were made on.
-const PUBLIC_PAGES = ['/', '/start', '/meet', '/pricing', '/privacy', '/terms', '/the-legend'];
+const PUBLIC_PAGES = ['/', '/start', '/how-it-works', '/meet', '/pricing', '/privacy', '/terms', '/the-legend'];
 export function moveRedirects(siteUrl = SITE_URL) {
   if (new URL(siteUrl).hostname === FIRST_HOST) return [];
   return PUBLIC_PAGES.map((source) => ({
