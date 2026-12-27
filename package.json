@@ -11,6 +11,6 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
-    "test": "ENGINE_CACHE_DIR=$(mktemp -d) node --test engine/test/engine.test.js web/test/seasons.test.js web/test/fix.test.js web/test/meet.test.js web/test/visits.test.js web/test/draft.test.js web/test/learn.test.js web/test/launch.test.js web/test/backup.test.js"
+    "test": "ENGINE_CACHE_DIR=$(mktemp -d) node --test engine/test/engine.test.js web/test/seasons.test.js web/test/fix.test.js web/test/meet.test.js web/test/visits.test.js web/test/draft.test.js web/test/learn.test.js web/test/launch.test.js web/test/backup.test.js web/test/steps.test.js"
   }
 }

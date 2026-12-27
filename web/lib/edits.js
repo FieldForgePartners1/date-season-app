@@ -2,6 +2,7 @@
 // same validator that checked the first plan (opening hours, travel between stops, sunset, show times,
 // no answer or venue named in the clue). A change that breaks a date that was passing is refused with the
 // reason, and nothing is saved. Dates whose clue has opened on a shared season are locked.
+import { ANY_STOP } from './steps.js';
 import { endsTooLate, hasMinors } from '@date-season/engine/family';
 import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
 import { SYSTEM } from '@date-season/engine/prompt';
@@ -212,10 +213,10 @@ export async function applyEdit(season, edit, { complete = null, now = new Date(
       if (!d.stops[i] || !c) return fail('That place is not one of the checked options for this stop.');
       const old = candidate(win, i, d.stops[i].venueId);
       d.stops[i].venueId = c.key;
-      d.stops[i].whatToDo = `Next stop: ${c.name}. Make it yours.`;
+      d.stops[i].whatToDo = ANY_STOP;
       if (complete) {
         try {
-          const j = await askJson(complete, next, win, d, `The planner swapped stop ${i + 1} from "${old?.name}" to "${c.name}". Write a new "whatToDo" for that stop only (2-3 sentences, theme voice, follow every rule), and return the date's bookingTasks with any task about "${old?.name}" rewritten for "${c.name}" (keep the others as they are; an empty list if none). Return {"whatToDo": string, "bookingTasks": [string]}.`);
+          const j = await askJson(complete, next, win, d, `The planner swapped stop ${i + 1} from "${old?.name}" to "${c.name}". Write a new "whatToDo" for that stop only (exactly one thing to do there, one or two short sentences, theme voice, follow every rule), and return the date's bookingTasks with any task about "${old?.name}" rewritten for "${c.name}" (keep the others as they are; an empty list if none). Return {"whatToDo": string, "bookingTasks": [string]}.`);
           if (j.whatToDo) d.stops[i].whatToDo = clipText(j.whatToDo);
           if (Array.isArray(j.bookingTasks)) d.bookingTasks = j.bookingTasks.map((t) => clipText(t, 300)).filter(Boolean).slice(0, 6);
         } catch { /* keep the plain note */ }

@@ -1,6 +1,6 @@
 'use client';
 // "Nudge us" — push reminders on this device. States: checking, unsupported, needs-home-screen (iPhone),
-// blocked, off, on. Reminders never name the place, the clue or the answer.
+// blocked, off, on. Reminders never give away a clue, an answer or a stop they haven't opened.
 import { useEffect, useState } from 'react';
 
 const b64ToBytes = (s) => {
@@ -11,9 +11,9 @@ const b64ToBytes = (s) => {
 
 const COPY = {
   couple: {
-    on: 'Nudges are on for this phone: the evening before each date (with what to wear, when it matters), and when its clue opens.',
+    on: 'Nudges are on for this phone: the evening before each date (with what to wear, when it matters), when its clue opens, and at each stop, with the one thing to do there.',
     title: 'Want a nudge?',
-    body: "We'll tap you the evening before each date, and again when each clue arrives. Never the place or the answer.",
+    body: "We'll tap you the evening before each date, when each clue arrives, and at each stop with the one thing to do there. Never the answer, or a stop you haven’t opened.",
     button: 'Nudge this phone',
   },
   planner: {

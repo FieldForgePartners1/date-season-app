@@ -34,7 +34,8 @@ export async function GET(req) {
       await refreshWeather(s, { now }); // cached for 3 hours; keeps the eve note and weather warnings current
       const r = await deliver(s, reminderDates(s, now), { send, now, url: `${origin}/s/${s.coupleToken}` });
       const pr = await deliverTo(s, 'plannerSubs', plannerReminders(s, weatherNotes(s, now), now), { send, now, url: `${origin}/p/${s.plannerToken}` });
-      if (r.due || pr.due) await store.put(s);
+      // Saved onto a fresh copy: on a date they may have tapped to the next stop while these were going out.
+      if (r.due || pr.due) { const cur = await store.get(id); if (cur) await store.put({ ...cur, push: s.push }); }
       report.sent += r.sent + pr.sent; report.dropped += r.dropped + pr.dropped;
     } catch (e) { report.errors++; console.error('reminders', id, e?.message); }
   }
