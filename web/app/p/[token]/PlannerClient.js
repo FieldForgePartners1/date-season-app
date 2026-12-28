@@ -19,6 +19,7 @@ import PlanningProgress from '../../../components/PlanningProgress';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import useCopy from '../../../components/useCopy';
 import { ANSWERS, readAnswers, nextDateHref } from '../../../lib/draft';
+import TryThemes from '../../../components/TryThemes';
 import { RememberMe, forget } from '../../../components/Remember';
 import VerdictChips from '../../../components/VerdictChips';
 
@@ -269,6 +270,7 @@ export default function PlannerClient({ token, initial, theme, devDraft, pushKey
             <div className="card stack" style={{ marginBottom: 20 }}>
               <h2 style={{ margin: 0 }}>Ready for another?</h2>
               <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.profile.label, !!v.profile.family, { kind: 'planner', token })}>Plan our next {n.one} <span className="arrow" aria-hidden="true">→</span></a>
+              <TryThemes themes={v.themesToTry} town={v.profile.label} family={!!v.profile.family} from={{ kind: 'planner', token }} />
             </div>
             <div style={{ marginBottom: 20 }}><Feedback url={`/api/p/${token}/feedback`} /></div>
           </>}

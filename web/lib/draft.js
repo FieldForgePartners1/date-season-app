@@ -25,4 +25,4 @@ export function readAnswers(raw, token, now = Date.now()) {
 }
 
 // from: { kind, token } of the plan being left, so signup can offer the same people.
-export const nextDateHref = (town, family = false, from = null) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}${family ? '&for=family' : ''}${from ? againHash(from.kind, from.token) : ''}`;
+export const nextDateHref = (town, family = false, from = null, theme = null) => `/start?dates=1${town ? `&area=${encodeURIComponent(town)}` : ''}${family ? '&for=family' : ''}${theme ? `&theme=${theme}` : ''}${from ? againHash(from.kind, from.token) : ''}`;

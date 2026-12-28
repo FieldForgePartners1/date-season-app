@@ -71,3 +71,14 @@ export const LINES = {
   W: ['What a lovely day to be puzzled.', 'Wait for it.', 'Whisper it when you know.'], X: ['X marks nothing here, sorry.', 'Xylophones have nothing to do with this.', 'X is a very hard letter to begin with.'],
   Y: ['You are doing better than you think.', 'Yes, this is the whole message.', 'Your answer is hiding in plain sight.'], Z: ['Zero hints from me.', 'Zip. That is my mouth closing.', 'Zoom out a little.'],
 };
+
+// Themed codes (THEME_CODES in cipher.js). First Snow: the letter in brackets is covered, and only that letter fits.
+export const SNOWED = {
+  A: ['SNOWFL[A]KE', 'BL[A]NKET'], B: ['TO[B]OGGAN', 'ICE[B]ERG'], C: ['I[C]ICLE', '[C]HIMNEY'], D: ['SLED[D]ING', 'HOLI[D]AY'], E: ['SW[E]ATER', 'MITT[E]NS'],
+  F: ['EARMUF[F]S', 'SNOW[F]LAKE'], G: ['I[G]LOO', 'SLEI[G]H'], H: ['C[H]IMNEY', 'S[H]OVEL'], I: ['M[I]TTENS', 'PENGU[I]N'], J: ['PA[J]AMAS', '[J]ANUARY'],
+  K: ['SNOWFLA[K]E', 'BLAN[K]ET'], L: ['B[L]ANKET', 'IG[L]OO'], M: ['SNOW[M]AN', 'CHI[M]NEY'], N: ['S[N]OWFLAKE', 'MITTE[N]S'], O: ['SN[O]WMAN', 'SH[O]VEL'],
+  P: ['SLI[P]PERS', '[P]ENGUIN'], Q: ['S[Q]UIRREL', '[Q]UIET SNOW'], R: ['SQUIR[R]EL', 'REINDEE[R]'], S: ['[S]NOWMAN', '[S]NOWFLAKE'], T: ['MIT[T]ENS', 'ICE SKA[T]ES'],
+  U: ['EARM[U]FFS', 'PENG[U]IN'], V: ['SHO[V]EL', '[V]ELVET'], W: ['SNO[W]MAN', 'S[W]EATER'], X: ['E[X]CITED', 'E[X]TRA WARM'], Y: ['HOLIDA[Y]', 'CHIMNE[Y]'], Z: ['BLI[Z]ZARD', 'FREE[Z]ING'],
+};
+// Masquerade: words that an extra letter slips into.
+export const GUESTS = ['PARADE', 'FEATHER', 'TRUMPET', 'COSTUME', 'VELVET', 'RIBBON', 'JUGGLER', 'LANTERN', 'CURTAIN', 'CARNIVAL', 'SEQUIN', 'DISGUISE', 'BALCONY', 'FANFARE'];

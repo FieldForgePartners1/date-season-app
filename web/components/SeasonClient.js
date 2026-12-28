@@ -21,6 +21,7 @@ import { rankFor, RANKS } from '../lib/ranks';
 import { when, releases, nextRelease, STAGE_NAMES, t12 } from '../lib/scheduleText';
 import { words } from '../lib/labels';
 import { nextDateHref } from '../lib/draft';
+import TryThemes from './TryThemes';
 import VerdictChips from './VerdictChips';
 
 const fmtDate = (d) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -232,6 +233,7 @@ export default function SeasonClient({ token, initial, preview = false, backHref
           {!preview && allBehind(v) && <section className="card stack" aria-labelledby="nx-h">
             <h2 id="nx-h" style={{ margin: 0 }}>Ready for another?</h2>
             <a className="btn" style={{ alignSelf: 'flex-start' }} href={nextDateHref(v.town, v.family, { kind: 'couple', token })}>Plan our next {words(v).one} <span className="arrow" aria-hidden="true">→</span></a>
+            <TryThemes themes={v.themesToTry} town={v.town} family={v.family} from={{ kind: 'couple', token }} />
           </section>}
           <section className="card" aria-label="Your points"><ToastMeter points={v.points} max={v.maxPoints} breakdown={v.breakdown} n={words(v)} /></section>
           {v.opened && v.favors && <FavorShop f={v.favors} names={v.names} act={async (payload, cheer) => {
@@ -333,6 +335,12 @@ function Stuck({ d, tz, onStuck }) {
   );
 }
 
+// The theme's own fact: arrives with the first clue, and stays.
+function Drop({ x }) {
+  if (!x) return null;
+  return <div className="drop"><p className="eyebrow">{x.title}</p><p>{x.text} <a className="small" href={x.source.url} target="_blank" rel="noreferrer">Source</a></p></div>;
+}
+
 function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onReveal, onHint, onStuck, onChallenge, onThink, onProof, proofBusy, canProof, preview, playUrl, onVerdict, names, players, me, onGuessOff, onStep }) {
   const wait = !d.open ? countdown(d.sequence && d.times ? d.times.cipher : d.opensAt, now) : null;
   return (
@@ -378,6 +386,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
         <Stuck d={d} tz={tz} onStuck={onStuck} /></>
           : <p className="note" style={{ margin: 0 }}>Talk it over for now. The answer box opens with the last clue: <strong>{when(d.times.easy, tz)}</strong>.</p>}
       </>}
+      {!d.unlocked && <Drop x={d.drop} />}
       {!d.open && isNext && <p className="note">Keep {t12(d.start)} to {t12(d.end)} free. {releases(d).filter((r) => r.key !== 'place').map((r) => `${r.label}: ${when(r.at, tz)}`).join(' · ')}.</p>}
 
       {d.unlocked && <>
@@ -388,11 +397,12 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
           </div>
         )}
         <Stops d={d} now={now} tz={tz} onStep={onStep} />
+        <Drop x={d.drop} />
         {(d.challenges.length > 0 || d.guessOffs?.length > 0) && <details className="extras">
           <summary><span><strong>Challenges and games</strong><span className="small muted"> · {d.challenges.filter((c) => c.done).length} of {d.challenges.length} done{d.guessOffs?.length ? ` · ${d.guessOffs.length} guess-off${d.guessOffs.length > 1 ? 's' : ''}` : ''}</span></span><span className="pill">+{d.challenges.reduce((a, c) => a + (c.done ? 0 : c.points), 0)} pts left</span></summary>
           <div className="stack" style={{ marginTop: 12 }}>
         {d.challenges.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Challenges</p>
-          <div className="stack">{d.challenges.map((c) => (
+          <div className="stack">{[...d.challenges].sort((a, b) => !!b.game - !!a.game).map((c) => (
             c.capture ? (
               <div className={`check capture${c.bonus ? ' bonus' : ''}`} key={c.index}>
                 <span>{c.bonus && <span className="pill bonus-pill">Bonus spot</span>} {c.text} <span className="pill">{c.points} pts</span>
@@ -400,7 +410,7 @@ function DateCard({ d, n = words(null), now, tz, shake, isNext, onGuess, onRevea
                 {c.done ? <span className="pill ok">Proof in</span>
                   : canProof && <PickFile accept={c.capture === 'video' ? 'video/*' : 'image/*'} onFile={(f) => onProof(c.index, f)} disabled={proofBusy}>{proofBusy ? 'Uploading…' : c.capture === 'video' ? 'Add the video' : 'Add the photo'}</PickFile>}
               </div>
-            ) : <label className="check" key={c.index}><input type="checkbox" checked={c.done} onChange={() => onChallenge(c.index)} /><span>{c.text} <span className="pill">{c.points} pts</span></span></label>
+            ) : <label className="check" key={c.index}><input type="checkbox" checked={c.done} onChange={() => onChallenge(c.index)} /><span>{c.game && <><span className="pill bonus-pill">All day: {c.game}</span> </>}{c.text} <span className="pill">{c.points} pts</span></span></label>
           ))}</div></div>}
         {d.guessOffs?.length > 0 && <div><p className="eyebrow" style={{ margin: '4px 0 8px' }}>Guess-offs · closest wins</p>
           <div className="stack">{d.guessOffs.map((g) => <GuessOff key={g.id} g={g} players={players} me={me} preview={preview} playUrl={playUrl}

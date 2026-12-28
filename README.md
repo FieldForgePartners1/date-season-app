@@ -12,7 +12,7 @@ Curated date "seasons" for couples: themed date nights hidden behind cryptic clu
 ## How a season works
 
 1. **Signup** (`/start`): who plans (A: one partner surprised, B: both surprised), town, travel limits and an
-   optional day trip, dates, budget and what you'll pay for, interests, inside-joke keywords, puzzle difficulty, tone, theme.
+   optional day trip, dates, budget and what you'll pay for, interests, inside-joke keywords, puzzle difficulty, tone, and a theme they pick themselves.
 2. **Generate**: town -> coordinates and time zone; forecast for dates within 16 days (wet days lose outdoor stops);
    shortlist of open, well-rated, nearby places and real shows; Claude drafts; the validator rejects anything
    invented, closed, too far, after dark, leaking the answer, or missing tickets, and the AI gets one retry with the errors.
@@ -36,6 +36,14 @@ walks people through it.
 Each date gets one question about the area and one about that day in history. They are written alongside the clues from
 Wikipedia articles, and every answer must be quoted from the article and confirmed by a second read (`web/lib/localFacts.js`).
 Dates without one fall back to a distance from their town, then to `web/lib/guessBank.js`. Needs `FIRECRAWL_API_KEY`.
+
+### Themes
+People pick one of four themes on the last signup step; it never follows the calendar. Besides the look, a theme changes
+the clue writer's style (`clues` and `play` in `engine/src/themes.js`) and adds, to every date: a game for the whole day, a
+third guess-off at the last stop, and a fact with the first clue. One date per plan gets the theme's own coded message
+(`THEME_CODES` in `web/lib/cipher.js`). Questions and facts are written per plan from Wikipedia and checked like the
+guess-offs, with a checked spare set in `web/lib/themeData.js`. `web/lib/themed.js` saves it all on the date, for plans made
+since 2026-12-28 only (`season.themed`). After the last date, both pages offer the themes those people haven't had.
 
 ### Backups
 Once a day every plan is copied to a second private Blob store, and each copy is test-restored. How it works and how

@@ -102,9 +102,9 @@ export default async function Home({ searchParams }) {
 
 
       <section className="stamped" aria-labelledby="st-h">
-        <p className="eyebrow" style={{ margin: 0 }}>Every month, a new theme</p>
+        <p className="eyebrow" style={{ margin: 0 }}>Four themes. You pick.</p>
         <h2 id="st-h">Mallow dresses up. <em>You two just enjoy it.</em></h2>
-        <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette }))} />
+        <Moments themes={Object.entries(THEMES).map(([id, t]) => ({ id, name: t.name, palette: t.palette, pitch: t.pitch }))} />
       </section>
 
       <section className="story" aria-labelledby="story-h">

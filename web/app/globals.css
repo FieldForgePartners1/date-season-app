@@ -530,7 +530,7 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .stamped { margin-top: 72px; }
 .moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; max-width: 760px; margin-inline: auto; }
 @media (max-width: 520px) { .moments { grid-template-columns: 1fr; max-width: 360px; } }
-.moment { margin: 0; background: #fff; padding: 8px 8px 12px; border-radius: 14px; box-shadow: var(--lift-1); transform: rotate(-1.2deg); }
+.moment { display: block; color: inherit; text-decoration: none; margin: 0; background: #fff; padding: 8px 8px 12px; border-radius: 14px; box-shadow: var(--lift-1); transform: rotate(-1.2deg); }
 .moment:nth-child(even) { transform: rotate(1.4deg); }
 .moment-photo { position: relative; aspect-ratio: 4 / 5; border-radius: 9px; overflow: hidden; display: grid; place-items: center;
   background: radial-gradient(120% 90% at 30% 20%, #fff8, transparent 60%), linear-gradient(160deg, var(--m-bg), color-mix(in srgb, var(--m-accent) 55%, var(--m-bg))); }
@@ -540,9 +540,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .moment-mallow { display: inline-flex; width: 18px; height: 21px; }
 .moment-mallow .mascot { width: 18px !important; height: 21px !important; }
 .moment-mallow .mascot .shadow { display: none; }
-.moment figcaption { display: grid; gap: 2px; padding: 10px 4px 0; font-size: .85rem; line-height: 1.35; }
+.moment-text { display: grid; gap: 2px; padding: 10px 4px 0; font-size: .85rem; line-height: 1.35; }
 .moment-theme { font-weight: 700; color: color-mix(in srgb, var(--m-accent) 72%, var(--m-ink)); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
-.moment figcaption b { color: var(--m-accent); }
+.moment-go { margin-top: 4px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .voices { margin-top: 72px; }
 .voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
 .voice blockquote { margin: 0 0 10px; font-size: 1.1rem; line-height: 1.45; }
@@ -583,6 +583,9 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 @keyframes mallow-bop { 0%,100% { transform: translateY(0) rotate(0) } 25% { transform: translateY(-6px) rotate(-8deg) } 50% { transform: translateY(0) rotate(0) } 75% { transform: translateY(-4px) rotate(7deg) } }
 @media (max-width: 560px) { .moment-mallow, .moment-mallow .mascot { width: 42px !important; height: 49px !important; } }
 @media (prefers-reduced-motion: reduce) { .moment:hover .moment-mallow { animation: none; } }
+/* The theme's own fact */
+.drop { padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--soft) 45%, var(--card)); }
+.drop p { margin: 0; }
 /* Guess-offs */
 .guessoff { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 6%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
 .pill.gp { background: var(--accent-fill); color: #fff; }
@@ -968,7 +971,11 @@ body:has(.approve-bar) .wrap { padding-bottom: 180px; }
 .wizard-card .choice > span { font-size: .875rem; }
 .wizard-card .speak { padding: 12px 14px; gap: 8px; }
 .wizard-card .speak textarea { min-height: 64px; }
-@media (max-width: 619px) { .wizard-card .theme-grid .choice .row { gap: 8px; } .wizard-card .theme-grid svg { width: 44px; } .wizard-card .theme-grid .choice span.small { display: none; } }
+@media (max-width: 619px) { .wizard-card .theme-grid .choice .row { gap: 8px; } .wizard-card .theme-grid { grid-template-columns: 1fr; } .wizard-card .theme-grid svg { width: 44px; } }
+.wizard-card .theme-grid .choice > .row { display: flex; }
+.wizard-card .theme-grid .choice > .row > span { min-width: 0; }
+.theme-grid .choice .small { display: block; line-height: 1.4; }
+.theme-grid .theme-had { margin-top: 4px; font-style: italic; }
 @media (max-width: 619px) { .wizard-card .chip.hinted { display: inline-grid; gap: 1px; } }
 .wizard-card .pair { display: grid; gap: 12px; }
 @media (min-width: 620px) { .wizard-card .pair { grid-template-columns: 1fr 1fr; } }

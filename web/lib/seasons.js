@@ -24,9 +24,11 @@ import { shownResults, datesToFix, claimFix, autoFix } from './fix.js';
 import { sunsetLocalMinutes } from '@date-season/engine/sun';
 import { profileOffset } from '@date-season/engine/tz';
 import { shiftDays } from './schedule.js';
-import { cipherFor, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
+import { cipherFor, themeCipher, stageTimes, stageNow, STAGE_POINTS } from './cipher.js';
 import { guessOffsFor, guessView, winners, doneGuessing, GUESS_POINTS } from './guessoff.js';
-import { localFacts, namesPlace, readArticle } from './localFacts.js';
+import { localFacts, themeFacts, namesPlace, readArticle } from './localFacts.js';
+import { addTheme, dropFor, themeAsk, themedSeen, themesToTry } from './themed.js';
+import { ARTICLES } from './themeData.js';
 import { stepsView, stepAction, stopNudges, newSteps, challengeStops, namesLater } from './steps.js';
 import { favorView, favorAction } from './favors.js';
 import { words } from './labels.js';
@@ -68,6 +70,7 @@ export async function createSeason(input, { learned = null } = {}) {
     .map((name) => ({ key: randomBytes(5).toString('base64url').replace(/[-_]/g, 'x'), name })) : [];
   if (input.group && !kin && guests.length < MIN_GUESTS) throw Object.assign(new Error('group'), { problems: [`A group is 4 to 6 people: add ${MIN_GUESTS} to ${MAX_GUESTS} names besides yours.`] });
   if (guests.length) profile.vibe = 'friends'; // groups are platonic adventures
+  const before = learned?.from ? await store.get(learned.from).catch(() => null) : null;
   const season = {
     id: profile.id,
     plannerToken: token(),
@@ -75,6 +78,7 @@ export async function createSeason(input, { learned = null } = {}) {
     createdAt: new Date().toISOString(),
     status: 'new',
     codes: 2, // which set of coded messages: see lib/cipher.js
+    themed: 1, themedHad: themedSeen(before), // each theme's own game, question, fact and code: see lib/themed.js
     names: { planner: clip(input.plannerName), partner: clip(input.partnerName) },
     ...(guests.length ? { guests } : {}),
     ...(input.keep === true && profile.mode === 'A' && !guests.length ? { kept: true } : {}), // see canKeep
@@ -115,10 +119,13 @@ export async function generate(id, { complete = completion(), read = process.env
       return await store.put(season);
     }
     season.status = 'drafting'; note(season, 'Writing the clues'); await store.put(season);
-    const facts = read ? makeFacts(season, { complete, read }) : null; // written alongside the clues
+    // Written alongside the clues.
+    const facts = read ? makeFacts(season, { complete, read }) : null;
+    const themed = read ? makeThemeFacts(season, { complete, read }) : null;
     const { draft, results } = await draftSeason(season.profile, season.shortlist, writer, { log: (m) => note(season, m.trim()) });
     // Never hold the plan up for trivia: past 20 more seconds, go without.
-    season.facts = facts ? await Promise.race([facts, new Promise((r) => { setTimeout(r, 20e3, []).unref?.(); })]) : [];
+    const soon = (job, none) => (job ? Promise.race([job, new Promise((r) => { setTimeout(r, 20e3, none).unref?.(); })]) : none);
+    [season.facts, season.themeFacts] = await Promise.all([soon(facts, []), soon(themed, null)]);
     await finish(season, draft, results);
   } catch (e) {
     season.status = 'failed'; season.error = e.message; note(season, `Failed: ${e.message}`);
@@ -151,9 +158,23 @@ async function makeFacts(season, { complete, read }) {
   }, { complete, read, log: (m) => note(season, m) });
 }
 
+// The same for the plan's theme, from a few of the articles picked for it: a different few for each plan.
+function makeThemeFacts(season, { complete, read }) {
+  const { theme } = season.profile;
+  const all = ARTICLES[theme] ?? [];
+  const from = parseInt(season.id.replace(/[^0-9a-f]/gi, '').slice(0, 6) || '0', 16) % (all.length || 1);
+  const dates = season.shortlist.dates.filter((d) => d.template);
+  return themeFacts({
+    theme: THEMES[theme].name, titles: all.map((_, i) => all[(from + i) % all.length]).slice(0, 4), count: dates.length,
+    names: dates.flatMap((d) => (d.slots ?? []).flatMap((x) => (x.candidates ?? []).map((c) => c.name))).filter(Boolean),
+    avoid: season.themedHad ?? [],
+  }, { complete, read, log: (m) => note(season, m) });
+}
+
 async function finish(season, draft, results) {
   season.draft = draft;
   season.results = results;
+  addTheme(season);
   const ok = results.filter((r) => r.ok).length;
   // With something to repair, even a plan where nothing passed is worth showing: each date can be fixed or overridden.
   const none = ok === 0 && !draft?.dates?.length;
@@ -202,7 +223,9 @@ const ownFacts = (season) => {
 const guessOffs = (season, d) => {
   const i = liveDates(season).findIndex((x) => x.date === d.date);
   const sl = season.shortlist?.dates?.find((x) => x.date === d.date);
-  return guessOffsFor(d.date, season.progress.guessOffs, { own: ownFacts(season), home: season.profile.home, before: { index: i, stops: resultFor(season, d.date)?.stops, candidates: (sl?.slots ?? []).flatMap((x) => x.candidates ?? []), ids: players(season).map((x) => x.id) } });
+  const x = themeAsk(season, d);
+  const themed = x ? [{ id: 'g3', qid: x.id, kind: 'fact', theme: THEMES[season.profile.theme].name, q: x.q, unit: x.unit, answer: x.answer, source: { title: x.source, url: x.url } }] : [];
+  return [...guessOffsFor(d.date, season.progress.guessOffs, { own: ownFacts(season), home: season.profile.home, before: { index: i, stops: resultFor(season, d.date)?.stops, candidates: (sl?.slots ?? []).flatMap((x) => x.candidates ?? []), ids: players(season).map((p) => p.id) } }), ...themed];
 };
 // Guess-off wins per person, and the points they add to the shared total.
 // Who plays guess-offs: the couple, or the organizer plus each guest (by their link key).
@@ -225,7 +248,7 @@ export function guessScore(season) {
 const windowFor = (season, date) => season.shortlist.dates.find((d) => d.date === date);
 
 // Plans made before the newer kinds of code keep the code they were sent.
-const codeOf = (season, d) => cipherFor(d.keyword, d.date, season.codes);
+const codeOf = (season, d) => (d.themed?.code ? themeCipher(d.keyword, d.date, season.profile.theme) : cipherFor(d.keyword, d.date, season.codes));
 
 export const isSequence = (season) => season.profile?.clueStyle === 'sequence';
 // Stage of a date right now, for both clue styles. 'sealed' = nothing to see yet.
@@ -378,6 +401,8 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
       solvedBy: solved ? p.solvedBy?.[d.date] ?? null : null,
       ...(wear ? { weather: wear } : {}),
     };
+    const drop = open || unlocked ? dropFor(season, d) : null;
+    if (drop) view.drop = drop;
     if (seq) {
       const t = stageTimes(d.date, win.start, season.profile.timezone);
       view.times = { cipher: t.cipher.toISOString(), cryptic: t.cryptic.toISOString(), easy: t.easy.toISOString() };
@@ -406,17 +431,19 @@ export function coupleView(season, { now = new Date(), preview = false } = {}) {
         const spot = c.bonusKey ? spots.get(c.bonusKey) : null;
         return {
           index: i, stop: where[i], text: c.text, points: c.points, capture: spot ? 'photo' : ['photo', 'video'].includes(c.capture) ? c.capture : null, done: !!p.challenges[`${d.date}:${i}`],
+          ...(c.game ? { game: c.game } : {}),
           ...(spot ? { bonus: { name: spot.name, mapsUrl: spot.mapsUrl ?? (spot.lat != null ? `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}` : null) } } : {}),
         };
       }).filter((c) => !step || c.stop <= reached);
-      view.guessOffs = guessOffs(season, d).filter((g) => !step || (reached >= 0 && !namesLater(g.q, r.stops, reached))).map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`], players(season).map((x) => x.id)));
+      view.guessOffs = guessOffs(season, d).filter((g) => !step || (g.id === 'g3' ? reached >= r.stops.length - 1 : reached >= 0 && !namesLater(g.q, r.stops, reached))) // the theme's own waits for the last stop
+        .map((g) => guessView(g, p.guessOffs?.[`${d.date}:${g.id}`], players(season).map((x) => x.id)));
       view.verdict = p.verdicts?.[d.date] ?? null;
       view.over = now >= localAt(d.date, win.end, season.profile.timezone);
     }
     return view;
   });
   // Once every date is behind them the places are known, so the town can fill in the next signup.
-  if (!preview && dates.length > 0 && dates.every((d) => d.over)) base.town = season.profile.label ?? null;
+  if (!preview && dates.length > 0 && dates.every((d) => d.over)) Object.assign(base, { town: season.profile.label ?? null, themesToTry: themesToTry(season) });
   const allDone = dates.length > 0 && dates.every((d) => d.unlocked);
   base.sequence = isSequence(season);
   base.timezone = season.profile.timezone ?? null;
@@ -519,6 +546,7 @@ export function plannerView(season) {
     giftCanShift: !started(season),
     buyer: season.profile.buyer ?? null,
     toast: season.status === 'live' && !season.kept ? { points: points(season), max: maxPoints(season), breakdown: pointsBreakdown(season), vibe: season.profile.vibe, group: isGroup(season) } : null,
+    themesToTry: themesToTry(season),
     group: isGroup(season) ? { size: season.profile.party.size } : null,
     request: season.status === 'awaiting-draft' ? season.request : null,
     title: season.draft?.title ?? null,
