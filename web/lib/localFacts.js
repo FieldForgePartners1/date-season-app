@@ -98,6 +98,59 @@ export function sound(f, lines, { kind, names = [], avoid = [] }) {
   return { q, unit, answer: n, quote };
 }
 
+const THEMED = `You write for a day out that two or more people share. The day has a theme. You get SOURCES: lines from Wikipedia about things that suit it. Use nothing else, not even things you are sure of.
+Write "asks" (guess-off questions: each person guesses a number and the closest wins) and "drops" (one surprising fact, told the way a friend would tell it).
+Rules for both:
+- "quote" is copied from one source line word for word, long enough to prove everything you say.
+- Fine for any age, and for friends and families as much as couples. Never about money, alcohol, weapons, crime, politics, religion, disasters, illness or anyone dying. US English.
+- Nothing that can change with time: no "current", no "how many now", no record without its year.
+- Pick what would make someone say "no way". Skip dry definitions. Each one about something different.
+Asks: the answer is one whole number that appears in the quote. The question stands on its own, has one clear answer and never contains or hints at it. "unit" is "year" for years, otherwise a short plural noun. Prefer amounts and sizes to years. Under 140 characters.
+Drops: one or two short sentences, under 170 characters, that make sense with no other context. Never give away the answer to one of your asks.
+Reply with ONLY JSON: {"asks":[{"q":string,"unit":string,"answer":number,"quote":string}],"drops":[{"text":string,"quote":string}]}`;
+
+const CHECK_DROPS = `You check facts. For each item you get a statement and a quote from a source.
+Reply with ONLY a JSON array, one entry per item in order: {"ok": true} if the quote alone proves everything in the statement, otherwise {"ok": false}.`;
+
+// A drop's own checks: its quote is in the source, and every number in it is in the quote.
+export function soundDrop(f, lines, { names = [], avoid = [] }) {
+  const text = String(f?.text ?? '').trim(), quote = String(f?.quote ?? '').trim();
+  if (text.length < 30 || text.length > 200 || quote.length < 15) return null;
+  const line = lines.find((l) => flat(l).includes(flat(quote)));
+  if (!line || !cleanLine(line) || GRIM.test(text) || namesPlace(text, names) || avoid.some((a) => flat(a) === flat(text))) return null;
+  return (text.match(/\d[\d,]*/g) ?? []).every((x) => holds(quote, Number(x.replace(/,/g, '')))) ? { text, quote } : null;
+}
+
+// Questions and facts that belong to the plan's theme, from articles picked for it (lib/themeData.js). Same
+// rules as above: quoted, found by code, then read a second time. What's missing comes from the spare ones.
+export async function themeFacts({ theme, titles, count, names = [], avoid = [] }, { complete, read = readArticle, log = () => {} }) {
+  try {
+    const sources = (await Promise.all(titles.map((t) => read(t).catch(() => null)))).filter(Boolean)
+      .map((a) => ({ ...a, lines: areaLines(plainText(a.text)) })).filter((a) => a.lines.length);
+    if (!sources.length) return { asks: [], drops: [] };
+    const got = parse(await complete(THEMED, [{ role: 'user', content: [
+      `Theme: ${theme}. Write ${count + 2} asks and ${count + 2} drops.`,
+      ...(avoid.length ? [`They have already had these, so write about other things:\n${avoid.slice(-40).join('\n')}`] : []),
+      ...sources.map((a) => `SOURCE, ${a.title}:\n${a.lines.join('\n').slice(0, 5000)}`),
+    ].join('\n\n') }]));
+    const from = (list, check) => (Array.isArray(list) ? list : []).map((f) => { for (const a of sources) { const ok = check(f, a.lines); if (ok) return { ...ok, source: a.title, url: a.url }; } return null; }).filter(Boolean);
+    const asks = from(got.asks, (f, l) => sound(f, l, { kind: 'theme', names, avoid }));
+    const drops = from(got.drops, (f, l) => soundDrop(f, l, { names, avoid }));
+    const second = async (prompt, items) => (items.length ? parse(await complete(prompt, [{ role: 'user', content: JSON.stringify(items) }])) : []);
+    const [a2, d2] = await Promise.all([
+      second(CHECK, asks.map(({ q, unit, quote }) => ({ question: q, unit, quote }))).catch(() => []),
+      second(CHECK_DROPS, drops.map(({ text, quote }) => ({ statement: text, quote }))).catch(() => []),
+    ]);
+    const agreed = asks.filter((f, i) => a2[i]?.n === f.answer);
+    const out = { asks: agreed, drops: drops.filter((f, i) => d2[i]?.ok === true && !agreed.some((x) => x.source === f.source && holds(f.text, x.answer))) };
+    log(`Theme extras: ${out.asks.length} questions and ${out.drops.length} facts made for this plan`);
+    return out;
+  } catch (e) {
+    log(`Theme extras: using the spare ones (${e.message})`);
+    return { asks: [], drops: [] };
+  }
+}
+
 const dayTitle = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 // `names` are the places in the shortlist; `avoid` the questions these people already had.

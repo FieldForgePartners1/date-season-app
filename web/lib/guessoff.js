@@ -82,7 +82,7 @@ export function guessView(g, rec, ids = COUPLE) {
   const done = doneGuessing(rec, ids);
   const answer = g.kind === 'fact' ? g.answer : rec?.actual ?? null;
   return {
-    id: g.id, kind: g.kind, q: g.q, unit: g.unit, points: GUESS_POINTS,
+    id: g.id, kind: g.kind, ...(g.theme ? { theme: g.theme } : {}), q: g.q, unit: g.unit, points: GUESS_POINTS,
     in: Object.fromEntries(ids.map((k) => [k, guesses[k] != null])),
     guesses: done ? Object.fromEntries(ids.filter((k) => guesses[k] != null).map((k) => [k, guesses[k]])) : null,
     answer: done ? answer : null,

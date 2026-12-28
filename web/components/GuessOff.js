@@ -46,7 +46,7 @@ export default function GuessOff({ g, players = [], me = null, onGuess, onSettle
   const winnersText = () => (g.winners.length > 1 ? `Tie: ${g.winners.map((k) => name[k]).join(' and ')} share the points.` : `${name[g.winners[0]]} wins!`);
   return (
     <div className="guessoff">
-      <p style={{ margin: 0 }}><span className="pill gp">{g.kind === 'fact' ? 'Guess-off' : 'Guess-off · settle tonight'}</span> <strong>{g.q}</strong> <span className="pill">{g.points} pts</span></p>
+      <p style={{ margin: 0 }}><span className="pill gp">{g.kind === 'fact' ? 'Guess-off' : 'Guess-off · settle tonight'}{g.theme ? ` · ${g.theme}` : ''}</span> <strong>{g.q}</strong> <span className="pill">{g.points} pts</span></p>
       {preview && !done && (
         <p className="small muted" style={{ margin: 0 }}>This is a preview, so guesses can’t be saved. {playUrl ? <a href={playUrl}>Play on the real link</a> : 'You play it on the real link.'}</p>
       )}

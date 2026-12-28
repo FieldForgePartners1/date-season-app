@@ -45,11 +45,9 @@ const FOR = {
   friends: { mode: 'A', keep: false, buyer: 'friends', planCount: 1, group: true, family: false, vibe: 'friends' },
   family: { mode: 'A', keep: false, buyer: 'family', planCount: 1, group: false, family: true, vibe: 'friends' },
 };
-// Family plans don't open in the Valentine theme.
-const familyTheme = (month = new Date().getMonth()) => (month >= 10 || month <= 1 ? 'snow' : month === 2 ? 'leprechaun' : 'jester');
 // What picking (or leaving) Family changes. Romance goes, big days out come in, and the group flag is worked out from the names.
 const toFamily = (x) => ({ ...x, family: true, group: false, vibe: 'friends', interests: x.interests.filter((i) => i !== 'romance'),
-  spendOn: x.family || x.spendOn.includes('attractions') ? x.spendOn : [...x.spendOn, 'attractions'], theme: !x.family && x.theme === 'valentines' ? familyTheme() : x.theme });
+  spendOn: x.family || x.spendOn.includes('attractions') ? x.spendOn : [...x.spendOn, 'attractions'] });
 // Same people as an earlier plan: bring back who they are, and nothing else they might want to change.
 const withPeople = (x, p) => {
   if (p.circle === 'family') return { ...toFamily(x), again: p.token, youngest: p.youngest ?? '', familySize: p.familySize ?? '', guests: p.guests ?? [] };
@@ -113,11 +111,12 @@ export default function StartWizard({ themes }) {
     dates: [], planCount: PLAN_DATES, // no assumed dates: they pick, or use a shortcut
     budget: 'mid', spendOn: ['restaurants', 'coffee-dessert', 'activities', 'movies', 'museums', 'shows'],
     interests: ['food', 'outdoors', 'romance'], limits: [], keywords: [], bonusSpots: [], difficulty: 'cryptic', clueStyle: 'sequence', puzzleStyle: 'riddle', vibe: 'romantic', spice: 'flirty', again: '',
-    theme: themes[0].id,
+    theme: '', // theirs to pick, on Review
   }));
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
   // Answers are saved on this phone as they go, so leaving halfway isn't starting over.
+  // Version 3 is when people began picking the theme themselves. Before that a draft held one nobody chose.
   const [resumed, setResumed] = useState(''); // '', 'draft' or 'again'
   const [loaded, setLoaded] = useState(false);
   const [past, setPast] = useState([]); // earlier plans to learn from
@@ -128,12 +127,12 @@ export default function StartWizard({ themes }) {
       // /start?again=1 comes from a plan that failed: same answers, ready to change.
       const again = params.get('again') === '1' ? readAnswers(localStorage.getItem(ANSWERS)) : null;
       if (again) replaces.current = again.token;
-      const saved = again ? { f: again.f, step: 0, v: 2 } : readDraft(localStorage.getItem(DRAFT));
+      const saved = again ? { f: again.f, step: 0, v: 3 } : readDraft(localStorage.getItem(DRAFT));
       if (saved) {
         const today = localIso(new Date());
         const dates = (saved.f.dates ?? []).filter((d) => d.date >= today);
-        setF((x) => ({ ...x, ...(FAMILY_OPEN ? saved.f : withoutFamily(saved.f)), theme: themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : x.theme, dates: dates.slice(0, MAX_DAYS) }));
-        setStep(saved.v === 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
+        setF((x) => ({ ...x, ...(FAMILY_OPEN ? saved.f : withoutFamily(saved.f)), theme: saved.v >= 3 && themes.some((t) => t.id === saved.f.theme) ? saved.f.theme : '', dates: dates.slice(0, MAX_DAYS) }));
+        setStep(saved.v >= 2 ? Math.min(Number(saved.step) || 0, 2) : 0);
         setResumed(again ? 'again' : 'draft');
       }
       // /start?dates=1 comes from "Plan one date"; /start?dates=month from "Plan a month".
@@ -144,6 +143,9 @@ export default function StartWizard({ themes }) {
       // /start?area=... comes from "Plan our next date": the town they already gave.
       const town = params.get('area')?.trim().slice(0, 80);
       if (town) { setF((x) => ({ ...x, area: town })); setStep(0); }
+      // /start?theme=... comes from the home page cards and "Try a different theme". Still theirs to change.
+      const wear = themes.find((t) => t.id === params.get('theme'));
+      if (wear) setF((x) => ({ ...x, theme: wear.id }));
       const why = FOR[params.get('for')];
       if (why) {
         // A saved draft from a friends plan shouldn't make a couple's date platonic.
@@ -168,12 +170,13 @@ export default function StartWizard({ themes }) {
   useEffect(() => {
     if (!loaded) return;
     try {
-      if (worthKeeping({ f, step })) localStorage.setItem(DRAFT, JSON.stringify({ f, step, v: 2, at: Date.now() }));
+      if (worthKeeping({ f, step })) localStorage.setItem(DRAFT, JSON.stringify({ f, step, v: 3, at: Date.now() }));
       else localStorage.removeItem(DRAFT);
     } catch { /* private mode */ }
   }, [loaded, f, step]);
   const startFresh = () => { try { localStorage.removeItem(DRAFT); } catch { /* ignore */ } window.location.reload(); };
-  const theme = useMemo(() => themes.find((t) => t.id === f.theme), [themes, f.theme]);
+  const theme = useMemo(() => themes.find((t) => t.id === f.theme) ?? null, [themes, f.theme]);
+  const themesRef = useRef(null);
 
   // Look the town up as they type (debounced), so they see which one we found.
   useEffect(() => {
@@ -207,6 +210,7 @@ export default function StartWizard({ themes }) {
     step >= 1 && f.dates.some((d) => !d.date || d.end <= d.start) && 'Each date needs an end time after its start.',
     step >= 1 && late.length > 0 && `With the youngest you picked, adventures end by ${t12(latestEnd({ family: f }))}. Change the time on ${late.map((d) => shortDay(d.date)).join(', ')}.`,
     step >= 1 && f.dayTrip && farDates > f.farTripsPerMonth && `You marked ${farDates} day trips but allowed ${f.farTripsPerMonth}.`,
+    step === STEPS.length - 1 && !theme && 'Pick a theme.',
   ].filter(Boolean);
   const mode = minors ? 'A' : f.mode; // with kids along, an adult always sees the plan first
   const canNext = blockers.length === 0;
@@ -215,6 +219,7 @@ export default function StartWizard({ themes }) {
   const keep = f.keep && mode === 'A' && (!group || young); // a group always gets links
 
   async function submit() {
+    if (!canNext) { setTried(true); if (!theme) themesRef.current?.scrollIntoView({ block: 'center' }); return; }
     setBusy(true); setErrors([]);
     const payload = {
       ...f, keep, mode, group: group && !young, guests: young ? [] : f.guests, partnerName: young ? '' : f.partnerName, familySize: coming, family: f.family ? { youngest: f.youngest } : null,
@@ -244,21 +249,21 @@ export default function StartWizard({ themes }) {
     placeState === 'found' ? `${place.label}. I know it well. Well, I will.` : placeState === 'looking' ? 'Hmm, let me look...' : placeState === 'missing' ? "I can't find that one. Try 'Town, ST'." : group || f.family ? 'Where are you all?' : 'Where do you two live?',
     f.planCount === 1 ? `Pick a day. One ${W.one}, done properly.` : `Pick ${f.planCount} to ${MAX_DAYS} days. I plan the best ${f.planCount}.`,
     f.budget === 'free' ? 'Free days out are my specialty.' : 'Only things you said yes to. Promise.',
-    'Ready when you are.',
+    theme ? 'Ready when you are.' : 'What should I wear?',
   ];
 
   return (
     <main id="main" className="wrap">
       <h1 className="sr-only">Plan your dates</h1>
-      <ThemeVars palette={S === 'Review' ? theme.palette : null} />
+      <ThemeVars palette={S === 'Review' ? theme?.palette : null} />
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 18 }}>
-        <Brand theme={f.theme} palette={S === 'Review' ? theme.palette : undefined} />
+        <Brand />
         <span className="muted small">{step + 1}/{STEPS.length} · {STEPS[step]}</span>
       </div>
       <div className="progress" style={{ marginBottom: 24 }}><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
       {resumed && <p className="note small" role="status" style={{ marginTop: -12, marginBottom: 20 }}>{resumed === 'again' ? 'Your answers are all here. Change what you need, then plan again.' : <>Picked up where you left off. <button type="button" className="linkish" onClick={startFresh}>Start fresh</button></>}</p>}
       <div className="row" style={{ alignItems: 'flex-end', marginBottom: 24, flexWrap: 'nowrap' }}>
-        <Mascot theme={f.theme} palette={theme.palette} interactive
+        <Mascot theme={theme?.id} palette={theme?.palette} interactive
           mood={busy ? 'cheer' : tried && !canNext ? 'oops' : step === 0 && placeState === 'looking' ? 'think' : step === 0 && placeState === 'found' ? 'wow' : step === 0 && placeState === 'missing' ? 'oops' : 'idle'} />
         <div className="speech" key={`${step}-${placeState}`}>{lines[step]}</div>
       </div>
@@ -271,6 +276,15 @@ export default function StartWizard({ themes }) {
             {(!group || young) && <Choice on={keep} onClick={() => setF((x) => ({ ...x, mode: 'A', keep: true }))} title="Keep it to myself">Only you see it. No link, no clues, so you can make it your own idea.</Choice>}
             {!minors && <Choice on={mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={group ? 'Surprise us all' : 'Surprise us both'}>{group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>}
           </div>
+          <h2 id="theme-l" ref={themesRef}>Pick a theme</h2>
+          <p className="small muted" style={{ margin: 0 }}>{keep ? 'With no clues, it only changes how your plan looks and sounds.' : 'Each one has its own codes, clues, games and facts.'}</p>
+          <div className="grid2 theme-grid" role="group" aria-labelledby="theme-l">{themes.map((t) => (
+            <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
+              <span className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label="" />
+                <span><strong style={{ color: t.palette.ink }}>{t.name}</strong><span className="small" style={{ color: t.palette.ink }}>{t.pitch}</span>
+                  {again?.themes?.includes(t.id) && <span className="small theme-had" style={{ color: t.palette.ink }}>You’ve had this one</span>}</span></span>
+            </button>
+          ))}</div>
           <h3>Your plan</h3>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
             {f.family && <li>A family adventure for {coming}{young ? '' : `: you and ${f.guests.join(', ')}`}. Youngest: {YOUNGEST[f.youngest]?.label.toLowerCase()}.</li>}
@@ -279,12 +293,12 @@ export default function StartWizard({ themes }) {
             <li>{place?.label}, up to {f.travelMinutes} min by {f.travelMode === 'car' ? 'car' : 'public transit'}{f.dayTrip ? `; ${f.farTripsPerMonth} day trip up to ${f.farMinutes} min` : ''}.</li>
             <li>{f.dates.length > f.planCount ? `Best ${f.planCount} of ${f.dates.length} days: ` : `${f.dates.length} ${f.dates.length === 1 ? W.one : W.many}: `}{[...f.dates].sort((x, y) => x.date.localeCompare(y.date)).map((d) => new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })).join(' · ')}.</li>
             <li>Budget: {budgetLabel(f.budget)} {f.family ? 'for everyone' : group ? 'per person' : 'for two'}, per {W.one}{f.limits.length ? `. Avoiding: ${f.limits.join(', ')}` : ''}.</li>
-            <li>{!keep && <>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. </>}{group || f.family ? '' : <>Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. </>} Theme: {theme.name}.</li>
+            <li>{!keep && <>Puzzles: {DIFFICULTY[f.difficulty]}, {CLUE_STYLE[f.clueStyle]}, {PUZZLE[f.puzzleStyle ?? 'riddle'].toLowerCase()}. </>}{group || f.family ? '' : <>Vibe: {VIBE[f.vibe]}{f.vibe !== 'friends' ? `, ${TONE[f.spice]}` : ''}. </>}</li>
           </ul>
           <p className="muted small">Takes about 2 minutes.</p>
           {errors.length > 0 && <div className="error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
         </>}
-        {S === 'Review' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} aria-expanded={tune} onClick={() => setTune(!tune)}>{tune ? 'Hide fine-tuning' : `Fine-tune (optional): names, ${keep ? 'interests' : 'puzzles'}, theme`}</button>}
+        {S === 'Review' && <button type="button" className="btn ghost small" style={{ alignSelf: 'flex-start' }} aria-expanded={tune} onClick={() => setTune(!tune)}>{tune ? 'Hide fine-tuning' : `Fine-tune (optional): names, ${keep ? 'interests' : 'puzzles'}`}</button>}
         {S === 'Review' && tune && <>
           <h3>Who is this for?</h3>
           <div className="grid2">
@@ -426,22 +440,12 @@ export default function StartWizard({ themes }) {
           {f.vibe !== 'friends' && <div className="field"><label>Tone</label><div className="chips">{[['sweet', 'Sweet (PG)'], ['flirty', 'Flirty (PG-13)']].map(([v, l]) => <button type="button" key={v} className="chip" aria-pressed={f.spice === v} onClick={() => set('spice', v)}>{l}</button>)}</div></div>}
         </>}
 
-        {S === 'Review' && tune && <>
-          <h3>Pick a theme</h3>
-          <div className="grid2 theme-grid">{themes.map((t) => (
-            <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
-              <div className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label={`Mallow in ${t.name} costume`} />
-                <div><strong style={{ color: t.palette.ink }}>{t.name}</strong><span className="small" style={{ color: t.palette.ink, opacity: .75 }}>{t.voice}</span></div></div>
-            </button>
-          ))}</div>
-        </>}
-
-      <p className="small wizard-msg" role="status">{tried && step < STEPS.length - 1 && !canNext ? blockers[0] : ''}</p>
+      <p className="small wizard-msg" role="status">{tried && !canNext ? blockers[0] : ''}</p>
       <div className="row wizard-nav">
         <button type="button" className="btn ghost" onClick={() => setStep(step - 1)} disabled={step === 0 || busy}>Back</button>
         {step < STEPS.length - 1
           ? <button type="button" className="btn" onClick={() => { if (!canNext) { setTried(true); return; } setTried(false); setStep(step + 1); }} aria-disabled={!canNext}>Next</button>
-          : <button type="button" className="btn" onClick={submit} disabled={busy || !canNext}>{busy ? 'Planning…' : `Plan our ${f.planCount === 1 ? W.one : W.many}`}</button>}
+          : <button type="button" className="btn" onClick={submit} disabled={busy} aria-disabled={!canNext}>{busy ? 'Planning…' : `Plan our ${f.planCount === 1 ? W.one : W.many}`}</button>}
       </div>
       </div>
     </main>

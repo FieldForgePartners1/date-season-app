@@ -35,7 +35,7 @@ const couple = { vibe: 'romantic', partnerName: 'Heathyr' };
 test('a new plan for the same two takes what they rated and where they went', async () => {
   const s = await plan(); await setVerdict(s, '2027-01-02', 'more', NOW);
   const l = await learnFrom({ ...couple, again: from(s) }, NOW);
-  assert.deepEqual(l, { from: s.id, moreOf: ['Game night out'], lessOf: [], did: ['Game night out'], been: ['bowl'] });
+  assert.deepEqual(l, { from: s.id, moreOf: ['Game night out'], lessOf: [], did: ['Game night out'], been: ['bowl'], themes: ['snow'] });
   assert.equal(await learnFrom(couple, NOW), null, 'not asked for, not carried');
   assert.equal(await learnFrom({ ...couple, again: { kind: 'planner', token: 'made-up-token-1' } }, NOW), null);
 });

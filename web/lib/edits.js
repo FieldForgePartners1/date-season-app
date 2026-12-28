@@ -4,7 +4,9 @@
 // reason, and nothing is saved. Dates whose clue has opened on a shared season are locked.
 import { ANY_STOP } from './steps.js';
 import { endsTooLate, hasMinors } from '@date-season/engine/family';
-import { validateSeason, shortlistFor, draftSeason, THEMES } from '@date-season/engine';
+import { validateSeason, shortlistFor, draftSeason } from '@date-season/engine';
+import { themeBrief } from '@date-season/engine/themes';
+import { addTheme } from './themed.js';
 import { SYSTEM } from '@date-season/engine/prompt';
 import { NO_FIT } from '@date-season/engine/shortlist';
 import { store } from './store.js';
@@ -122,10 +124,9 @@ const candidate = (win, slotIndex, key) => win?.slots?.[slotIndex]?.candidates.f
 
 // One small AI request about a single date. Returns parsed JSON.
 async function askJson(complete, season, win, d, instruction) {
-  const theme = THEMES[season.profile.theme];
   const others = season.draft.dates.filter((x) => x.date !== d.date).map((x) => x.keyword);
   const ctx = {
-    theme: { name: theme.name, voice: theme.voice, motifs: theme.motifs, mascot: `Mallow, wearing ${theme.mascot.costume}` },
+    theme: themeBrief(season.profile.theme),
     spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, vibe: season.profile.vibe ?? 'romantic', ...(season.profile.family ? { family: { ...season.profile.family, budgetIs: 'total for the whole family' } } : {}), moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),
@@ -305,6 +306,7 @@ export async function applyEdit(season, edit, { complete = null, now = new Date(
     default: return fail('Unknown change.');
   }
 
+  addTheme(next); // a date planned again needs its game, question and fact back
   revalidate(next);
   const after = next.results.find((r) => r.date === target);
   if (!['remove', 'restore', 'unoverride'].includes(kind) && after && !after.ok && (wasOk !== false || kind === 'move')) {

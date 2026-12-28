@@ -5,7 +5,7 @@
 //   easy    - the plain hint.
 // Answers are taken only at the last stage. Solving never reveals the place early: stops still unlock at the schedule's place time.
 import { scheduleFor } from './schedule.js';
-import { MORSE, PAIRS, MIDDLES, FIRSTS, LINES } from './codeWords.js';
+import { MORSE, PAIRS, MIDDLES, FIRSTS, LINES, SNOWED, GUESTS } from './codeWords.js';
 import { dayNumber } from './guessoff.js';
 
 export { STAGE_POINTS } from './schedule.js';
@@ -108,6 +108,51 @@ export function cipherFor(keyword, date, set = 1) {
   const kind = ORDER[seed % ORDER.length];
   const n = 3 + (seed % 5);
   return { kind, n, text: KINDS[kind].make(w, n), how: KINDS[kind].how(n) };
+}
+
+// One coded message per plan is the theme's own: a kind no other theme has.
+const SNOW = '❄\uFE0E'; // the plain-text snowflake, not the emoji
+export const THEME_CODES = {
+  valentines: { // walk 1 to 3 letters from the one shown; Z is followed by A
+    make: (w, day) => lines('Follow the arrows.', w, (c, i) => {
+      const n = 1 + ((day + i) % 3), back = (day + i) % 2 === 1;
+      return `${A[(A.indexOf(c) + (back ? n : -n) + 26) % 26]} ${(back ? '←' : '→').repeat(n)}`;
+    }),
+    how: 'Start at each letter and move one place in the alphabet for every arrow: right is forward, left is back.',
+  },
+  snow: {
+    make: (w, day) => {
+      const used = {};
+      return lines('Some letters got snowed in.', w, (c) => {
+        const from = SNOWED[c].filter((x) => plain(x) !== w), k = (used[c] = (used[c] ?? -1) + 1);
+        const word = from[(day + k) % from.length];
+        return word.replace(`[${c}]`, SNOW);
+      });
+    },
+    how: 'A snowflake covers one letter in each line. The covered letters spell the answer.',
+  },
+  leprechaun: { // A is 1, written as which pots are full
+    make: (w) => lines('Five pots of gold, worth 16, 8, 4, 2 and 1. Only the full ones count.', w, (c) => [16, 8, 4, 2, 1].map((v) => ((A.indexOf(c) + 1) & v ? '●' : '○')).join(' ')),
+    how: 'Add up the full pots in each row (● is full) to get a letter’s place in the alphabet: 1 is A.',
+  },
+  jester: {
+    make: (w, day) => {
+      const words = GUESTS.filter((x) => x !== w);
+      return lines('Someone who wasn’t invited slipped into every word.', w, (c, i) => {
+        const x = words[(day + i) % words.length];
+        const spots = Array.from({ length: x.length - 1 }, (_, k) => k + 1).filter((k) => x[k - 1] !== c && x[k] !== c);
+        const at = spots[(day + i * 2) % spots.length];
+        return x.slice(0, at) + c + x.slice(at);
+      });
+    },
+    how: 'Each word has one letter too many. The extra letters spell the answer.',
+  },
+};
+export function themeCipher(keyword, date, theme) {
+  const w = plain(keyword), t = THEME_CODES[theme];
+  const text = t && w ? t.make(w, dayNumber(date)) : null;
+  // An answer like ARROW would be sitting in the title: that date gets an ordinary code.
+  return text && !plain(text).includes(w) ? { kind: theme, text, how: t.how } : cipherFor(keyword, date, 2);
 }
 
 // Times for the three stages, from the shared schedule.

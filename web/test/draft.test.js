@@ -34,4 +34,5 @@ test('next date: one date, with the town when it is known', () => {
   assert.equal(nextDateHref(null), '/start?dates=1');
   assert.equal(nextDateHref('X', true), '/start?dates=1&area=X&for=family');
   assert.equal(nextDateHref('X', false, { kind: 'planner', token: 'tok' }), '/start?dates=1&area=X#with=p.tok');
+  assert.equal(nextDateHref('X', false, { kind: 'planner', token: 'tok' }, 'snow'), '/start?dates=1&area=X&theme=snow#with=p.tok');
 });
