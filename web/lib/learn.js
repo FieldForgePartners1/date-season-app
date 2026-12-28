@@ -1,20 +1,27 @@
 // What Mallow remembers between plans. A new plan learns from an earlier one only when the person signing up
 // says it's for the same people and holds that plan's private link. It takes kinds of date and places, never
-// names, clues, photos or notes.
+// names, clues, photos or notes. The answers they've had come along too, only so none is used again: they stay on
+// the server, because some may belong to dates still ahead.
 import { store } from './store.js';
-import { byPlannerToken, byCoupleToken, pastDates, giftSealed } from './seasons.js';
+import { byPlannerToken, byCoupleToken, pastDates, plannedKinds, giftSealed } from './seasons.js';
 import { circleOf, samePeople } from './again.js';
 
-const EMPTY = { moreOf: [], lessOf: [], did: [], been: [], themes: [] };
-const MAX_CHAIN = 24, MAX_BEEN = 60;
+const EMPTY = { moreOf: [], lessOf: [], did: [], been: [], themes: [], answers: [], lastKinds: [] };
+const MAX_CHAIN = 24, MAX_BEEN = 60, MAX_ANSWERS = 100;
 const last = (list, x) => [...list.filter((y) => y !== x), x];
 
 // Plans for the same people form a chain (learned.from). It's read from the oldest on, so a date rated after
 // the next plan was made still counts. If an earlier plan was deleted, the copy taken from it is used.
 export async function tasteOf(season, now = new Date(), depth = 0) {
   const from = season.learned?.from && depth < MAX_CHAIN ? await store.get(season.learned.from).catch(() => null) : null;
-  let { moreOf, lessOf, did, been, themes } = from ? await tasteOf(from, now, depth + 1) : { ...EMPTY, ...season.learned };
-  if (season.status === 'live' && season.profile?.theme) themes = last(themes, season.profile.theme);
+  let { moreOf, lessOf, did, been, themes, answers, lastKinds } = from ? await tasteOf(from, now, depth + 1) : { ...EMPTY, ...season.learned };
+  if (season.status === 'live') {
+    if (season.profile?.theme) themes = last(themes, season.profile.theme);
+    // Everything that plan holds, not only what's behind them: the next one is often made before the last is over.
+    for (const w of [season.draft?.opener?.keyword, ...(season.draft?.dates ?? []).map((d) => d.keyword)]) if (w) answers = last(answers, w);
+    const kinds = plannedKinds(season);
+    if (kinds.length) lastKinds = kinds;
+  }
   for (const d of pastDates(season, now)) {
     if (d.over && d.kind) did = last(did, d.kind);
     for (const v of d.venues) been = last(been, v);
@@ -22,7 +29,7 @@ export async function tasteOf(season, now = new Date(), depth = 0) {
     moreOf = moreOf.filter((k) => k !== d.kind); lessOf = lessOf.filter((k) => k !== d.kind);
     if (d.verdict === 'more') moreOf.push(d.kind); else lessOf.push(d.kind);
   }
-  return { moreOf, lessOf, did, been: been.slice(-MAX_BEEN), themes };
+  return { moreOf, lessOf, did, been: been.slice(-MAX_BEEN), themes, answers: answers.slice(-MAX_ANSWERS), lastKinds };
 }
 
 // The private link is the proof they may use that plan. Wrapped gifts and unshared plans give nothing away.
@@ -57,7 +64,8 @@ export async function pastPlans(items, now = new Date()) {
     const kind = it?.kind === 'planner' ? 'planner' : 'couple';
     const token = String(it?.token ?? '');
     const s = await open({ kind, token }, now);
-    if (!s || !(s.learned || pastDates(s, now).length)) return;
+    // Offered even before its first date: its answers and kinds of date are worth steering clear of already.
+    if (!s || !(s.learned || s.draft?.dates?.length)) return;
     const had = found.get(s.id);
     if (!had) found.set(s.id, { s, kind, token, tokens: [token] });
     else { had.tokens.push(token); if (kind === 'planner') Object.assign(had, { s, kind, token }); }

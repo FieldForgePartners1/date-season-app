@@ -5,6 +5,7 @@ import { radiusKm } from './geo.js';
 import { buildShortlist } from './shortlist.js';
 import { SYSTEM, userMessage } from './prompt.js';
 import { validateSeason } from './validate.js';
+import { repeatedAnswers, askFresh, withPuzzle, hadBefore } from './answers.js';
 import { seasonIcs } from './ics.js';
 import { geocode, needsState, forecastFor } from './places.js';
 import { THEMES } from './themes.js';
@@ -12,7 +13,7 @@ import { costSoFar } from './dfs.js';
 import { firecrawlCredits } from './firecrawl.js';
 import { NO_SPEND, familyFrom, hasMinors, latestEnd, endsTooLate } from './family.js';
 
-export { geocode, needsState, THEMES, seasonIcs, validateSeason };
+export { geocode, needsState, THEMES, seasonIcs, validateSeason, hadBefore };
 
 const SPEND = ['restaurants', 'coffee-dessert', 'drinks', 'movies', 'museums', 'shows', 'activities', 'active', 'classes', 'wellness', 'attractions', 'shopping'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -142,7 +143,8 @@ function parseJson(raw) {
 }
 
 // complete(system, messages) -> text. Supplied by the caller so the app can choose the provider.
-export async function draftSeason(profile, shortlist, complete, { attempts = 2, log = () => {} } = {}) {
+// opener: false when only a date is wanted, so the letter in the reply is thrown away.
+export async function draftSeason(profile, shortlist, complete, { attempts = 2, log = () => {}, opener = true } = {}) {
   const system = SYSTEM;
   const messages = [{ role: 'user', content: userMessage(profile, shortlist) }];
   let draft = null;
@@ -163,6 +165,34 @@ export async function draftSeason(profile, shortlist, complete, { attempts = 2, 
     if (errors.length === 0) break;
     messages.push({ role: 'assistant', content: raw });
     messages.push({ role: 'user', content: `The validator rejected this draft:\n- ${errors.join('\n- ')}\nReturn the full corrected JSON only.` });
+  }
+  return draft?.dates ? freshAnswers(profile, shortlist, { draft, results }, complete, log, opener) : { draft, results };
+}
+
+// An answer they've had before gets a new puzzle, for that date only. A new puzzle is taken only when its date
+// still passes its checks. If two tries bring nothing usable the old one stays: a repeat beats a missing date.
+async function freshAnswers(profile, shortlist, { draft, results }, complete, log, opener) {
+  const had = profile.hadAnswers ?? [];
+  const errorsFor = (rs, date) => rs.find((r) => r.date === date)?.errors.length ?? 0;
+  for (let i = 1; i <= 2; i++) {
+    const again = repeatedAnswers(draft, had).filter((id) => opener || id !== 'opener');
+    if (!again.length) break;
+    log(`  ${again.length} answer${again.length > 1 ? 's' : ''} used before: asking for new ones`);
+    try {
+      const { shortlistVersion, ...rest } = draft;
+      const { puzzles } = parseJson(await complete(SYSTEM, [
+        { role: 'user', content: userMessage(profile, shortlist) },
+        { role: 'assistant', content: JSON.stringify(rest) },
+        { role: 'user', content: askFresh(again, had, draft) },
+      ]));
+      for (const p of puzzles ?? []) {
+        const next = again.includes(p?.for) && withPuzzle(draft, p);
+        if (!next || repeatedAnswers(next, had).includes(p.for)) continue;
+        const checked = validateSeason(profile, shortlist, next);
+        if (errorsFor(checked, p.for) > errorsFor(results, p.for)) continue;
+        draft = next; results = checked;
+      }
+    } catch (e) { log(`  no new answers: ${e.message}`); }
   }
   return { draft, results };
 }

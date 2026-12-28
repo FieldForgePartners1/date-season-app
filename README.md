@@ -47,6 +47,13 @@ since 2026-12-28 only (`season.themed`). A theme also has a `twist` for warm and
 forecast, or an estimate from latitude and month) and leans toward recipes and places that suit it
 (`engine/src/nudge.js`). That is only ever an order of preference among places that passed every rule. After the last date, both pages offer the themes those people haven't had.
 
+### A second plan for the same people
+Signup asks "Same people as last time?". When they pick an earlier plan, `web/lib/learn.js` hands the new one what they
+rated, where they went, every answer they've had and the kinds of date in the last plan. An old answer gets a new puzzle
+(`engine/src/answers.js`), and last time's kinds of date wait until every other kind has been tried (`lastTime` in
+`engine/src/taste.js`). Both give way before a date would be lost: a small town can repeat a kind of date. Without that
+pick, or without the earlier plan's link on the device or account, the new plan starts fresh.
+
 ### Backups
 Once a day every plan is copied to a second private Blob store, and each copy is test-restored. How it works and how
 to put plans back: [docs/BACKUPS.md](docs/BACKUPS.md).

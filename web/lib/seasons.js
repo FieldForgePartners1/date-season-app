@@ -84,7 +84,7 @@ export async function createSeason(input, { learned = null } = {}) {
     ...(guests.length ? { guests } : {}),
     ...(input.keep === true && profile.mode === 'A' && !guests.length ? { kept: true } : {}), // see canKeep
     profile: { ...profile, ...(guests.length ? { party: { kind: 'group', size: guests.length + 1 } } : {}), clueStyle: input.clueStyle === 'single' ? 'single' : 'sequence', puzzleStyle: PUZZLE_KEYS.includes(input.puzzleStyle) ? input.puzzleStyle : 'riddle', ...([1, 4].includes(Number(input.planCount)) ? { keepDates: Number(input.planCount) } : {}),
-      ...(learned ? { moreOf: learned.moreOf, lessOf: learned.lessOf, did: learned.did, been: learned.been } : {}) },
+      ...(learned ? { moreOf: learned.moreOf, lessOf: learned.lessOf, did: learned.did, been: learned.been, hadAnswers: learned.answers ?? [], lastKinds: learned.lastKinds ?? [] } : {}) },
     ...(learned ? { learned } : {}),
     log: [],
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] },
@@ -484,7 +484,7 @@ function releaseFields(season, date, win) {
 }
 
 // The planner page gets the signup answers, not the lists of what they liked and where they've been.
-const publicProfile = ({ moreOf, lessOf, did, been, ...rest }) => rest;
+const publicProfile = ({ moreOf, lessOf, did, been, hadAnswers, lastKinds, ...rest }) => rest;
 // What this plan took from an earlier one. When the planner is surprised too, only that it did: a liked
 // kind of date is likely to be in the plan, so naming it would be a spoiler.
 function learnedView(season) {
@@ -752,6 +752,9 @@ export async function toggleChallenge(season, date, index) {
 export const isOver = (season, date, now = new Date()) => now >= localAt(date, windowFor(season, date).end, season.profile.timezone);
 const kindOf = (season, d) => windowFor(season, d.date)?.templateName ?? d.template;
 // Dates behind them, oldest first: the kind of date, where they went, and what they said about it.
+// The kinds of date in a plan, past and still ahead.
+export const plannedKinds = (season) => [...new Set(liveDates(season).map((d) => kindOf(season, d)).filter(Boolean))];
+
 export function pastDates(season, now = new Date()) {
   if (season.status !== 'live') return [];
   return liveDates(season).filter((d) => isOver(season, d.date, now) || season.progress?.verdicts?.[d.date]).map((d) => {
@@ -840,7 +843,7 @@ export async function updateSettings(season, input = {}) {
     if (season.learned && circleOf(season.profile) !== was) {
       const said = (v) => [...new Set(pastDates(season).filter((x) => x.verdict === v).map((x) => x.kind))];
       delete season.learned;
-      Object.assign(season.profile, { moreOf: said('more'), lessOf: said('less'), did: [], been: [] });
+      Object.assign(season.profile, { moreOf: said('more'), lessOf: said('less'), did: [], been: [], hadAnswers: [], lastKinds: [] });
     }
     changed.push(`vibe: ${input.vibe}`);
   }
