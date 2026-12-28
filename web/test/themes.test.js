@@ -124,6 +124,11 @@ test('the checker lets every game through, for friends and for families with kid
     const base = s.draft.dates[0];
     assert.deepEqual(run({ ...base, challenges: [...base.challenges, { text, points: 6, stop: 1, game: name }] }), run(base), name);
   }
+  // Two bonus spots and the game is a normal date. Counting the game as a third bonus blocked every swap and edit.
+  const s = season('snow');
+  const bonus = (n) => Array.from({ length: n }, (_, i) => ({ text: 'photo', points: 6, bonusKey: `b${i}` }));
+  const tooMany = (n) => { const d = s.draft.dates[0]; return validateSeason(s.profile, s.shortlist, { ...s.draft, dates: [{ ...d, challenges: [...d.challenges, ...bonus(n), { text: 'game', points: 6, stop: 1, game: 'G' }] }] })[0].errors.includes('more than 2 bonus challenges'); };
+  assert.equal(tooMany(2), false); assert.equal(tooMany(3), true);
 });
 
 test('the next plan: other games and facts in the same theme, and the themes they have not had', async () => {
