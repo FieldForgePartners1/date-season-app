@@ -5,7 +5,7 @@
 import { ANY_STOP } from './steps.js';
 import { endsTooLate, hasMinors } from '@date-season/engine/family';
 import { validateSeason, shortlistFor, draftSeason } from '@date-season/engine';
-import { themeBrief } from '@date-season/engine/themes';
+import { themeBrief, themeTwist } from '@date-season/engine/themes';
 import { addTheme } from './themed.js';
 import { SYSTEM } from '@date-season/engine/prompt';
 import { NO_FIT } from '@date-season/engine/shortlist';
@@ -126,7 +126,7 @@ const candidate = (win, slotIndex, key) => win?.slots?.[slotIndex]?.candidates.f
 async function askJson(complete, season, win, d, instruction) {
   const others = season.draft.dates.filter((x) => x.date !== d.date).map((x) => x.keyword);
   const ctx = {
-    theme: themeBrief(season.profile.theme),
+    theme: themeBrief(season.profile.theme), ...(themeTwist(season.profile.theme, win.air) ? { themeThatDay: themeTwist(season.profile.theme, win.air) } : {}),
     spice: season.profile.spice, difficulty: season.profile.difficulty, keywords: season.profile.keywords, mode: season.profile.mode, ages: season.profile.ages ?? null, vibe: season.profile.vibe ?? 'romantic', ...(season.profile.family ? { family: { ...season.profile.family, budgetIs: 'total for the whole family' } } : {}), moreOf: season.profile.moreOf ?? [], lessOf: season.profile.lessOf ?? [],
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),

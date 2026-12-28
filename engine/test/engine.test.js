@@ -455,3 +455,74 @@ test('standby evenings come after every other recipe, unless they were liked', a
   assert.ok(first > 0 && list.slice(first).every((t) => t.standby));
   assert.equal(templatesFor({ ...p, moreOf: ['Library treasure hunt, then something warm'] })[0].id, 'library-hunt');
 });
+
+// ---------- themes: weather and places ----------
+test('warm or cold is the forecast when there is one, else a fair guess from place and month', async () => {
+  const { airFor } = await import('../src/climate.js');
+  const at = { houston: [29.8, -95.4], savannah: [32.1, -81.1], minneapolis: [45, -93.3], nyc: [40.7, -74], sf: [37.8, -122.4], miami: [25.8, -80.2], denver: [39.7, -105], anchorage: [61.2, -149.9], seattle: [47.6, -122.3], honolulu: [21.3, -157.9] };
+  const air = (town, date, weather) => airFor({ lat: at[town][0], lng: at[town][1] }, { date, ...(weather ? { weather } : {}) });
+  for (const t of ['houston', 'savannah', 'minneapolis', 'nyc', 'miami', 'denver', 'honolulu']) assert.equal(air(t, '2027-07-17'), 'warm', t);
+  for (const t of ['minneapolis', 'nyc', 'denver', 'anchorage']) assert.equal(air(t, '2027-01-16'), 'cold', t);
+  for (const t of ['houston', 'savannah', 'sf']) assert.equal(air(t, '2027-01-16'), 'mild', t);
+  for (const t of ['sf', 'seattle', 'anchorage']) assert.equal(air(t, '2027-07-17'), 'mild', t);
+  assert.notEqual(air('miami', '2027-01-16'), 'cold');
+  assert.equal(air('houston', '2027-01-16', { highF: 34 }), 'cold');
+  assert.equal(air('minneapolis', '2027-07-17', { highF: 60 }), 'mild');
+  assert.equal(airFor({}, { date: '2027-07-17' }), 'mild');
+});
+
+test('every theme plays on warm and cold days, and no theme brings winter to a hot one', async () => {
+  const { THEMES, themeTwist } = await import('../src/themes.js');
+  const { TEMPLATES } = await import('../src/templates.js');
+  const { userMessage } = await import('../src/prompt.js');
+  const ids = new Set(TEMPLATES.map((t) => t.id));
+  for (const [id, t] of Object.entries(THEMES)) {
+    assert.ok(themeTwist(id, 'warm') && themeTwist(id, 'cold') && themeTwist(id, 'warm') !== themeTwist(id, 'cold'), id);
+    assert.equal(themeTwist(id, 'mild'), null);
+    for (const p of [t.places, t.places.warm, t.places.cold].filter(Boolean)) for (const r of p.recipes) assert.ok(ids.has(r), `${id}: ${r}`);
+    assert.doesNotMatch(JSON.stringify([t.voice, t.motifs, t.play, t.clues]), /mitten|cocoa|warm hands|christmas|holiday/i, id);
+  }
+  const msg = (air) => userMessage({ theme: 'snow', mode: 'A', home: { label: 'X' } }, { dates: [{ date: '2027-07-17', air, template: 't', slots: [{ role: 'r', candidates: [{ key: 'v1', name: 'A', suits: true }, { key: 'v2', name: 'B' }] }, { role: 'r', candidates: [{ key: 'v3', name: 'C', suits: true }] }] }] });
+  assert.match(msg('warm'), /wrong season/); assert.doesNotMatch(msg('mild'), /themeThatDay/); assert.doesNotMatch(msg(undefined), /themeThatDay/);
+  assert.equal(msg('warm').match(/suitsTheme/g).length, 1, 'said only where it tells the choices apart');
+});
+
+test('a theme changes which recipe leads, after what they like, will pay for and said they want more of', () => {
+  const p = { mode: 'A', budget: 'mid', interests: ['food', 'outdoors', 'romance'], vibe: 'romantic', spendOn: null };
+  const order = (x, air) => templatesFor({ ...p, ...x }, air).map((t) => t.id);
+  const none = order({});
+  for (const theme of ['valentines', 'snow', 'leprechaun', 'jester']) {
+    // The same recipes, only in another order. The one snow-only recipe is the exception.
+    assert.deepEqual(order({ theme }).filter((id) => id !== 'ice-then-sweet').sort(), [...none].sort(), theme);
+    assert.equal(order({ theme }).includes('ice-then-sweet'), theme === 'snow');
+    const list = templatesFor({ ...p, theme }); const first = list.findIndex((t) => t.standby);
+    assert.ok(list.slice(first).every((t) => t.standby), theme);
+    assert.equal(order({ theme, moreOf: ['Culture hour and coffee'] })[0], 'culture-and-coffee', theme);
+  }
+  assert.ok(order({ theme: 'jester' }).indexOf('dinner-and-a-show') < none.indexOf('dinner-and-a-show'));
+  assert.notDeepEqual(order({ theme: 'snow' }, 'warm'), order({ theme: 'snow' }, 'cold'));
+  assert.ok(!order({ theme: 'snow', spendOn: ['restaurants'] }).includes('ice-then-sweet'), 'not paid for unless they ticked it');
+  assert.ok(!order({ theme: 'snow', mode: 'B' }).includes('ice-then-sweet'));
+});
+
+test('a small town with nothing for the theme gets the same date as with no theme', async () => {
+  const open = { supermarket: 22, book_store: 19, dessert_shop: 21, diner: 22 };
+  const run = async (theme) => (await shortlistWith(open, { ...freeSurprise(34.1), ...(theme ? { theme } : {}), areaType: 'small-town' })).dates;
+  const plain = await run();
+  assert.ok(plain.every((d) => d.template));
+  for (const theme of ['valentines', 'snow', 'leprechaun', 'jester']) {
+    const dates = await run(theme);
+    assert.ok(dates.every((d) => d.template && d.slots.every((s) => s.candidates.length)), theme);
+    assert.ok(dates.every((d) => d.air), theme);
+  }
+});
+
+test('a place that suits the theme wins between two good ones, not over a far better one', async () => {
+  const { suitsTheme, PLACE_NUDGE } = await import('../src/nudge.js');
+  const v = (name, topics = [], categoryIds = ['dessert_shop']) => ({ name, topics, categoryIds });
+  assert.ok(suitsTheme(v('Pelican Snow Cones'), 'snow', 'warm') && suitsTheme(v('X', ['hot chocolate']), 'snow', 'cold'));
+  assert.ok(!suitsTheme(v('X', ['hot chocolate']), 'snow', 'warm') && !suitsTheme(v('X', ['shaved ice']), 'snow', 'cold'));
+  assert.ok(!suitsTheme(v('Any Diner'), 'jester', 'mild') && !suitsTheme(v('Any'), undefined, 'warm'));
+  const score = (r, n) => (r - 4) * Math.log10(n + 1);
+  assert.ok(score(4.6, 500) + PLACE_NUDGE > score(4.7, 600) && score(4.3, 60) + PLACE_NUDGE < score(4.8, 900));
+});

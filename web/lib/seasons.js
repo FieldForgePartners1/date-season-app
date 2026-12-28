@@ -14,6 +14,7 @@ import { store } from './store.js';
 import { vault } from './backup.js';
 import { alertOnce } from './alerts.js';
 import { weatherNotes, wearFor } from './weather.js';
+import { airFor } from '@date-season/engine/climate';
 import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
 import { offsetFor } from '@date-season/engine/tz';
@@ -326,7 +327,7 @@ export function shiftSeason(season, weeks) {
   next.shortlist.dates = next.shortlist.dates.map((d) => {
     const date = map(d.date);
     const m = Math.round(sunsetLocalMinutes(pr.home.lat, pr.home.lng, date, profileOffset(pr, date)));
-    return { ...d, date, weather: null, sunset: d.sunset ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : d.sunset };
+    return { ...d, date, weather: null, ...(d.air ? { air: airFor(pr.home, { date }) } : {}), sunset: d.sunset ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : d.sunset };
   });
   next.draft.dates = next.draft.dates.map((d) => ({ ...d, date: map(d.date) }));
   next.removed = (next.removed ?? []).map(map);

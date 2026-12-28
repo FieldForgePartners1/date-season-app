@@ -18,7 +18,7 @@ export const GAMES = {
     ['Freeze', 'Everyone gets one “Freeze!” to call today. Hold still for ten seconds. First to move owes a silly dance.'],
     ['Snowed under', '“Cold,” “snow” and “winter” are frozen words. Say one and it’s a slip. Fewest slips by the end wins.'],
     ['Snow globe', 'At each stop, pick the one thing you’d put in a snow globe to remember it. Vote for the best at the end.'],
-    ['Coziest place', 'Each think of the coziest place you’ve ever been. The others get ten yes-or-no questions to find it.'],
+    ['Penguins', 'Everyone gets one “Penguins!” to call today. All of you waddle the next ten steps. Whoever breaks the waddle first loses.'],
     ['In your footsteps', 'Take turns leading for one minute, somewhere safe to walk. Everyone else steps exactly where the leader steps.'],
   ],
   leprechaun: [
@@ -41,7 +41,7 @@ export const GAMES = {
 export const GAME_POINTS = 6;
 
 // What this theme's fact is called on the page.
-export const DROP_NAMES = { valentines: 'Mallow’s secret', snow: 'Something to warm up with', leprechaun: 'A lucky find', jester: 'Behind the mask' };
+export const DROP_NAMES = { valentines: 'Mallow’s secret', snow: 'From the snow globe', leprechaun: 'A lucky find', jester: 'Behind the mask' };
 
 // Exact English Wikipedia titles, picked because they hold surprising numbers.
 export const ARTICLES = {

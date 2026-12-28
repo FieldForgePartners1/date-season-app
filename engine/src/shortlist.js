@@ -12,6 +12,8 @@ import { eventsForDay } from './events.js';
 import { dayName } from './hours.js';
 import { hasMinors, recipeBudget, NOT_FOR_MINORS } from './family.js';
 import { liked, disliked } from './taste.js';
+import { airFor } from './climate.js';
+import { suitsTheme, PLACE_NUDGE } from './nudge.js';
 
 // Most a couple would pay per ticket, by budget.
 const TICKET_CAP = { free: 0, low: 40, mid: 90, high: 300 };
@@ -29,8 +31,7 @@ export async function buildShortlist(profile, log = () => {}) {
   const near = profile.travel.minutes;
   const far = profile.travel.farMinutes ?? near;
   const farAllowance = profile.travel.farTripsPerMonth ?? 1;
-  const templates = templatesFor(profile);
-  if (templates.length === 0) throw new Error('No templates fit this profile (mode, budget, spending choices).');
+  if (templatesFor(profile).length === 0) throw new Error('No templates fit this profile (mode, budget, spending choices).');
 
   const dates = [];
   const rejected = {}; // reason -> count, for the report
@@ -41,6 +42,8 @@ export async function buildShortlist(profile, log = () => {}) {
 
   for (const d of profile.dates) {
     const sunset = sunsetLocalMinutes(profile.home.lat, profile.home.lng, d.date, profileOffset(profile, d.date));
+    const air = airFor(profile.home, d);
+    const templates = templatesFor(profile, air); // the same recipes for every date, in an order that can differ
     let chosen = null;
     let travelLimit = near;
     if (d.farOk && far > near) {
@@ -68,7 +71,7 @@ export async function buildShortlist(profile, log = () => {}) {
     }
     chosen.travelLimit = travelLimit;
     usedTemplates.add(chosen.template);
-    dates.push({ ...d, ...chosen });
+    dates.push({ ...d, air, ...chosen });
   }
   // Short keys (v1, v2...) for the prompt: fewer tokens, fewer mistyped IDs.
   const keys = new Map();
@@ -114,7 +117,7 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
         const before = slots.reduce((m, x) => m + x.minutes, 0) + (slots.length ? 15 : 0);
         pool = await eventPool(profile, d.date, start + before, end, slot, travelLimit, reject, log);
       }
-      if (pool.length === 0) pool = await slotPool(profile, d.date, start, end, sunset, slot, radius, travelLimit, reject, log);
+      if (pool.length === 0) pool = await slotPool(profile, d.date, start, end, sunset, slot, radius, travelLimit, reject, log, airFor(profile.home, d));
       const prev = slots[slots.length - 1];
       // On a chosen day trip, the first stop must be beyond the everyday radius: a real outing.
       // "Beyond" means meaningfully farther: at least 10 minutes past the everyday limit and
@@ -182,7 +185,7 @@ async function eventPool(profile, isoDate, earliest, end, slot, travelLimit, rej
   return out.sort((a, b) => (a.event.priceFrom ?? 999) - (b.event.priceFrom ?? 999) || a.event.start.localeCompare(b.event.start));
 }
 
-async function slotPool(profile, isoDate, start, end, sunset, slot, radius, travelLimit, reject, log) {
+async function slotPool(profile, isoDate, start, end, sunset, slot, radius, travelLimit, reject, log, air = 'mild') {
   // Their own place: always "open", no address (the couple knows it, and it stays private).
   if (slot.home) {
     return [{
@@ -242,6 +245,7 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
         outdoor,
         timetable: v.timetable,
         topics: v.topics,
+        ...(suitsTheme(v, profile.theme, air) ? { suits: true } : {}),
         mapsUrl: v.mapsUrl,
         flags,
       });
@@ -257,7 +261,7 @@ async function slotPool(profile, isoDate, start, end, sunset, slot, radius, trav
     deduped.push(c);
   }
   out.length = 0; out.push(...deduped);
-  const score = (c) => (c.rating - 4.0) * Math.log10(c.votes + 1);
+  const score = (c) => score0(c) + (c.suits ? PLACE_NUDGE : 0);
   // Places they've already been go last: still there if a small town has nothing else.
   const been = new Set(profile.been ?? []);
   for (const c of out) if (been.has(c.venueId)) c.visited = true;
