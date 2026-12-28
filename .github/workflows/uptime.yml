@@ -14,14 +14,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITLE: Test of the Mallow outage alert, nothing is wrong
+      TITLE: The Mallow site is down
     steps:
       - run: |
           down=""
           check() { # address, words that must be on the page
             for try in 1 2 3; do
               if curl -fsSL --max-time 20 "$1" | grep -q "$2"; then return; fi
-              sleep 2
+              sleep 20
             done
             down="$down- $1"$'\n'
           }
@@ -32,7 +32,7 @@ jobs:
           open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$down" ]; then
             echo "Down:"; echo "$down"
-            [ -n "$open" ] || gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "This is a test. The site is up. A real alert lists the pages that did not open:"$'\n\n'"$down"$'\n'"To go back to an earlier version: Vercel, Deployments, Instant Rollback."
+            [ -n "$open" ] || gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "These pages did not open in three tries:"$'\n\n'"$down"$'\n'"To go back to an earlier version: Vercel, Deployments, Instant Rollback."
             exit 1
           fi
           [ -z "$open" ] || gh issue close "$open" --comment "All pages open again."
