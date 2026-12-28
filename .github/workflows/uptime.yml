@@ -28,7 +28,7 @@ jobs:
           check https://meetmallow.com/ "Plan a date"
           check https://meetmallow.com/start "Plan your dates"
           check https://meetmallow.com/login "Sign in"
-          check https://meetmallow.com/outage-alert-test "Sign in"
+          check https://mallowdates.com/login "Sign in"
           open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$down" ]; then
             echo "Down:"; echo "$down"
