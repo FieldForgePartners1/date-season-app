@@ -116,6 +116,13 @@ test('a fact that holds the answer, or names a stop, is not shown', () => {
   d.keyword = 'X'; d.themed.drop.text = 'The Secret Bistro opened in winter.'; assert.equal(coupleView(s, { now }).dates[0].drop, undefined);
 });
 
+test('a fact about the kind of place they are going to is never picked', () => {
+  const rink = (category) => { const s = season('snow'); s.themeFacts = { asks: [], drops: [{ text: 'Ice skates were once made of bone.', source: 'Ice skating', url: 'https://en.wikipedia.org/wiki/Ice_skating' }] }; for (const d of s.shortlist.dates) d.slots[1].candidates = [{ ...cand('v2', 'Hidden Arcade'), category }]; return addTheme(s).draft.dates.map((d) => d.themed.drop?.text); };
+  assert.ok(rink('Cafe').some((t) => /skates/.test(t)));
+  const near = rink('Ice skating rink');
+  assert.ok(near.every((t) => t && !/skat/i.test(t)), near.join());
+});
+
 test('the checker lets every game through, for friends and for families with kids, and keeps its 2 to 4 rule', () => {
   for (const id of IDS) for (const [name, text] of GAMES[id]) for (const extra of [{ vibe: 'friends' }, { vibe: 'friends', family: { youngest: 'little', size: 3 } }]) {
     const s = season(id);

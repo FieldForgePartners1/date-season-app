@@ -1,6 +1,6 @@
 // Step 2: the prompt that asks Claude to assemble a season from the shortlist only.
 
-import { themeBrief } from './themes.js';
+import { themeBrief, themeTwist } from './themes.js';
 
 const endOf = (e) => { const m = Number(e.start.slice(0, 2)) * 60 + Number(e.start.slice(3)) + e.durationMin; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
@@ -28,7 +28,7 @@ HARD RULES (a validator rejects any violation):
 15. If the couple's age ranges are given, pitch the activities, humour, pace and challenges to them. If moreOf or lessOf lists are given, they are what this couple told us after past dates: lean into moreOf, steer away from lessOf. A candidate with beenBefore: true is a place they have already been: pick another candidate for that slot when one fits, and never write as if it were new to them. Never mention these lists or their past dates in anything you write.
 11. A candidate with a "show" is a real, dated event. Arrive at least 15 minutes before its start, leave no earlier than its end, plan earlier stops to finish in time, and add a bookingTask to buy 2 tickets that names the show, its start time, the price from and the link. Never name the show or its performers in teasers or clues. Slots with eventDependent: true whose candidates have no show: add a bookingTask to check the venue's calendar and buy tickets, and plan dinner to end 30 minutes before a typical 19:30-20:00 show.
 12. The couple's keywords are words and phrases that mean something to them. Build them into the puzzles: use at least one across the month (more when they gave many: pick the ones that suit each date best), at most one per date as the answer, and use them as answers or wordplay where it fits. Never explain what a keyword means.
-13. Write all copy in the theme's voice and lean on its motifs. The theme must change the experience, not only the adjectives: write every clue in the theme's clueStyle, and make at least one challenge per date in its challengeStyle (rules 4, 9, 16, 18 and 20 still win). The theme is a costume people chose, not the calendar: never assume a season, a holiday or any weather because of it, and never ask for snow, cold or anything they may not have. The mascot is called Mallow and can appear in teasers by name as a character (Mallow is the one leaving clues).
+13. Write all copy in the theme's voice and lean on its motifs. The theme must change the experience, not only the adjectives: write every clue in the theme's clueStyle, and make at least one challenge per date in its challengeStyle (rules 4, 9, 16, 18 and 20 still win). The theme is a costume people chose, not the calendar: never assume a season, a holiday or any weather because of it, and never ask for snow, cold or anything they may not have. A date's "themeThatDay" says how the theme plays on a day that is warm or cold there: write that date's teaser, clue and challenges to it. With no themeThatDay, mention neither heat nor cold. A candidate with suitsTheme: true fits the theme a little better: choose it over an equally good one, never over a better fit for their interests, limits, budget, times or beenBefore. The theme must not give the place away: when a stop is the very thing the theme is about (an ice rink or ice cream in a snow theme, a theater in a masquerade), keep that thing and anything that plainly points to it out of the teaser and clue, and do not make it the answer. The mascot is called Mallow and can appear in teasers by name as a character (Mallow is the one leaving clues).
 14. If a date has a forecast, fit what to wear or bring into whatToDo (never into the teaser or clue).
 19. Write in US English spelling (favor, color, honor, flavor, center).
 18. At-home stops ("Your place"): make the night clearly different from an ordinary night in. Set the scene with specifics (cloth on the floor for a picnic, candles and a playlist, a dress code, phones in a bowl), give it rules or a twist (a cook-off with a mystery ingredient from the earlier stop and a 3-course limit, a blind taste test, cooking each other's childhood favorite). Never "just watch TV" or "order takeout". Name no address for it.
@@ -80,6 +80,7 @@ export function userMessage(profile, shortlist) {
     .filter((d) => d.template)
     .map((d) => ({
       date: d.date,
+      ...(themeTwist(profile.theme, d.air) ? { themeThatDay: themeTwist(profile.theme, d.air) } : {}),
       window: `${d.start}-${d.end}`,
       sunset: d.sunset,
       template: d.templateName,
@@ -98,6 +99,8 @@ export function userMessage(profile, shortlist) {
           hoursThatDay: c.hoursThatDay,
           outdoor: c.outdoor,
           ...(c.visited ? { beenBefore: true } : {}),
+          // Only worth saying when it tells the choices apart.
+          ...(c.suits && s.candidates.some((x) => !x.suits) ? { suitsTheme: true } : {}),
           knownFor: (c.topics ?? []).slice(0, 4),
           ...(c.event ? { show: { title: c.event.title, start: c.event.start, endsAbout: endOf(c.event), priceFrom: c.event.priceFrom, link: c.event.url } } : {}),
           ...(c.minutesFromPrev ? { minutesFromPrev: c.minutesFromPrev } : {}),

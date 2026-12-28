@@ -1,5 +1,6 @@
 import { familyTemplate, recipeBudget } from './family.js';
 import { lean, liked } from './taste.js';
+import { recipeNudge } from './nudge.js';
 
 // Date templates: the December playbook turned into recipes.
 // The AI fills these; it does not invent date formats freely.
@@ -16,6 +17,7 @@ import { lean, liked } from './taste.js';
 //   restaurants | coffee-dessert | drinks | movies | museums | shows | shopping
 //   activities (games & competition) | active (climbing, karts, kayaks) | classes | wellness | attractions (zoo, aquarium)
 // t.standby: a filler for evenings when little is open; ranked after everything else (see templatesFor).
+// t.themes: only for plans in these themes (themes.js); every other recipe suits any theme.
 // t.family: only for family plans (see family.js, which also trims the recipes below when kids come).
 // Most pet stores sell food and grooming. "Meet the animals" needs one known for having some.
 const HAS_ANIMALS = /\b(petco|petsmart|aquari\w*|fish|reptiles?|exotic\w*|birds?|rabbits?|bunn(y|ies)|hamsters?|guinea pigs?|axolotls?|turtles?|geckos?)\b/i;
@@ -195,6 +197,18 @@ export const TEMPLATES = [
     slots: [
       { role: 'get moving', categories: ['rock_climbing_centre', 'go_kart_track', 'ice_skating_rink', 'roller_skating_rink', 'canoe_and_kayak_rental_service', 'pickleball_court'], minutes: 90, spend: 'active' },
       { role: 'refuel', categories: ['hamburger_restaurant', 'taco_restaurant', 'sandwich_shop', 'pizza_restaurant', 'diner'], minutes: 45, optionalSpend: true, spend: 'restaurants' },
+    ],
+  },
+  {
+    id: 'ice-then-sweet',
+    name: 'A few laps on the ice, then something sweet',
+    mode: ['A'],
+    themes: ['snow'],
+    interests: ['active', 'games', 'romance'],
+    minBudget: 'low',
+    slots: [
+      { role: 'on the ice', categories: ['ice_skating_rink'], minutes: 75, spend: 'active' },
+      { role: 'something sweet', categories: ['ice_cream_shop', 'chocolate_cafe', 'dessert_shop', 'bakery'], minutes: 40, optionalSpend: true, spend: 'coffee-dessert' },
     ],
   },
   {
@@ -445,10 +459,12 @@ export const TEMPLATES = [
 
 const BUDGET_RANK = { free: 0, low: 1, mid: 2, high: 3 };
 
-export function templatesFor(profile) {
+// `air` is warm, mild or cold (climate.js): what suits a theme can depend on it.
+export function templatesFor(profile, air = 'mild') {
   return TEMPLATES.map((t) => familyTemplate(t, profile)).filter((t) => {
     if (!t) return false;
     if (!t.mode.includes(profile.mode)) return false;
+    if (t.themes && !t.themes.includes(profile.theme)) return false;
     if (t.vibes && profile.vibe && !t.vibes.includes(profile.vibe)) return false;
     // Mode B promises a free experience: at least one required stop must cost nothing.
     if (profile.mode === 'B' && !t.slots.some((sl) => sl.free)) return false;
@@ -460,7 +476,7 @@ export function templatesFor(profile) {
     return true;
   })
     // The recipes written for families go ahead of the general ones on a tie.
-    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) - (t.standby && !liked(t, profile) ? 6 : 0) + lean(t, profile, TEMPLATES) }))
+    .map((t) => ({ t, score: t.interests.filter((i) => profile.interests.includes(i)).length + (t.family ? 1.5 : 0) - (t.standby && !liked(t, profile) ? 6 : 0) + lean(t, profile, TEMPLATES) + recipeNudge(t, profile.theme, air, liked(t, profile)) }))
     .sort((a, b) => b.score - a.score)
     .map((x) => x.t);
 }

@@ -277,7 +277,7 @@ export default function StartWizard({ themes }) {
             {!minors && <Choice on={mode === 'B'} onClick={() => setF((x) => ({ ...x, mode: 'B', keep: false }))} title={group ? 'Surprise us all' : 'Surprise us both'}>{group ? 'Nobody' : 'Neither of you'} sees the plan ahead. Free places only, so there’s nothing to book.</Choice>}
           </div>
           <h2 id="theme-l" ref={themesRef}>Pick a theme</h2>
-          <p className="small muted" style={{ margin: 0 }}>{keep ? 'With no clues, it only changes how your plan looks and sounds.' : 'Each one has its own codes, clues, games and facts.'}</p>
+          <p className="small muted" style={{ margin: 0 }}>{keep ? 'It changes how your plan looks and sounds, and nudges where you go.' : 'Each one has its own codes, clues, games and facts, and nudges where you go. Any theme works in any month.'}</p>
           <div className="grid2 theme-grid" role="group" aria-labelledby="theme-l">{themes.map((t) => (
             <button type="button" key={t.id} className="choice" aria-pressed={f.theme === t.id} onClick={() => set('theme', t.id)} style={{ background: t.palette.bg }}>
               <span className="row" style={{ flexWrap: 'nowrap' }}><Mascot theme={t.id} palette={t.palette} label="" />

@@ -43,7 +43,9 @@ the clue writer's style (`clues` and `play` in `engine/src/themes.js`) and adds,
 third guess-off at the last stop, and a fact with the first clue. One date per plan gets the theme's own coded message
 (`THEME_CODES` in `web/lib/cipher.js`). Questions and facts are written per plan from Wikipedia and checked like the
 guess-offs, with a checked spare set in `web/lib/themeData.js`. `web/lib/themed.js` saves it all on the date, for plans made
-since 2026-12-28 only (`season.themed`). After the last date, both pages offer the themes those people haven't had.
+since 2026-12-28 only (`season.themed`). A theme also has a `twist` for warm and cold days (`engine/src/climate.js`: the
+forecast, or an estimate from latitude and month) and leans toward recipes and places that suit it
+(`engine/src/nudge.js`). That is only ever an order of preference among places that passed every rule. After the last date, both pages offer the themes those people haven't had.
 
 ### Backups
 Once a day every plan is copied to a second private Blob store, and each copy is test-restored. How it works and how
