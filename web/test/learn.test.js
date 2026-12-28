@@ -35,7 +35,7 @@ const couple = { vibe: 'romantic', partnerName: 'Heathyr' };
 test('a new plan for the same two takes what they rated and where they went', async () => {
   const s = await plan(); await setVerdict(s, '2027-01-02', 'more', NOW);
   const l = await learnFrom({ ...couple, again: from(s) }, NOW);
-  assert.deepEqual(l, { from: s.id, moreOf: ['Game night out'], lessOf: [], did: ['Game night out'], been: ['bowl'], themes: ['snow'] });
+  assert.deepEqual(l, { from: s.id, moreOf: ['Game night out'], lessOf: [], did: ['Game night out'], been: ['bowl'], themes: ['snow'], answers: ['O', 'A', 'B'], lastKinds: ['Game night out', 'Three-stop food crawl'] });
   assert.equal(await learnFrom(couple, NOW), null, 'not asked for, not carried');
   assert.equal(await learnFrom({ ...couple, again: { kind: 'planner', token: 'made-up-token-1' } }, NOW), null);
 });
@@ -46,6 +46,23 @@ test('a date still ahead never leaks its place through a new plan', async () => 
     assert.ok(!JSON.stringify(await learnFrom({ ...couple, again: from(s, kind) }, NOW)).includes('SECRET-TACOS'));
     assert.ok(!/SECRET-TACOS|food crawl/.test(JSON.stringify(await pastPlans([from(s, kind)], NOW))));
   }
+});
+
+test('the next plan knows every answer they have had, and nobody can read them there', async () => {
+  const one = await plan();
+  const two = await plan({ learned: await learnFrom({ ...couple, again: from(one) }, NOW) });
+  two.draft.dates[0].keyword = 'LANTERN'; two.draft.dates[1].keyword = 'A';
+  assert.deepEqual((await tasteOf(two, NOW)).answers, ['B', 'O', 'LANTERN', 'A'], 'all plans in the chain, dates ahead included');
+  for (const mode of ['A', 'B']) {
+    const s = await plan({ mode, learned: { from: 'gone', moreOf: [], lessOf: [], did: [], been: ['x'], themes: [], answers: ['SHADOWPUPPET'], lastKinds: ['Pick a story for each other, then a treat'] } });
+    Object.assign(s.profile, { hadAnswers: ['SHADOWPUPPET'], lastKinds: ['Pick a story for each other, then a treat'] });
+    assert.ok(!/SHADOWPUPPET|Pick a story/.test(JSON.stringify([plannerView(s), coupleView(s, { now: NOW }), await pastPlans([from(s)], NOW)])), mode);
+  }
+});
+
+test('a plan is offered next time even before its first date', async () => {
+  const s = await plan();
+  assert.equal((await pastPlans([from(s)], new Date('2026-12-30T12:00:00Z'))).length, 1);
 });
 
 test('tastes stay inside one relationship', async () => {
@@ -104,12 +121,13 @@ test('the planner sees what carried over; a surprised planner and the partner do
 });
 
 test('turning a couple plan into a friends plan drops what the couple taught it', async () => {
-  const s = await plan({ learned: { from: 'x', moreOf: ['Candlelit dinner at home'], lessOf: [], did: [], been: ['a'] } });
+  const s = await plan({ learned: { from: 'x', moreOf: ['Candlelit dinner at home'], lessOf: [], did: [], been: ['a'], answers: ['ROSE'], lastKinds: ['Game night out'] } });
+  Object.assign(s.profile, { hadAnswers: ['ROSE'], lastKinds: ['Game night out'] });
   await updateSettings(s, { vibe: 'playful' });
   assert.ok(s.learned);
   await updateSettings(s, { vibe: 'friends' });
   assert.equal(s.learned, undefined);
-  assert.deepEqual([s.profile.moreOf, s.profile.been], [[], []]);
+  assert.deepEqual([s.profile.moreOf, s.profile.been, s.profile.hadAnswers, s.profile.lastKinds], [[], [], [], []]);
 });
 
 test('groups: names come back without the person asking, and a mostly new crowd starts fresh', async () => {

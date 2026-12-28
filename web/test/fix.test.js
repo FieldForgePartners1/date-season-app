@@ -38,7 +38,7 @@ function season({ mode = 'A', close = 19, bad = {}, ...profile } = {}) {
   const s = { id: 'f1', plannerToken: 'p', coupleToken: 'c', status: 'ready', names: {}, log: [], createdAt: new Date().toISOString(),
     profile: { id: 'f1', mode, theme: 'snow', timezone: 'America/Chicago', label: 'Town', home: { lat: 30, lng: -95 }, travel: { minutes: 25, mode: 'car', farMinutes: 25, farTripsPerMonth: 1 }, budget: 'free', spendOn: [], interests: [], keywords: [], limits: [], vibe: 'playful', spice: 'sweet', keepDates: 2, dates: [GOOD, BAD].map((date) => ({ date, start: '18:00', end: '22:00' })), ...profile },
     shortlist: { version: 'x', dates: [day(GOOD, 23), day(BAD, close)] },
-    draft: { title: 'Month', dates: [draftOf(GOOD), draftOf(BAD, bad)] },
+    draft: { title: 'Month', dates: [draftOf(GOOD, { keyword: 'SLEIGH' }), draftOf(BAD, bad)] },
     progress: { opened: false, unlocked: {}, hints: {}, challenges: {}, guesses: [] } };
   return revalidate(s);
 }

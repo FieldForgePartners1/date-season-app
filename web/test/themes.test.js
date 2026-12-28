@@ -11,7 +11,7 @@ const { THEME_CODES, themeCipher, cipherFor } = await import('../lib/cipher.js')
 const { SNOWED, GUESTS } = await import('../lib/codeWords.js');
 const { GAMES, ARTICLES, SPARE, DROP_NAMES } = await import('../lib/themeData.js');
 const { addTheme, themesToTry, themedSeen } = await import('../lib/themed.js');
-const { themeFacts, soundDrop } = await import('../lib/localFacts.js');
+const { themeFacts, sound, soundDrop } = await import('../lib/localFacts.js');
 const { coupleView, plannerView, maxPoints, takeStep } = await import('../lib/seasons.js');
 const { shiftDays } = await import('../lib/schedule.js');
 const { learnFrom } = await import('../lib/learn.js');
@@ -136,6 +136,15 @@ test('the checker lets every game through, for friends and for families with kid
   const bonus = (n) => Array.from({ length: n }, (_, i) => ({ text: 'photo', points: 6, bonusKey: `b${i}` }));
   const tooMany = (n) => { const d = s.draft.dates[0]; return validateSeason(s.profile, s.shortlist, { ...s.draft, dates: [{ ...d, challenges: [...d.challenges, ...bonus(n), { text: 'game', points: 6, stop: 1, game: 'G' }] }] })[0].errors.includes('more than 2 bonus challenges'); };
   assert.equal(tooMany(2), false); assert.equal(tooMany(3), true);
+});
+
+test('sizes in questions and facts are in US units', () => {
+  const lines = ['The largest snowflake on record was 15 inches wide, or 38 cm, and fell in Montana.', 'A racing pigeon once flew 1800 km to get home to its loft.'];
+  const q = (unit, answer, quote, text) => sound({ q: text, unit, answer, quote }, lines, { kind: 'theme' });
+  assert.ok(q('inches', 15, 'largest snowflake on record was 15 inches wide', 'How many inches wide was the largest snowflake on record?'));
+  assert.equal(q('cm', 38, 'was 15 inches wide, or 38 cm', 'How wide was the largest snowflake on record?'), null);
+  assert.equal(q('kilometers', 1800, 'A racing pigeon once flew 1800 km', 'How far did a racing pigeon fly to get home?'), null);
+  assert.equal(soundDrop({ text: 'A racing pigeon once flew 1800 km to get home to its loft.', quote: 'A racing pigeon once flew 1800 km' }, lines, {}), null);
 });
 
 test('the next plan: other games and facts in the same theme, and the themes they have not had', async () => {

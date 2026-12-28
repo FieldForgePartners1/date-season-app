@@ -14,7 +14,7 @@ HARD RULES (a validator rejects any violation):
    - easy: a plain, friendly hint; most people get it in under a minute.
    - cryptic: a short riddle with a twist (the default).
    - hard: real wordplay, such as an anagram, an acrostic, a hidden word or a cipher, solvable with no outside knowledge.
-   Always also give "hint": a much easier version of the same puzzle, so the app can lower the difficulty without asking you again. Never put the answer in the teaser, clue or hint. The clue is the riddle and nothing else: no explanation, no method (never say how a code works or how far letters shift), no letter count, no "hint:" or bracketed help, no "the answer is a...". All help belongs in "hint", which the app releases later.
+   Always also give "hint": a much easier version of the same puzzle, so the app can lower the difficulty without asking you again. Never put the answer in the teaser, clue or hint. The clue is the riddle and nothing else: no explanation, no method (never say how a code works or how far letters shift), no letter count, no "hint:" or bracketed help, no "the answer is a...". All help belongs in "hint", which the app releases later. Every keyword in the plan is a different word, the opener's too. If answersAlreadyHad is given, those were the answers in their earlier plans: never use one again, or a plural or other form of it, build each puzzle on a different idea, and never mention that list or anything on it.
 5. Mode B (both surprised): no bookings, no tickets. Required stops are free. Stops marked optionalSpend are where they MAY buy something; say so as a choice ("grab something if you like"), never a requirement.
 6. Mode A: you may add bookingTasks for the planner: only things that need a reservation or a purchase ahead. Start each with a plain action ("Reserve a table for 2 at 7pm at ...", "Buy 2 tickets for ..."). Write times in 12-hour form (7pm, 6:30pm). A reservation time must equal that stop's arrive time. Things to gather or prepare at home (candles, a cloth, pantry staples, a playlist) go in prepTasks, never in bookingTasks. In mode B prepTasks may hold only free things they already have.
 7. Outdoor candidates (outdoor: true) must be finished by the date's sunset time.
@@ -74,6 +74,7 @@ export function userMessage(profile, shortlist) {
     ...(profile.about ? { aboutThem: profile.about } : {}),
     ...(profile.moreOf?.length ? { moreOf: profile.moreOf } : {}),
     ...(profile.lessOf?.length ? { lessOf: profile.lessOf } : {}),
+    ...(profile.hadAnswers?.length ? { answersAlreadyHad: profile.hadAnswers } : {}),
     area: profile.home.label,
   };
   const dates = shortlist.dates

@@ -27,6 +27,8 @@ export function plainText(wikitext) {
 // Never about money, drink, weapons, crime, disasters or anyone dying. This is a night out.
 const GRIM = /\b(kill\w*|dead|dies|died|death\w*|wars?|warfare|battle\w*|massacre\w*|earthquake\w*|tsunami|crash\w*|murder\w*|bomb\w*|attack\w*|execut\w*|assassin\w*|slave\w*|enslaved|genocide|hurricane\w*|tornado\w*|flood\w*|prison\w*|shoot\w*|shot|guns?|rifles?|weapons?|army|armies|military|troops|invad\w*|invasion|terror\w*|explo[ds]\w*|fires?|burn\w*|victims?|hostages?|hijack\w*|rape\w*|suicide\w*|epidemic|pandemic|lynch\w*|coup|impeach\w*|nazi\w*|racial\w*|segregat\w*|nuclear|missile\w*|riots?|arrest\w*|convict\w*|abort\w*|robber\w*|theft|stolen|tortur\w*|deport\w*|storms?|sank|sinks?|collid\w*|collaps\w*)\b/i;
 const NOT_OURS = /\$|€|£|\b(dollars?|cost|costs|price[sd]?|paid|worth|income|salary|money|million|billion|beer|wine|whiskey|brewer\w*|brewed|bars?|saloon|distiller\w*|alcohol\w*|population|census|residents|households|median|per capita|as of|currently|percent|estimated?|approximately|about|around|roughly|nearly|over \d+|more than|up to|at least)\b/i;
+// The dates are in the US, so a question or fact in metric units is dropped and another takes its place.
+const METRIC = /\b(kilomet(?:er|re)s?|(?:centi|milli)?met(?:er|re)s?|kilo(?:gram)?s?|(?:milli)?grams?|tonnes?|metric|hectares?|(?:milli)?lit(?:er|re)s?|celsius|centigrade|km|kph|cm|mm|kg|km²)\b|°\s?C\b/i;
 const cleanLine = (l) => !GRIM.test(l) && !NOT_OURS.test(l);
 
 const SKIP = /^(demographics|references|external links|see also|further reading|notes|crime|government|politics|climate|media|notable people|bibliography)/i;
@@ -55,6 +57,7 @@ Rules:
 - The question must have one clear answer that can't change with time. Never ask about populations, records, rankings, "how many now" or anything approximate.
 - The question must stand on its own: say what the thing is, in plain words. Never put the answer, or a hint to it, in the question.
 - "unit" is "year" for years, otherwise a short plural noun or "feet", "miles", "acres".
+- US units only: feet, inches, miles, acres, pounds, gallons, °F. If the source gives a size only in metric units, ask about something else. Never convert.
 - Never about money, alcohol, weapons, crime, politics, religion, disasters, illness or anyone dying. US English. Under 140 characters.
 - area questions: about places, buildings, parks, names and history that locals would half know. Pick the most surprising ones, each about something different. Prefer amounts and sizes to years when the source has them.
 - day questions: what happened on that date in another year. Begin with "On this day" and ask what year. Pick things most Americans have heard of: inventions, movies, music, space, sports, firsts. Skip anything obscure.
@@ -91,7 +94,7 @@ export function sound(f, lines, { kind, names = [], avoid = [] }) {
   if (!Number.isInteger(n) || n < 0 || n > 1e7 || !/\?$/.test(q) || q.length > 200 || quote.length < 15 || !unit || unit.length > 24) return null;
   const line = lines.find((l) => flat(l).includes(flat(quote)));
   if (!line || !holds(quote, n) || holds(q, n)) return null;
-  if (!cleanLine(q) || !cleanLine(line) || namesPlace(q, names)) return null;
+  if (!cleanLine(q) || !cleanLine(line) || namesPlace(q, names) || METRIC.test(q) || METRIC.test(unit) || unit === 'm') return null;
   if (kind === 'day' && (unit !== 'year' || !line.startsWith(`${n} – `))) return null;
   if ((unit === 'year') !== /\byear\b/i.test(q)) return null;
   if (avoid.some((a) => flat(a) === flat(q))) return null;
@@ -104,6 +107,7 @@ Rules for both:
 - "quote" is copied from one source line word for word, long enough to prove everything you say.
 - Fine for any age, and for friends and families as much as couples. Never about money, alcohol, weapons, crime, politics, religion, disasters, illness or anyone dying. US English.
 - Nothing that can change with time: no "current", no "how many now", no record without its year.
+- US units only: feet, inches, miles, acres, pounds, gallons, °F. If the source gives a size only in metric units, write about something else. Never convert.
 - Pick what would make someone say "no way". Skip dry definitions. Each one about something different.
 Asks: the answer is one whole number that appears in the quote. The question stands on its own, has one clear answer and never contains or hints at it. "unit" is "year" for years, otherwise a short plural noun. Prefer amounts and sizes to years. Under 140 characters.
 Drops: one or two short sentences, under 170 characters, that make sense with no other context. Never give away the answer to one of your asks.
@@ -117,7 +121,7 @@ export function soundDrop(f, lines, { names = [], avoid = [] }) {
   const text = String(f?.text ?? '').trim(), quote = String(f?.quote ?? '').trim();
   if (text.length < 30 || text.length > 200 || quote.length < 15) return null;
   const line = lines.find((l) => flat(l).includes(flat(quote)));
-  if (!line || !cleanLine(line) || GRIM.test(text) || namesPlace(text, names) || avoid.some((a) => flat(a) === flat(text))) return null;
+  if (!line || !cleanLine(line) || GRIM.test(text) || METRIC.test(text) || namesPlace(text, names) || avoid.some((a) => flat(a) === flat(text))) return null;
   return (text.match(/\d[\d,]*/g) ?? []).every((x) => holds(quote, Number(x.replace(/,/g, '')))) ? { text, quote } : null;
 }
 

@@ -11,7 +11,7 @@ import { profileOffset } from './tz.js';
 import { eventsForDay } from './events.js';
 import { dayName } from './hours.js';
 import { hasMinors, recipeBudget, NOT_FOR_MINORS } from './family.js';
-import { liked, disliked } from './taste.js';
+import { liked, disliked, lastTime } from './taste.js';
 import { airFor } from './climate.js';
 import { suitsTheme, PLACE_NUDGE } from './nudge.js';
 
@@ -103,7 +103,11 @@ async function fillDate(profile, d, sunset, travelLimit, templates, usedTemplate
   const fresh = pool.filter((t) => !usedTemplates.has(t.id) && !avoid(t)), repeat = pool.filter((t) => usedTemplates.has(t.id) && !avoid(t));
   const later = (t) => homeUsed && t.atHome;
   const outFirst = (list) => [...list.filter((t) => !later(t)), ...list.filter(later)];
-  const order = [...outFirst(fresh), ...outFirst(repeat), ...outFirst(pool.filter(avoid))];
+  // A different kind of date from last time, where there is one. On a whole day or a day trip, the recipes made
+  // for it still come before the rest, so a second whole day isn't a two-stop evening with hours of nothing.
+  const made = (t) => (minFirstStop ? t.dayTripOnly : wholeDay ? t.fullDay : true);
+  const rank = (t) => (made(t) ? 0 : 2) + (lastTime(t, profile) ? 1 : 0);
+  const order = [...outFirst(fresh).sort((a, b) => rank(a) - rank(b)), ...outFirst(repeat), ...outFirst(pool.filter(avoid))];
   for (const t of order) {
     const totalMinutes = t.slots.reduce((s, x) => s + x.minutes, 0);
     if (totalMinutes > end - start) continue;

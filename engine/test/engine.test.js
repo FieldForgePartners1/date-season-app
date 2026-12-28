@@ -526,3 +526,53 @@ test('a place that suits the theme wins between two good ones, not over a far be
   const score = (r, n) => (r - 4) * Math.log10(n + 1);
   assert.ok(score(4.6, 500) + PLACE_NUDGE > score(4.7, 600) && score(4.3, 60) + PLACE_NUDGE < score(4.8, 900));
 });
+
+test('an answer they have had gets a new puzzle for that date, and a repeat beats a missing date', async () => {
+  const { draftSeason } = await import('../src/pipeline.js');
+  const p = { ...profile, id: 'p', theme: 'snow', home: { label: 'X' }, interests: [], limits: [], hadAnswers: ['WORDS', 'LETTER'] };
+  const plan = JSON.stringify({ title: 'T', opener: { teaser: 'o', keyword: 'LETTER' }, dates: [{ ...good, hint: 'h' }] });
+  const run = async (...replies) => { const asked = []; const r = await draftSeason(p, shortlist, async (_s, m) => { asked.push(m.at(-1).content); return replies[Math.min(asked.length, replies.length) - 1]; }); return { ...r, asked }; };
+  const fresh = (keyword, x = {}) => JSON.stringify({ puzzles: [{ for: 'opener', teaser: 'new', keyword: 'COCOA' }, { for: good.date, teaser: 'new', clue: 'new riddle', hint: 'h', clueAnswer: keyword, keyword, ...x }] });
+
+  const ok = await run(plan, fresh('LANTERN'));
+  assert.equal(ok.draft.dates[0].keyword, 'LANTERN');
+  assert.equal(ok.draft.opener.keyword, 'COCOA');
+  assert.deepEqual(ok.draft.dates[0].stops, good.stops);
+  assert.ok(ok.results[0].ok);
+  assert.match(ok.asked[0], /answersAlreadyHad/);
+  assert.equal(ok.asked.length, 2);
+
+  // Still a repeat, or a puzzle that breaks a rule, or no usable reply: the plan keeps its working date.
+  for (const bad of [fresh('WORD'), fresh('LANTERN', { clue: 'the lantern' }), 'sorry']) {
+    const r = await run(plan, bad);
+    assert.equal(r.draft.dates[0].keyword, 'WORD');
+    assert.ok(r.results[0].ok);
+    assert.equal(r.asked.length, 3);
+  }
+  assert.equal((await run(plan.replace('WORD', 'NEWISH').replace('LETTER', 'SNOWY'))).asked.length, 1, 'nothing repeated, nothing asked');
+});
+
+test('a new plan is a different kind of date from last time, until there is no other kind', async () => {
+  const names = (sl) => sl.dates.map((d) => d.templateName);
+  const open = { park: 23, dessert_shop: 23, book_store: 23, coffee_shop: 23, supermarket: 23, pet_store: 23, toy_store: 23, department_store: 23, diner: 23 };
+  const first = names(await shortlistWith(open, freeSurprise(47.1)));
+  const lastKinds = first.slice(0, 2);
+  const next = names(await shortlistWith(open, { ...freeSurprise(47.1), lastKinds }));
+  assert.ok(!lastKinds.includes(next[0]) && !lastKinds.includes(next[1]), `${lastKinds} | ${next}`);
+  // One they liked still leads, and a town with one kind of date gives that one again.
+  assert.ok(names(await shortlistWith(open, { ...freeSurprise(47.1), lastKinds, moreOf: [lastKinds[0]] })).includes(lastKinds[0]));
+  const tiny = await shortlistWith({ park: 23, dessert_shop: 23 }, { ...freeSurprise(48.1), vibe: 'friends', dates: ['2027-06-06', '2027-06-13'].map((date) => ({ date, start: '17:00', end: '21:00' })), lastKinds: ['Golden hour and dessert'] });
+  assert.ok(tiny.dates.every((d) => d.templateName === 'Golden hour and dessert'), JSON.stringify(names(tiny)));
+});
+
+test('a second whole day is another whole day, not a short evening', async () => {
+  const cats = Object.fromEntries(['zoo', 'aquarium', 'american_restaurant', 'park', 'garden', 'dessert_shop', 'coffee_shop', 'book_store', 'museum', 'bakery', 'ice_cream_shop'].map((c) => [c, 23]));
+  const p = { ...freeSurprise(46.1), mode: 'A', budget: 'mid', spendOn: null, dates: [{ date: '2027-05-15', start: '10:00', end: '19:00' }] };
+  const { TEMPLATES } = await import('../src/templates.js');
+  const full = (d) => TEMPLATES.find((t) => t.id === d.template)?.fullDay;
+  const [a] = (await shortlistWith(cats, p)).dates;
+  const [b] = (await shortlistWith(cats, { ...p, lastKinds: [a.templateName] })).dates;
+  assert.ok(full(a) && full(b) && a.template !== b.template, `${a.template} ${b.template}`);
+  const [c] = (await shortlistWith(cats, { ...p, lastKinds: TEMPLATES.filter((t) => t.fullDay).map((t) => t.name) })).dates;
+  assert.ok(full(c), c.template);
+});

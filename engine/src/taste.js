@@ -1,10 +1,14 @@
 // What the same people told us before, as it affects which recipe a date gets. Pure.
 //
 // profile.moreOf / lessOf: recipe names they rated "More of this" / "Less of this".
+// profile.lastKinds: recipe names in their last plan, whether or not those dates have happened yet.
 // profile.did: recipe names they've been on, oldest first. profile.been: venue ids they've visited.
 
 export const liked = (t, profile) => !!profile.moreOf?.includes(t.name);
 export const disliked = (t, profile) => !!profile.lessOf?.includes(t.name);
+
+// Last time's kinds wait until every other kind has been tried, unless they asked for more of it.
+export const lastTime = (t, profile) => !!profile.lastKinds?.includes(t.name) && !liked(t, profile);
 
 const alike = (a, b) => {
   const both = a.interests.filter((i) => b.interests.includes(i)).length;

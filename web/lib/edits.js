@@ -4,7 +4,7 @@
 // reason, and nothing is saved. Dates whose clue has opened on a shared season are locked.
 import { ANY_STOP } from './steps.js';
 import { endsTooLate, hasMinors } from '@date-season/engine/family';
-import { validateSeason, shortlistFor, draftSeason } from '@date-season/engine';
+import { validateSeason, shortlistFor, draftSeason, hadBefore } from '@date-season/engine';
 import { themeBrief, themeTwist } from '@date-season/engine/themes';
 import { addTheme } from './themed.js';
 import { SYSTEM } from '@date-season/engine/prompt';
@@ -131,7 +131,7 @@ async function askJson(complete, season, win, d, instruction) {
     date: d.date, window: `${win.start}-${win.end}`, template: win.templateName,
     stops: d.stops.map((s, i) => { const c = candidate(win, i, s.venueId); return { name: c?.name, category: c?.category, arrive: s.arrive, leave: s.leave, whatToDo: s.whatToDo }; }),
     current: { teaser: d.teaser, clue: d.clue, hint: d.hint, keyword: d.keyword },
-    answersUsedOnOtherDates: others,
+    answersUsedOnOtherDates: others, ...(season.profile.hadAnswers?.length ? { answersAlreadyHad: season.profile.hadAnswers } : {}),
   };
   const raw = await complete(SYSTEM, [{ role: 'user', content: `${instruction}\nReply with ONLY a JSON object.\n\n${JSON.stringify(ctx)}` }]);
   return JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
@@ -245,10 +245,14 @@ export async function applyEdit(season, edit, { complete = null, now = new Date(
       const guidance = String(edit.guidance ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim().slice(0, 240);
       const keep = !!edit.keepAnswer && !!d.keyword;
       const steer = guidance ? ` The planner asked for this change: "${guidance}". Follow it as far as the rules allow; the rules win if they conflict.` : '';
-      try {
-        j = await askJson(complete, next, win, d, keep
+      const taken = [...(next.profile.hadAnswers ?? []), ...next.draft.dates.filter((x) => x.date !== date).map((x) => x.keyword)];
+      const ask = (more = '') => askJson(complete, next, win, d, keep
           ? `Rewrite the teaser, clue and hint for this one date. Keep the same keyword answer "${d.keyword}". Make them clearly different from the current ones.${steer} Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": "${d.keyword}"}.`
-          : `Write a fresh puzzle for this one date: a new teaser, clue, hint and one-word keyword answer, different from the current ones and from answersUsedOnOtherDates.${steer} Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": string}.`);
+          : `Write a fresh puzzle for this one date: a new teaser, clue, hint and one-word keyword answer, different from the current ones, answersUsedOnOtherDates and answersAlreadyHad.${steer}${more} Follow every rule. Return {"teaser": string, "clue": string, "hint": string, "clueAnswer": string, "keyword": string}.`);
+      try {
+        j = await ask();
+        // One more try for an answer they've had. After that a repeat is better than no new clue.
+        if (!keep && hadBefore(j?.keyword, taken)) j = await ask(` "${j.keyword}" has been used before, so pick another word.`).then((x) => (x?.clue && x?.keyword ? x : j)).catch(() => j);
       } catch { return fail('The clue writer did not answer. Try again in a moment.'); }
       if (!j?.clue || !j?.keyword) return fail('The clue writer sent something unusable. Try again.');
       Object.assign(d, { teaser: clipText(j.teaser) || d.teaser, clue: clipText(j.clue), hint: clipText(j.hint), clueAnswer: clipText(j.clueAnswer, 80), keyword: keep ? d.keyword : String(j.keyword).toUpperCase().replace(/[^A-Z]/g, '') });
@@ -281,7 +285,8 @@ export async function applyEdit(season, edit, { complete = null, now = new Date(
       if (end <= start) return fail('The end time must be after the start.');
       if (endsTooLate(next.profile, end)) return fail(plain('ends too late for the youngest'));
       const usedTemplates = next.shortlist.dates.filter((x) => x.template && x.date !== date && !next.removed.includes(x.date)).map((x) => x.template);
-      const one = { ...next.profile, usedTemplates, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
+      const hadAnswers = [...(next.profile.hadAnswers ?? []), next.draft.opener?.keyword, ...next.draft.dates.map((x) => x.keyword)].filter(Boolean);
+      const one = { ...next.profile, usedTemplates, hadAnswers, dates: [{ date: newDate, start, end, ...(win.farOk ? { farOk: true } : {}) }] };
       if (reason) {
         const far = Math.max(one.travel.minutes, one.travel.farMinutes ?? 0) + FARTHER_MIN;
         one.travel = { ...one.travel, minutes: far, farMinutes: far };
@@ -290,7 +295,7 @@ export async function applyEdit(season, edit, { complete = null, now = new Date(
       const slDate = sl.dates[0];
       if (!slDate?.template) return fail(`${slDate?.error ?? NO_FIT} ${reason ? 'I looked farther away too. ' : ''}Try an earlier start or another day.`);
       if (reason) slDate.farApproved = true;
-      const { draft } = await draftSeason(one, sl, complete);
+      const { draft } = await draftSeason(one, sl, complete, { opener: false });
       const nd = draft?.dates?.find((x) => x.date === newDate);
       if (!nd) return fail('The planner could not build that day. Try another day or time.');
       next.shortlist.dates = [...next.shortlist.dates.filter((x) => x.date !== date && x.date !== newDate), slDate].sort((a, b) => a.date.localeCompare(b.date));
