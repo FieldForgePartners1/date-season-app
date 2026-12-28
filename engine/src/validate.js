@@ -127,7 +127,7 @@ export function validateSeason(profile, shortlist, draft) {
     for (const c of all) if (c.bonusKey && !bonusKeys.has(c.bonusKey)) { errors.push(`bonus challenge uses unknown spot "${c.bonusKey}"`); }
     const ch = all.filter((c) => !c.bonusKey && !c.game); // the theme's own game is added by the app
     if (ch.length < 2 || ch.length > 4) errors.push(`${ch.length} challenges (want 2-4)`);
-    if (all.length - ch.length > 2) errors.push('more than 2 bonus challenges');
+    if (all.filter((c) => c.bonusKey).length > 2) errors.push('more than 2 bonus challenges');
     for (const c of all) if (!(c.points >= 2 && c.points <= 10)) errors.push(`challenge points ${c.points} out of range`);
     const missing = [...bonusKeys].filter((k) => !all.some((c) => c.bonusKey === k));
     if (missing.length) warnings.push(`bonus spots without a challenge: ${missing.join(', ')}`);
