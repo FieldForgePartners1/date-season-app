@@ -54,7 +54,7 @@ export default function Stops({ d, now, tz, onStep }) {
       ))}
       <div className="stop is">
         <p className="eyebrow" style={{ margin: 0 }}>{p.total > 1 ? `Stop ${p.i + 1} of ${p.total} · ` : ''}{t12(s.arrive)}</p>
-        <h3 ref={head} tabIndex={-1}>{s.name}</h3>
+        <h2 ref={head} tabIndex={-1}>{s.name}</h2>
         {!p.home && <p className="small muted" style={{ margin: 0 }}>{s.address}{p.here && s.mapsUrl && <> · <Directions s={s} className="" /></>}</p>}
 
         {!p.here && <>

@@ -12,6 +12,7 @@ import { SYSTEM, userMessage } from '@date-season/engine/prompt';
 import { completion } from './ai.js';
 import { store } from './store.js';
 import { vault } from './backup.js';
+import { alertOnce } from './alerts.js';
 import { weatherNotes, wearFor } from './weather.js';
 import { dressNote } from './dress.js';
 import { scheduleFor, localAt } from './schedule.js';
@@ -121,6 +122,8 @@ export async function generate(id, { complete = completion(), read = process.env
     await finish(season, draft, results);
   } catch (e) {
     season.status = 'failed'; season.error = e.message; note(season, `Failed: ${e.message}`);
+    // Nothing nearby fits is the visitor's to change. Anything else is ours to know about.
+    if (!/^No date could be filled/.test(e.message)) await alertOnce('A plan failed', `${String(e.message).slice(0, 200)}\nThe planner sees this and can try again. More of the same this hour won't be emailed.`);
     return await store.put(season);
   } finally {
     const s = spendSoFar();

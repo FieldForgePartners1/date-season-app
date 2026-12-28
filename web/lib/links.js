@@ -36,7 +36,7 @@ ${items.map((x) => `<p style="margin:20px 0"><strong>${esc(x.title)}</strong><br
 }
 
 // Save this address (plus a 4-digit code they choose) against a plan. Pilot: nothing is emailed unless
-// email is switched on; they come back by typing the address and code on the home page.
+// email is switched on; they come back by typing the address and code on the sign-in page.
 // The code matters: a partner who knows the planner's email must not be able to open the planner page.
 export const CODE_RE = /^\d{4}$/;
 const codeHash = (email, code) => createHmac('sha256', pepper()).update(`${norm(email)}#${code}`).digest('hex').slice(0, 40);
@@ -53,7 +53,7 @@ export async function emailLink(season, kind, email, code, origin) {
     const { text, html } = render(origin, [{ kind, title: season.draft?.title ?? 'Your Mallow plans', path: pathFor(kind, season) }]);
     try { await sendMail({ to: norm(email), subject: 'Your Mallow link', text, html }); } catch { /* saved anyway */ }
   }
-  return { ok: true, message: 'Saved. On any phone or computer, open the Mallow home page and use “Find my dates” with this email and code.' };
+  return { ok: true, message: `Saved. On any phone or computer, go to ${new URL(SITE_URL).host}/login, tap “Find my dates”, and use this email and code.` };
 }
 
 // "Find my dates": the links saved under this address and code. Wrong code or no plans get the same answer.

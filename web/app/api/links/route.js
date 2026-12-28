@@ -1,4 +1,4 @@
-// "Find my dates" from the home page: email + 4-digit code -> their links, shown on screen.
+// "Find my dates" from the sign-in page: email + 4-digit code -> their links, shown on screen.
 import { recoverLinks } from '../../../lib/links.js';
 import { json, body } from '../../../lib/http.js';
 

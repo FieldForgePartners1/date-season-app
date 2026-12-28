@@ -111,7 +111,7 @@ export function PrefsFields({ v, set, askName = true, solo = false, guest = fals
       )}
       <div className="field">
         <span className="lbl" id="l-likes">In the mood for <span className="muted small">(optional)</span></span>
-        <div className="chips" aria-labelledby="l-likes">
+        <div className="chips" role="group" aria-labelledby="l-likes">
           {LIKES.map(([k, l]) => <button key={k} type="button" className="chip" aria-pressed={v.likes.includes(k)} onClick={() => toggle(k)}>{l}</button>)}
           <button type="button" className="chip" aria-pressed={v.likes.length === 0} onClick={() => set({ likes: [] })}>Open to anything</button>
         </div>

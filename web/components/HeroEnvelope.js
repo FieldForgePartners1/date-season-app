@@ -62,7 +62,7 @@ export default function HeroEnvelope() {
           <p className="rich serif" style={{ margin: 0, fontSize: '1.08rem', lineHeight: 1.5 }}>{'I spin in a bowl but I’m no dancer.\nI beat eggs but I’m no bully.\nFind me, then find a stall.'}</p>
           {hint && <p className="small" style={{ margin: '10px 0 0' }}><strong>Hint:</strong> a kitchen tool made of wire loops. 5 letters.</p>}
           <form className="stack" style={{ gap: 8, marginTop: 12 }} onSubmit={guess}>
-            <div className="letters" aria-label="5 letters">{Array.from({ length: 5 }, (_, i) => <span key={i} />)}</div>
+            <div className="letters" role="img" aria-label="5 letters">{Array.from({ length: 5 }, (_, i) => <span key={i} />)}</div>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <label htmlFor="he-a" className="sr-only">Your answer</label>
               <input id="he-a" value={w} onChange={(e) => { setW(e.target.value); setRes(null); }} placeholder="One word" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={20} aria-describedby="he-r" tabIndex={ready && !flipped ? 0 : -1} />

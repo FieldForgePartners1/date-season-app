@@ -20,7 +20,7 @@ function tip(breakdown, n) {
 export default function ToastMeter({ points, max, breakdown = [], n = { one: 'date', many: 'dates', One: 'Date' }, open = false }) {
   const r = rankFor(points, max);
   return (
-    <div className="toast-meter" aria-label={`Toast level: ${r.name}, ${points} of ${max} points`}>
+    <div className="toast-meter" role="group" aria-label={`Toast level: ${r.name}, ${points} of ${max} points`}>
       <div className="tm-head">
         <span className="tm-mallow" style={{ '--toast': TOAST[r.index] }} aria-hidden="true">{r.emoji}</span>
         <div>

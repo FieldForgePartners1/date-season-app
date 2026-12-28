@@ -1,0 +1,38 @@
+# Opens the live site from outside Vercel every 15 minutes. When a page stays down, it opens an issue assigned to the
+# repository owner, so GitHub emails them, and closes it once the site is back. Read-only: it never submits anything.
+# GitHub often starts scheduled runs late, and pauses them after 60 days without a commit.
+name: Uptime
+on:
+  schedule: [{ cron: '7,22,37,52 * * * *' }]
+  workflow_dispatch:
+permissions: { issues: write }
+concurrency: uptime
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The Mallow site is down
+    steps:
+      - run: |
+          down=""
+          check() { # address, words that must be on the page
+            for try in 1 2 3; do
+              if curl -fsSL --max-time 20 "$1" | grep -q "$2"; then return; fi
+              sleep 20
+            done
+            down="$down- $1"$'\n'
+          }
+          check https://meetmallow.com/ "Plan a date"
+          check https://meetmallow.com/start "Plan your dates"
+          check https://meetmallow.com/login "Sign in"
+          check https://mallowdates.com/login "Sign in"
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$down" ]; then
+            echo "Down:"; echo "$down"
+            [ -n "$open" ] || gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "These pages did not open in three tries:"$'\n\n'"$down"$'\n'"To go back to an earlier version: Vercel, Deployments, Instant Rollback."
+            exit 1
+          fi
+          [ -z "$open" ] || gh issue close "$open" --comment "All pages open again."

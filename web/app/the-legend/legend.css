@@ -27,11 +27,12 @@
 .lg-hero-words > * { max-width: 27rem; }
 .lg-scroll { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; text-underline-offset: 5px; }
 .lg-scroll svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 759px) {
-  .lg-hero .lg-scene { order: 2; height: 340px; margin-top: -56px; -webkit-mask-image: linear-gradient(transparent, #000 90px); mask-image: linear-gradient(transparent, #000 90px); }
+/* Side by side only once the words clear Mallow's face; tablets stack like phones. */
+@media (max-width: 1099px) {
+  .lg-hero .lg-scene { order: 2; height: clamp(340px, 58vw, 600px); margin-top: -56px; -webkit-mask-image: linear-gradient(transparent, #000 90px); mask-image: linear-gradient(transparent, #000 90px); }
   .lg-hero-words { z-index: 1; }
 }
-@media (min-width: 760px) {
+@media (min-width: 1100px) {
   .lg-hero > * { grid-area: 1 / 1; }
   .lg-hero-words { padding-block: clamp(56px, 9vh, 110px); align-self: center; }
   .lg-hero { min-height: clamp(520px, 82vh, 860px); }

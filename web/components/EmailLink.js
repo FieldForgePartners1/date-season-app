@@ -1,6 +1,6 @@
 'use client';
 // Pilot "accounts": save this page under your email and a 4-digit code (planner and partner pages),
-// then "Find my dates" on the home page with the same two. Nothing is emailed in the pilot.
+// then "Find my dates" on the sign-in page with the same two. The link is emailed too when email is switched on.
 import { useId, useState } from 'react';
 
 export default function EmailLink({ api, find = false, title, blurb, compact = false }) {
